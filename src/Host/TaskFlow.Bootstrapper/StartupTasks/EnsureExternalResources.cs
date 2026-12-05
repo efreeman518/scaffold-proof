@@ -141,14 +141,50 @@ public sealed class EnsureExternalResources(
 
         var database = await client.CreateDatabaseIfNotExistsAsync(databaseName, cancellationToken: ct)
             .ConfigureAwait(false);
-        // Partitioned by tenant: every read of the view store is already tenant-scoped, so this is the
-        // partition key that keeps a query inside one partition.
-        await database.Database
-            .CreateContainerIfNotExistsAsync(new ContainerProperties(containerName, "/tenantId"), cancellationToken: ct)
+        var desired = CreateTaskViewContainerProperties(containerName);
+        var created = await database.Database
+            .CreateContainerIfNotExistsAsync(desired, cancellationToken: ct)
             .ConfigureAwait(false);
+        var existing = await created.Container.ReadContainerAsync(cancellationToken: ct).ConfigureAwait(false);
+        if (NeedsTaskViewIndexUpdate(existing.Resource.IndexingPolicy, desired.IndexingPolicy))
+        {
+            existing.Resource.IndexingPolicy = desired.IndexingPolicy;
+            await created.Container.ReplaceContainerAsync(existing.Resource, cancellationToken: ct).ConfigureAwait(false);
+        }
 
         logger.ExternalResourceReady("cosmos container", $"{databaseName}/{containerName}");
     }
+
+    /// <summary>Checks whether the existing policy lacks the composite index required by the TaskView query.</summary>
+    /// <param name="existing">The container's current policy.</param>
+    /// <param name="desired">The TaskView policy defining the required composite index.</param>
+    /// <returns>Whether to apply the TaskView policy to the container.</returns>
+    internal static bool NeedsTaskViewIndexUpdate(IndexingPolicy existing, IndexingPolicy desired)
+    {
+        var required = desired.CompositeIndexes.Single().Select(path => (path.Path, path.Order));
+        return !existing.CompositeIndexes.Any(index => index.Select(path => (path.Path, path.Order)).SequenceEqual(required));
+    }
+
+    // Live Azure provisions this same schema through ARM because Entra credentials cannot create a container through the data plane.
+    internal static ContainerProperties CreateTaskViewContainerProperties(string containerName) =>
+        new(containerName, "/tenantId")
+        {
+            IndexingPolicy = new IndexingPolicy
+            {
+                Automatic = true,
+                IndexingMode = IndexingMode.Consistent,
+                IncludedPaths = { new IncludedPath { Path = "/*" } },
+                ExcludedPaths = { new ExcludedPath { Path = "/\"_etag\"/?" } },
+                CompositeIndexes =
+                {
+                    new System.Collections.ObjectModel.Collection<CompositePath>
+                    {
+                        new() { Path = "/tenantId", Order = CompositePathSortOrder.Descending },
+                        new() { Path = "/lastModifiedUtc", Order = CompositePathSortOrder.Descending }
+                    }
+                }
+            }
+        };
 
     /// <summary>Creates MongoDB TaskView indexes once under the same cross-replica provisioning lock.</summary>
     private async Task EnsureMongoDbAsync(CancellationToken ct)

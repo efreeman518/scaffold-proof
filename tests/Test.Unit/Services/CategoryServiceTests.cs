@@ -120,7 +120,7 @@ public class CategoryServiceTests
     {
         var entity = new CategoryBuilder().Build();
         _repoTrxnMock.Setup(r => r.GetCategoryAsync(entity.Id, It.IsAny<CancellationToken>())).ReturnsAsync(entity);
-        _repoTrxnMock.Setup(r => r.SaveChangesAsync(It.IsAny<OptimisticConcurrencyWinner>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        _repoTrxnMock.Setup(r => r.SaveCategoryUpdateAsync(entity, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
         var dto = new CategoryDto { Id = entity.Id, Name = "Updated Name" };
         var result = await CreateService().UpdateAsync(new DefaultRequest<CategoryDto> { Item = dto }, null, TestContext.CancellationToken);

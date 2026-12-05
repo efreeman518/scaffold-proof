@@ -7,6 +7,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts;
 using TaskFlow.Hosting;
 using TaskFlow.Infrastructure.AI.Agents;
@@ -50,9 +51,6 @@ public static class AiServiceCollectionExtensions
     /// <summary>Configuration key for the vector dimension the deployed pgvector column was created with.</summary>
     public const string PgVectorDimensionsConfigKey = "Search:PgVector:Dimensions";
 
-    /// <summary>Vector dimension the PostgreSQL migration creates the <c>Embedding</c> column with.</summary>
-    public const int PgVectorDefaultDimensions = 1536;
-
     /// <summary>
     /// Wires the PgVector arm (D-040), failing at startup rather than degrading: without an
     /// <see cref="IEmbeddingGenerator{TInput,TEmbedding}"/> there is nothing to embed the query with, and a
@@ -66,16 +64,12 @@ public static class AiServiceCollectionExtensions
     /// </summary>
     private static void AddPgVectorSearch(IServiceCollection services, IConfiguration config)
     {
-        if (!services.Any(d => d.ServiceType == typeof(IEmbeddingGenerator<string, Embedding<float>>)))
-            throw new InvalidOperationException(
-                $"{SearchProviderConfigKey}=PgVector requires an IEmbeddingGenerator<string, Embedding<float>>, and none "
-                + "is registered. Select an AI provider that wires one (AiServices:Provider=OpenAICompatible), or "
-                + "configure ConnectionStrings:embeddings for the AzureInference arm.");
+        RequireEmbeddingGenerator(services, SearchProvider.PgVector, "Select AiServices:Provider=OpenAICompatible.");
 
-        var dimensions = config.GetValue<int?>(PgVectorDimensionsConfigKey) ?? PgVectorDefaultDimensions;
-        if (dimensions != PgVectorDefaultDimensions)
+        var dimensions = config.GetValue<int?>(PgVectorDimensionsConfigKey) ?? TaskSearchEmbedding.Dimensions;
+        if (dimensions != TaskSearchEmbedding.Dimensions)
             throw new InvalidOperationException(
-                $"{PgVectorDimensionsConfigKey}={dimensions} does not match the {PgVectorDefaultDimensions}-dimension "
+                $"{PgVectorDimensionsConfigKey}={dimensions} does not match the {TaskSearchEmbedding.Dimensions}-dimension "
                 + "vector column the deployed PostgreSQL migration created. The dimension is part of the column type "
                 + "and of the HNSW index, so changing it needs a new migration, not a configuration change.");
 
@@ -83,6 +77,14 @@ public static class AiServiceCollectionExtensions
         // registration: only one implementation may resolve for the contract.
         services.AddScoped<NoOpSearchService>();
         services.AddScoped<ITaskFlowSearchService, PgVectorSearchService>();
+    }
+
+    private static void RequireEmbeddingGenerator(IServiceCollection services, SearchProvider provider, string guidance)
+    {
+        if (!services.Any(d => d.ServiceType == typeof(IEmbeddingGenerator<string, Embedding<float>>)))
+            throw new InvalidOperationException(
+                $"{SearchProviderConfigKey}={provider} requires an IEmbeddingGenerator<string, Embedding<float>>, "
+                + $"and none is registered. {guidance}");
     }
 
     /// <summary>Registers AI services dependencies in the service container.</summary>
@@ -96,12 +98,17 @@ public static class AiServiceCollectionExtensions
 
         var settings = aiSection.Get<TaskFlowAiSettings>() ?? new TaskFlowAiSettings();
 
-        switch (ResolveSearchProvider(config))
+        var searchProvider = ResolveSearchProvider(config);
+        services.AddSingleton(new SearchModePolicy(searchProvider == SearchProvider.AzureAiSearch));
+        switch (searchProvider)
         {
             case SearchProvider.AzureAiSearch:
                 if (string.IsNullOrWhiteSpace(settings.SearchEndpoint))
                     throw new InvalidOperationException(
                         $"{SearchProviderConfigKey}=AzureAiSearch requires AiServices:SearchEndpoint.");
+
+                RequireEmbeddingGenerator(services, SearchProvider.AzureAiSearch,
+                    "Select AiServices:Provider=AzureInference and configure ConnectionStrings:embeddings.");
 
                 services.AddSingleton(new SearchClient(
                     new Uri(settings.SearchEndpoint),

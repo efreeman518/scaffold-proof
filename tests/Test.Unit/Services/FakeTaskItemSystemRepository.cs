@@ -1,5 +1,6 @@
 using EF.Messaging.Outbox;
 using TaskFlow.Application.Contracts.Repositories;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Domain.Model;
 
 namespace Test.Unit.Services;
@@ -35,6 +36,9 @@ internal sealed class FakeTaskItemSystemRepository : ITaskItemSystemRepository
     public List<(Guid TenantId, Guid Id, DateTimeOffset Cutoff)> Deletes { get; } = [];
     public int SaveCount { get; private set; }
     public int TransactionCount { get; private set; }
+
+    public IAsyncEnumerable<IReadOnlyList<TaskItemSearchDocument>> StreamSearchDocumentsAsync(int pageSize, CancellationToken ct = default) =>
+        throw new NotSupportedException();
 
     public async IAsyncEnumerable<OverdueTaskRow> StreamOverdueAsync(
         DateTimeOffset asOfUtc, int pageSize,

@@ -1,12 +1,14 @@
 using EF.Common.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.FeatureManagement;
 using Moq;
+using TaskFlow.Application.Contracts;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Services;
 using TaskFlow.Application.Models;
 using TaskFlow.Application.Models.Reads;
 using TaskFlow.Domain.Shared.Enums;
 using TaskFlow.Infrastructure.AI.Agents.Tools;
-using TaskFlow.Infrastructure.AI.Search;
 
 namespace Test.Unit.AI;
 
@@ -20,9 +22,11 @@ namespace Test.Unit.AI;
 [TestCategory("Unit")]
 public class TaskItemToolsTests
 {
+    private static readonly Guid TenantId = Guid.NewGuid();
     private readonly Mock<ITaskItemService> _taskItemServiceMock = new();
     private readonly Mock<ITaskFlowSearchService> _searchServiceMock = new();
     private readonly Mock<ITaskFlowReadService> _readServiceMock = new();
+    private readonly Mock<IVariantFeatureManager> _features = new();
     private TaskItemTools _tools = null!;
 
     /// <summary>Prepares per-test fixtures so each test starts from a predictable state.</summary>
@@ -33,13 +37,20 @@ public class TaskItemToolsTests
             NullLogger<TaskItemTools>.Instance,
             _taskItemServiceMock.Object,
             _searchServiceMock.Object,
-            _readServiceMock.Object);
+            _readServiceMock.Object,
+            Mock.Of<IRequestContext<string, Guid?>>(context => context.TenantId == TenantId),
+            new SearchModePolicy(ranksHybrid: true),
+            _features.Object);
     }
 
     /// <summary>Verifies search tasks returns formatted results behavior and protects the expected test contract.</summary>
     [TestMethod]
-    public async Task SearchTasks_ReturnsFormattedResults()
+    [DataRow(true, SearchMode.Hybrid)]
+    [DataRow(false, SearchMode.Keyword)]
+    public async Task SearchTasks_ReturnsFormattedResultsUsingAnAllowedMode(bool flagEnabled, SearchMode expectedMode)
     {
+        _features.Setup(x => x.IsEnabledAsync(TaskFlowFeatures.SemanticSearch, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(flagEnabled);
         var searchResults = new List<TaskItemSearchResult>
         {
             new()
@@ -53,7 +64,7 @@ public class TaskItemToolsTests
         };
 
         _searchServiceMock
-            .Setup(x => x.SearchTaskItemsAsync("login", SearchMode.Hybrid, null, 10, It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchTaskItemsAsync("login", expectedMode, TenantId, 10, It.IsAny<CancellationToken>()))
             .ReturnsAsync(searchResults);
 
         var result = await _tools.SearchTasks("login");

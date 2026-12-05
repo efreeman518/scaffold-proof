@@ -110,7 +110,7 @@ resource functionApp 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'AppConfig__Endpoint', value: appConfigEndpoint }
         { name: 'KeyVault__Uri', value: keyVaultUri }
         { name: 'Search__Provider', value: searchProvider }
-        { name: 'AzureWebJobs.ProcessTaskEmbedding.Disabled', value: 'true' }
+        { name: 'AzureWebJobs.ProcessTaskEmbedding.Disabled', value: string(searchProvider != 'AzureAiSearch') }
         { name: 'ConnectionStrings__TaskFlowDbContextTrxn', value: dbConnectionString }
         { name: 'ConnectionStrings__TaskFlowDbContextQuery', value: dbReadConnectionString }
         { name: 'ConnectionStrings__TaskFlowFlowEngineDbContext', value: dbConnectionString }
