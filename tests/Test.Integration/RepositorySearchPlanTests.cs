@@ -1,4 +1,6 @@
 using EF.Common.Contracts;
+using EF.Data.Contracts;
+using EF.Data.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Npgsql;
@@ -8,6 +10,8 @@ using System.Xml.Linq;
 using TaskFlow.Application.Models;
 using TaskFlow.Application.Models.Reads;
 using TaskFlow.Domain.Shared.Enums;
+using TaskFlow.Domain.Model;
+using TaskFlow.Domain.Shared;
 using TaskFlow.Infrastructure.Data;
 using TaskFlow.Infrastructure.Repositories;
 using Test.Integration.Infrastructure;
@@ -149,6 +153,30 @@ public sealed class RepositorySearchPlanTests
 
         Assert.HasCount(1, captured.Commands);
         await AssertIndexBoundsReadAsync(captured.Commands.Single(), table, index, ["TenantId"], ordered: true, ct, requireLimit: true);
+    }
+
+    [TestMethod]
+    [Timeout(120000, CooperativeCancellation = true)]
+    public async Task CategoryRename_UsesTheTaskCategoryIndexToReadBoundedPages()
+    {
+        var ct = TestContext.CancellationToken;
+        using var captured = new SearchCommandCapture();
+        await using var db = DbContainerFixture.CreateTrxnContext(connString: null, captured);
+        db.TenantId = TestConstants.TenantId;
+        db.AllTenants = false;
+        var category = Category.Create(TenantId.From(TestConstants.TenantId), $"Plan-{Guid.NewGuid():N}"[..20]).Value!;
+        db.Categories.Add(category);
+        await db.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: ct);
+        await db.Database.OpenConnectionAsync(ct);
+
+        Assert.IsTrue(category.Update(name: $"Renamed-{Guid.NewGuid():N}"[..20]).IsSuccess);
+        await new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options))
+            .SaveCategoryUpdateAsync(category, ct);
+
+        var taskPage = captured.Commands.Single(command => command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.Ordinal)
+            && command.CommandText.Contains("TaskItem", StringComparison.Ordinal));
+        await AssertIndexBoundsReadAsync(taskPage, "TaskItem", "IX_TaskItem_TenantId_CategoryId_Id",
+            ["TenantId", "CategoryId"], ordered: true, ct, requireLimit: true);
     }
 
     [TestMethod]

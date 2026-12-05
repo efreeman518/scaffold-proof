@@ -42,6 +42,8 @@ public sealed class AppHostLaneTopologyTests
         "TASKFLOW_ASPIRE_LOAD_PROFILE",
         "ConnectionStrings__chat",
         "ConnectionStrings:chat",
+        "ConnectionStrings__embeddings",
+        "ConnectionStrings:embeddings",
         "AiServices__Provider",
         "AiServices:Provider",
         "AiServices__FoundryEndpoint",
@@ -453,6 +455,20 @@ public sealed class AppHostLaneTopologyTests
 
     [TestMethod]
     [TestCategory("AzureFoundry")]
+    [DataRow("Azure", null, "None")]
+    [DataRow("NonAzure", "OpenAICompatible", "OpenAICompatible")]
+    public async Task EmbeddingsConnectionWithoutAzureInference_FailsNamingSettingsAndProvider(
+        string lane, string? provider, string resolvedProvider)
+    {
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => BuildResourceGraphAsync(
+            lane, aiProvider: provider, embeddingsConnection: "Endpoint=https://taskflow.services.ai.azure.com/;Deployment=embeddings"));
+
+        StringAssert.Contains(exception.Message, "(ConnectionStrings:embeddings)");
+        StringAssert.Contains(exception.Message, $"'{resolvedProvider}' on the {lane} lane");
+    }
+
+    [TestMethod]
+    [TestCategory("AzureFoundry")]
     public async Task AzureFoundry_ProviderWithEndpointWithoutDeployment_FailsWithConfigurationError()
     {
         var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
@@ -588,7 +604,8 @@ public sealed class AppHostLaneTopologyTests
         string? foundryDeployment = null,
         string? chatConnection = null,
         string? aiProvider = null,
-        string? providerConfiguration = null)
+        string? providerConfiguration = null,
+        string? embeddingsConnection = null)
     {
         using var environment = new EnvironmentVariableScope();
         foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
@@ -606,7 +623,8 @@ public sealed class AppHostLaneTopologyTests
             $"--AiServices:Provider={providerConfiguration ?? string.Empty}",
             $"--AiServices:FoundryEndpoint={foundryEndpoint ?? string.Empty}",
             $"--AiServices:AgentModelDeployment={foundryDeployment ?? string.Empty}",
-            $"--ConnectionStrings:chat={chatConnection ?? string.Empty}"
+            $"--ConnectionStrings:chat={chatConnection ?? string.Empty}",
+            $"--ConnectionStrings:embeddings={embeddingsConnection ?? string.Empty}"
         };
         if (manifestMode) args.AddRange(["--publisher", "manifest"]);
 

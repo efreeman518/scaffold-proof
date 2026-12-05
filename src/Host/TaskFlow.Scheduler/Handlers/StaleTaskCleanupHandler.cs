@@ -1,4 +1,7 @@
+using EF.Messaging.Outbox;
+using TaskFlow.Application.Contracts.Messaging;
 using TaskFlow.Application.Contracts.Repositories;
+using TaskFlow.Domain.Shared.Events;
 using EF.BackgroundServices.Scheduling;
 
 namespace TaskFlow.Scheduler.Handlers;
@@ -11,6 +14,7 @@ namespace TaskFlow.Scheduler.Handlers;
 /// </summary>
 public sealed class StaleTaskCleanupHandler(
     ITaskItemSystemRepository systemRepository,
+    IOutboxStaging outbox,
     ScheduledJobTelemetry telemetry,
     TimeProvider timeProvider,
     IConfiguration config,
@@ -27,7 +31,8 @@ public sealed class StaleTaskCleanupHandler(
     public async Task HandleAsync(CancellationToken ct)
     {
         var retentionDays = config.GetValue("TaskFlowScheduler:StaleCleanup:RetentionDays", DefaultRetentionDays);
-        var cutoffUtc = timeProvider.GetUtcNow().AddDays(-retentionDays);
+        var now = timeProvider.GetUtcNow();
+        var cutoffUtc = now.AddDays(-retentionDays);
 
         var scanned = 0;
         var deleted = 0;
@@ -57,6 +62,15 @@ public sealed class StaleTaskCleanupHandler(
                     if (removed.Count == 0) return 0;
                     await systemRepository.StageBlobDeletesAsync(tenant.Key, removed, token);
                     await systemRepository.DeleteAttachmentsAsync(tenant.Key, removed, token);
+
+                    // The guarded set-based delete bypasses the domain-event interceptor.
+                    foreach (var id in removed)
+                    {
+                        var envelope = TaskFlowIntegrationEvents.Envelope(
+                            new TaskItemDeletedEvent(id, tenant.Key), now, correlationId: null);
+                        outbox.Stage(TaskFlowIntegrationEvents.Entry(envelope, tenant.Key));
+                    }
+                    await systemRepository.SaveWithThrowPolicyAsync(token);
                     return removed.Count;
                 }, ct);
             }

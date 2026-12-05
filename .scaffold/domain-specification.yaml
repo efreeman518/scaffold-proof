@@ -250,7 +250,7 @@ globalRules:
 
   - id: AR-04
     name: SemanticSearchOptInAndScoped
-    condition: "Semantic search is an opt-in search provider (Search:Provider = PgVector); results are tenant-scoped and page-bounded like every other list read (AR-02)"
+    condition: "Semantic search is available with Search:Provider = AzureAiSearch or PgVector. Results are tenant-scoped and page-bounded (AR-02)."
     errorMessage: "Semantic search is not enabled for this deployment."
 
   - id: AR-05
@@ -271,7 +271,19 @@ events:
     raisedBy: TaskItem
     trigger: afterUpdate
     payload: [TenantId, TaskItemId, OccurredAtUtc]
-    notes: "Embedding-pipeline signal (D-040, AR-04). Raised only when the embeddable text actually changed - a status-only, priority-only or link-only update raises nothing, so no model call and no vector rewrite."
+    notes: "Search projection signal (D-040, AR-04). Both indexed providers consume it when the title or description changes."
+
+  - name: TaskItemSearchFieldsChanged
+    raisedBy: TaskItem
+    trigger: afterUpdate
+    payload: [TenantId, TaskItemId]
+    notes: "Azure AI Search refreshes indexed metadata when the task priority, category link, category name or due date changes."
+
+  - name: TaskItemDeleted
+    raisedBy: TaskItem
+    trigger: afterDelete
+    payload: [TenantId, TaskItemId]
+    notes: "The search projection removes the task after its deletion commits."
 
   - name: TaskItemStatusChanged
     raisedBy: TaskItem

@@ -1,4 +1,5 @@
 using TaskFlow.Domain.Model;
+using TaskFlow.Application.Contracts.Search;
 
 namespace TaskFlow.Application.Contracts.Repositories;
 
@@ -19,6 +20,12 @@ public readonly record struct StaleTaskRow(Guid TenantId, Guid Id);
 /// </summary>
 public interface ITaskItemSystemRepository
 {
+    /// <summary>Streams committed search projections across tenants in primary-key order.</summary>
+    /// <param name="pageSize">Maximum number of documents held in memory per page.</param>
+    /// <param name="ct">Cancels the scan.</param>
+    /// <returns>Pages of committed task search documents.</returns>
+    IAsyncEnumerable<IReadOnlyList<TaskItemSearchDocument>> StreamSearchDocumentsAsync(int pageSize, CancellationToken ct = default);
+
     /// <summary>
     /// Streams tasks that are past due and have not been notified for that due date, keyset-paged by
     /// <c>(TenantId, Id)</c>. Changing a task's due date makes it a candidate again, which is the point:

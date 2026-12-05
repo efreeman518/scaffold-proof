@@ -14,15 +14,6 @@ namespace TaskFlow.Infrastructure.Data.ReadModel;
 /// </summary>
 public sealed class TaskItemEmbedding
 {
-    /// <summary>
-    /// Dimension the <c>vector</c> column is declared with, and therefore the one the deployed PostgreSQL
-    /// migration created. It is a constant rather than a bound setting because changing it changes the
-    /// column type: a configured value that disagreed with the migration would leave the EF model reporting
-    /// pending changes and the HNSW index unusable. <c>Search:PgVector:Dimensions</c> is validated against
-    /// this at startup, so a deployment that wants another embedding size is told to add a migration.
-    /// </summary>
-    public const int DefaultDimensions = 1536;
-
     /// <summary>Owning tenant.</summary>
     public Guid TenantId { get; set; }
 

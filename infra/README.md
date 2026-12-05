@@ -9,7 +9,7 @@ Azure infrastructure for the TaskFlow dev environment. All resources deploy to a
 | Container Apps Environment | Consumption | Consumption | Hosts Gateway, API, Scheduler, Blazor |
 | Database | SQL Basic (5 DTU) | SQL Hyperscale `HS_Gen5_2`, zone-redundant, 1 HA/read-scale replica | Azure lane transactional + query databases. |
 | Cosmos DB | Serverless | Serverless | Read projections (`taskflow-db`/`task-views`, matching `TaskFlow.Api` appsettings) |
-| Service Bus | Standard | Standard | Domain events (3 filtered subscriptions: `projection`, `ai-review`, `workflow`) + command queue |
+| Service Bus | Standard | Standard | Domain events (`projection`, `ai-review`, `workflow`, plus `embedding` with Azure AI Search) + command queue |
 | Azure Functions | Flex Consumption (FC1) | Flex Consumption (FC1) | Event-driven processing, `functionAppScaleLimit` param |
 | Static Web Apps | Free | Free | React and Uno WASM frontends |
 | Redis | Azure Managed Redis `Balanced_B0`, no HA | Azure Managed Redis `Balanced_B5`+, HA | FusionCache L2 (`ConnectionStrings__Redis1`), API + Scheduler |
@@ -33,8 +33,26 @@ container app, the migrator job, and the Functions app set `Hosting__Lane=Azure`
 Protection settings. A host that lost the setting fails at startup on its Azure App Configuration and Key Vault
 settings rather than running the NonAzure lane. `searchProvider` defaults to `Sql`
 because this template does not provision or configure Azure AI Search. `AzureAiSearch` remains a strict opt-in for a
-deployment that supplies that external service and its application configuration. PostgreSQL, RabbitMQ, S3, and
+deployment that provisions the task index with `TaskItemSearchIndexDefinition.Create()`, supplies `AiServices:SearchEndpoint`,
+`AiServices:Provider=AzureInference`, `ConnectionStrings:chat`, and `ConnectionStrings:embeddings` through App Configuration, and grants the API identity **Search
+Index Data Reader** and the Functions identity **Search Index Data Contributor**. PostgreSQL, RabbitMQ, S3, and
 MongoDB belong to the separate NonAzure Compose lane and are not Azure Bicep alternatives.
+
+After enabling `AzureAiSearch`, recreating its index, or changing the embedding model, pause task writes, drain
+search deliveries, and populate the index before enabling queries. Run the following from the repository root with
+the Scheduler's deployment configuration and an operator identity that can read all tasks from the primary database,
+call the embedding deployment, and write to the Search index. See [Rebuild task search](../README.md#rebuild-task-search).
+
+```powershell
+dotnet run --no-launch-profile --project src/Host/TaskFlow.Scheduler -- rebuild-search
+```
+
+After switching to `Sql` and deploying, remove the `embedding` subscription left by incremental deployment.
+This deletes any backlog on that subscription. Set `$resourceGroup` and `$serviceBusNamespace` to the deployment's names. [Azure CLI subscription commands](https://learn.microsoft.com/en-us/cli/azure/servicebus/topic/subscription#az-servicebus-topic-subscription-delete)
+
+```powershell
+az servicebus topic subscription delete --resource-group $resourceGroup --namespace-name $serviceBusNamespace --topic-name DomainEvents --name embedding
+```
 
 ### Connection strings
 

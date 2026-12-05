@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.AI;
 using Moq;
 using System.Reflection;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.MessageHandlers.Consumers;
 using TaskFlow.Bootstrapper;
 using TaskFlow.Hosting;
@@ -72,6 +73,32 @@ public class SearchProviderSelectorTests
 
         var ex = Assert.ThrowsExactly<InvalidOperationException>(() => services.AddAiServices(config));
         StringAssert.Contains(ex.Message, "SearchEndpoint");
+    }
+
+    [TestMethod]
+    public void AddAiServices_AzureAiSearchWithoutEmbeddingGenerator_Throws()
+    {
+        var services = new ServiceCollection();
+        var config = Config(
+            (HostingLaneResolver.LaneConfigurationKey, "Azure"),
+            (AiServiceCollectionExtensions.SearchProviderConfigKey, "AzureAiSearch"),
+            ("AiServices:SearchEndpoint", "https://test.search.windows.net/"));
+
+        var ex = Assert.ThrowsExactly<InvalidOperationException>(() => services.AddAiServices(config));
+        StringAssert.Contains(ex.Message, "IEmbeddingGenerator");
+        StringAssert.Contains(ex.Message, "ConnectionStrings:embeddings");
+    }
+
+    [TestMethod]
+    public void AddVectorSearchServices_AzureAiSearch_RegistersTheSharedConsumer()
+    {
+        var services = new ServiceCollection();
+        InvokeAddVectorSearchServices(services, Config(
+            (HostingLaneResolver.LaneConfigurationKey, "Azure"),
+            (AiServiceCollectionExtensions.SearchProviderConfigKey, "AzureAiSearch")));
+
+        Assert.IsTrue(services.Any(d => d.ServiceType == typeof(TaskEmbeddingConsumer)));
+        Assert.IsFalse(services.Any(d => d.ServiceType == typeof(ITaskEmbeddingRepository)));
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using EF.Data.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
@@ -214,7 +215,7 @@ public class PgVectorSearchTests
         public const string ModelName = "stub-embed";
 
         /// <summary>Must match the deployed column type: pgvector rejects any other length outright.</summary>
-        public const int Dimensions = TaskItemEmbedding.DefaultDimensions;
+        public const int Dimensions = TaskSearchEmbedding.Dimensions;
 
         public const string DatabaseQuery = "database migration";
 

@@ -1,9 +1,9 @@
 using EF.Messaging;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
 using TaskFlow.Application.Contracts.Repositories;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Services;
 using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Events;
@@ -68,20 +68,17 @@ public sealed class TaskProjectionConsumer(
     };
 }
 
-/// <summary>
-/// Maintains the pgvector search projection (D-040): re-embeds a task's title and description whenever the
-/// task is created or its text changes, and removes the row when the task is gone. Registered only when
-/// <c>Search:Provider</c> resolves to PgVector, and its queue and subscription are declared only then too,
-/// so on any other arm there is nothing to accumulate.
-/// </summary>
+/// <summary>Maintains the selected task search index from committed integration events.</summary>
 public sealed class TaskEmbeddingConsumer(
     IInboxStore inbox,
-    ITaskEmbeddingRepository embeddings,
-    IEmbeddingGenerator<string, Embedding<float>> generator,
+    ITaskItemRepositoryTrxn tasks,
+    ITaskFlowSearchService search,
     MessagingMetrics metrics,
     ILogger<TaskEmbeddingConsumer> logger,
     IOptions<InboxClaimOptions>? claimOptions = null) : IntegrationEventConsumerBase(inbox, metrics, logger, claimOptions)
 {
+    private const int MaxRefreshAttempts = 3;
+
     /// <summary>Subscription and queue name for this consumer.</summary>
     public const string Name = "embedding";
 
@@ -89,10 +86,9 @@ public sealed class TaskEmbeddingConsumer(
     public override string ConsumerName => Name;
 
     /// <inheritdoc />
-    // Only the two events that change embeddable text. A status or completion event never touches Title or
-    // Description, so binding them would pay for a model call to write back an identical vector.
     public override bool Handles(string eventType) => eventType is
-        nameof(TaskItemCreatedEvent) or nameof(TaskItemContentChangedEvent);
+        nameof(TaskItemCreatedEvent) or nameof(TaskItemContentChangedEvent) or nameof(TaskItemDeletedEvent)
+        or nameof(TaskItemStatusChangedEvent) or nameof(TaskItemSearchFieldsChangedEvent);
 
     /// <inheritdoc />
     protected override async Task ConsumeAsync(IntegrationEventEnvelope envelope, CancellationToken ct)
@@ -100,29 +96,25 @@ public sealed class TaskEmbeddingConsumer(
         var taskItemId = PayloadGuid(envelope, nameof(TaskItemCreatedEvent.TaskItemId));
         var tenantId = PayloadTenant.Of(envelope);
 
-        var source = await embeddings.GetSourceAsync(tenantId, taskItemId, ct).ConfigureAwait(false);
-        if (source is null)
+        // Rebuild from authoritative state even on a delayed delivery.
+        var document = await tasks.GetSearchDocumentAsync(tenantId, taskItemId, ct).ConfigureAwait(false);
+        for (var attempt = 0; attempt < MaxRefreshAttempts; attempt++)
         {
-            // Event delivery is asynchronous and races deletion. Deleting rather than skipping is what keeps
-            // a deleted task from staying searchable; a missing row makes the delete a no-op.
-            await embeddings.DeleteAsync(tenantId, taskItemId, ct).ConfigureAwait(false);
-            logger.TaskEmbeddingRemovedForMissingTask(taskItemId, tenantId);
-            return;
+            if (document is null)
+                await search.RemoveTaskItemAsync(tenantId, taskItemId.ToString(), ct).ConfigureAwait(false);
+            else
+                await search.IndexTaskItemAsync(document, ct).ConfigureAwait(false);
+
+            // A slower delivery can overwrite a newer write. Repair from the primary in this delivery.
+            // Changes to the audit timestamp alone do not change the searchable fields.
+            var current = await tasks.GetSearchDocumentAsync(tenantId, taskItemId, ct).ConfigureAwait(false);
+            if (document is null ? current is null : current is not null && document == (current with { LastUpdated = document.LastUpdated }))
+                return;
+
+            document = current;
         }
 
-        var text = string.IsNullOrWhiteSpace(source.Description)
-            ? source.Title
-            : $"{source.Title}\n\n{source.Description}";
-
-        var embedding = await generator.GenerateAsync(text, cancellationToken: ct).ConfigureAwait(false);
-
-        // The model that produced the vector is recorded with it: vectors from two models are not comparable,
-        // so a model change has to be visible in the data, not only in configuration.
-        var modelId = embedding.ModelId ?? generator.GetService<EmbeddingGeneratorMetadata>()?.DefaultModelId ?? "unknown";
-
-        await embeddings.UpsertAsync(
-            tenantId, taskItemId, embedding.Vector, modelId, envelope.OccurredAtUtc, ct).ConfigureAwait(false);
-        logger.TaskEmbeddingUpserted(taskItemId, modelId, embedding.Vector.Length);
+        throw new InvalidOperationException($"Task {taskItemId} kept changing while its search document was being refreshed.");
     }
 }
 

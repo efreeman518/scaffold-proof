@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using TaskFlow.Application.Contracts.Repositories;
+using TaskFlow.Domain.Shared.Events;
 using TaskFlow.Scheduler.Handlers;
 using Test.Support;
 
@@ -20,6 +21,7 @@ public class StaleTaskCleanupHandlerTests
     private static readonly Guid TenantB = Guid.Parse("00000000-0000-0000-0000-000000000099");
 
     private readonly FakeTaskItemSystemRepository _repo = new();
+    private readonly FakeOutboxStaging _outbox = new();
 
     /// <summary>The guarded delete runs first; blob work and the attachment delete follow in the same transaction.</summary>
     [TestMethod]
@@ -38,6 +40,7 @@ public class StaleTaskCleanupHandlerTests
                 nameof(FakeTaskItemSystemRepository.DeleteStaleTaskAsync),
                 nameof(FakeTaskItemSystemRepository.StageBlobDeletesAsync),
                 nameof(FakeTaskItemSystemRepository.DeleteAttachmentsAsync),
+                nameof(FakeTaskItemSystemRepository.SaveWithThrowPolicyAsync),
                 "Commit"
             },
             _repo.Calls);
@@ -86,6 +89,9 @@ public class StaleTaskCleanupHandlerTests
 
         Assert.HasCount(1, _repo.StagedBlobDeletes);
         CollectionAssert.AreEqual(new[] { won }, _repo.StagedBlobDeletes[0].Ids.ToArray());
+        var deletion = _outbox.Staged.Single().Envelope;
+        Assert.AreEqual(nameof(TaskItemDeletedEvent), deletion.Type);
+        Assert.AreEqual(won, deletion.Payload.GetProperty(nameof(TaskItemDeletedEvent.TaskItemId)).GetGuid());
     }
 
     /// <summary>The configured retention window is what reaches the delete predicate.</summary>
@@ -125,6 +131,7 @@ public class StaleTaskCleanupHandlerTests
 
         return new StaleTaskCleanupHandler(
             _repo,
+            _outbox,
             SchedulerTestTelemetry.Create(),
             new FixedTimeProvider(Now),
             config,

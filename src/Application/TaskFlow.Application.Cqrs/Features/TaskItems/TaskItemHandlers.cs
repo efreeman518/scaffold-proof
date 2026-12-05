@@ -255,7 +255,7 @@ internal sealed class DeleteTaskItemHandler(
 
         ConcurrencyGuard.Require(command.ExpectedVersion, entity.Version, nameof(TaskItem), entity.Id.Value);
 
-        repoTrxn.Delete(entity);
+        repoTrxn.DeleteTaskItem(entity);
         markSaveSent();
 
         var save = await CqrsHandlerSupport.TrySaveAsync(repoTrxn, logger, "Error deleting TaskItem {Id}", ct, command.Id);

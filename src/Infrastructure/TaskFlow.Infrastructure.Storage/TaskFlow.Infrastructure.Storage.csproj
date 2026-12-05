@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Test.Aspire" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="EF.Storage" />
     <PackageReference Include="EF.Storage.Contracts" />
     <PackageReference Include="EF.Table" />
