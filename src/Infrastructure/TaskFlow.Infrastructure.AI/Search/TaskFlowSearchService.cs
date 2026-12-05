@@ -83,7 +83,7 @@ public class TaskFlowSearchService(
             });
         }
 
-        logger.SearchReturned(results.Count, query, mode);
+        logger.SearchReturned(results.Count, query.Length, mode);
         return results;
     }
 

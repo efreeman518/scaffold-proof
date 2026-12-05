@@ -25,7 +25,7 @@ public class NoOpSearchService(
     {
         if (tenantId is null || string.IsNullOrWhiteSpace(query)) return [];
 
-        logger.SearchNotConfiguredPrefixFallback(query, mode.ToString());
+        logger.SearchNotConfiguredPrefixFallback(query.Length, mode.ToString());
 
         var request = new TaskItemCursorSearchRequest
         {

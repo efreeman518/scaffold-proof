@@ -30,7 +30,7 @@ public class TaskItemTools(
     /// </summary>
     public async Task<string> SearchTasks(string query, string status = "", string priority = "")
     {
-        logger.AgentSearchTasks(query, status, priority);
+        logger.AgentSearchTasks(query.Length, status, priority);
 
         var mode = SearchMode.Hybrid;
         if (searchModes.RequiresSemanticSearch(mode)

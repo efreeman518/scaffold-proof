@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using EF.Common.Contracts;
@@ -108,5 +109,36 @@ public class NoOpSearchServiceTests
         // No exception = success
     }
 
+    /// <summary>The query is user content, so the fallback log records its length and never its text.</summary>
+    [TestMethod]
+    public async Task SearchTaskItemsAsync_LogsTheQueryLengthNotItsText()
+    {
+        _repoMock.Setup(r => r.SearchTaskItemsAsync(
+                It.IsAny<TaskItemCursorSearchRequest>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CursorPage<TaskItemDto>([], null, false));
+        var logger = new RecordingLogger();
+        var service = new NoOpSearchService(_repoMock.Object, logger);
+        const string query = "salary review for Dana";
+
+        await service.SearchTaskItemsAsync(query, SearchMode.Keyword, Guid.NewGuid(), ct: TestContext.CancellationToken);
+
+        Assert.HasCount(1, logger.Entries);
+        Assert.DoesNotContain(query, logger.Entries[0].Message);
+        Assert.Contains($"length {query.Length}", logger.Entries[0].Message);
+        Assert.IsFalse(logger.Entries[0].State.Any(kv => Equals(kv.Value, query)));
+    }
+
     public TestContext TestContext { get; set; } = null!;
+
+    private sealed class RecordingLogger : ILogger<NoOpSearchService>
+    {
+        public List<(string Message, IReadOnlyList<KeyValuePair<string, object?>> State)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((formatter(state, exception), state as IReadOnlyList<KeyValuePair<string, object?>> ?? []));
+    }
 }

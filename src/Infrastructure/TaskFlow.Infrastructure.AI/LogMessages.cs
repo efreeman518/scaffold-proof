@@ -11,9 +11,9 @@ namespace TaskFlow.Infrastructure.AI;
 /// </summary>
 internal static partial class LogMessages
 {
-    /// <summary>Logs an agent SearchTasks tool invocation.</summary>
-    [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 1, Level = LogLevel.Debug, Message = "Agent tool: SearchTasks query='{Query}' status={Status} priority={Priority}")]
-    public static partial void AgentSearchTasks(this ILogger logger, string query, string status, string priority);
+    /// <summary>Logs an agent SearchTasks tool invocation. The query text is user content, so only its length is logged.</summary>
+    [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 1, Level = LogLevel.Debug, Message = "Agent tool: SearchTasks queryLength={QueryLength} status={Status} priority={Priority}")]
+    public static partial void AgentSearchTasks(this ILogger logger, int queryLength, string status, string priority);
 
     /// <summary>Logs an agent GetTaskDetails tool invocation.</summary>
     [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 2, Level = LogLevel.Debug, Message = "Agent tool: GetTaskDetails id={TaskId}")]
@@ -43,9 +43,9 @@ internal static partial class LogMessages
     [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 8, Level = LogLevel.Information, Message = "AiTaskReviewer posted a readiness comment on {TaskId}.")]
     public static partial void AiReviewerPosted(this ILogger logger, Guid taskId);
 
-    /// <summary>Logs the number of results returned from AI Search.</summary>
-    [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 9, Level = LogLevel.Debug, Message = "AI Search returned {Count} results for query '{Query}' (mode={Mode})")]
-    public static partial void SearchReturned(this ILogger logger, int count, string query, SearchMode mode);
+    /// <summary>Logs the number of results returned from AI Search. The query text is user content, so only its length is logged.</summary>
+    [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 9, Level = LogLevel.Debug, Message = "AI Search returned {Count} results for a query of length {QueryLength} (mode={Mode})")]
+    public static partial void SearchReturned(this ILogger logger, int count, int queryLength, SearchMode mode);
 
     /// <summary>Logs that a task item was indexed in AI Search.</summary>
     [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 10, Level = LogLevel.Debug, Message = "Indexed task item '{Id}' in search")]
@@ -55,9 +55,9 @@ internal static partial class LogMessages
     [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 11, Level = LogLevel.Debug, Message = "Removed task item '{Id}' from search index")]
     public static partial void SearchRemoved(this ILogger logger, string id);
 
-    /// <summary>Logs that AI Search is not configured and the query fell back to the SQL prefix search.</summary>
-    [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 15, Level = LogLevel.Debug, Message = "AI Search not configured - answering '{Query}' ({Mode}) with the SQL title-prefix search")]
-    public static partial void SearchNotConfiguredPrefixFallback(this ILogger logger, string query, string mode);
+    /// <summary>Logs that AI Search is not configured and the query fell back to the SQL prefix search. The query text is user content, so only its length is logged.</summary>
+    [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 15, Level = LogLevel.Debug, Message = "AI Search not configured - answering a query of length {QueryLength} ({Mode}) with the SQL title-prefix search")]
+    public static partial void SearchNotConfiguredPrefixFallback(this ILogger logger, int queryLength, string mode);
 
     /// <summary>Logs that AI Search is not configured and indexing is skipped.</summary>
     [LoggerMessage(EventId = LogEventIds.InfrastructureAiBase + 12, Level = LogLevel.Debug, Message = "AI Search not configured - skipping index for document '{Id}'")]
