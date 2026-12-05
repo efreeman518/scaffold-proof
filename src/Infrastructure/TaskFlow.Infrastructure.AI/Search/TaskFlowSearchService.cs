@@ -3,6 +3,7 @@ using Azure.Search.Documents.Models;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using TaskFlow.Application.Contracts.Search;
+using SearchMode = TaskFlow.Application.Contracts.Search.SearchMode;
 
 namespace TaskFlow.Infrastructure.AI.Search;
 
