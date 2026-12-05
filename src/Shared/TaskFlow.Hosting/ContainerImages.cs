@@ -45,7 +45,7 @@ public static class ContainerImages
     public const string SeaweedFs = $"{SeaweedFsRepository}:{SeaweedFsTag}";
 
     public const string MongoDbRepository = "mongo";
-    public const string MongoDbTag = "8.3.11@sha256:2609aaf7a1abbff404101af896e05f243d22be742471ed857b50b9ce0270fdbd";
+    public const string MongoDbTag = "8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa";
     public const string MongoDb = $"{MongoDbRepository}:{MongoDbTag}";
 
     public const string RedisRepository = "redis";
