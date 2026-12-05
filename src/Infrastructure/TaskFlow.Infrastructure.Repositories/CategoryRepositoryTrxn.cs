@@ -123,9 +123,7 @@ public class CategoryRepositoryTrxn(TaskFlowDbContextTrxn db, IOutboxStaging out
 
         // The outbox may already have drained, or the category may have had no tasks.
         return await DB.Categories.AnyAsync(row => row.TenantId == category.TenantId && row.Id == category.Id
-            && row.Version == category.Version && row.ModifiedAtUtc == category.ModifiedAtUtc
-            && row.Name == category.Name && row.Description == category.Description && row.SortOrder == category.SortOrder
-            && row.IsActive == category.IsActive && row.ParentCategoryId == category.ParentCategoryId, ct).ConfigureAwait(false);
+            && row.Version == category.Version, ct).ConfigureAwait(false);
     }
 
     private async Task<Guid?> StageSearchRefreshesAsync(

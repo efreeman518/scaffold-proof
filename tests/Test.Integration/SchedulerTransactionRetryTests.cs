@@ -11,7 +11,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Model.ValueObjects;
@@ -19,7 +18,6 @@ using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Enums;
 using TaskFlow.Domain.Shared.Events;
 using TaskFlow.Infrastructure.Data;
-using TaskFlow.Infrastructure.Data.Provider;
 using TaskFlow.Infrastructure.Repositories;
 using SchedulerHost::TaskFlow.Scheduler.Handlers;
 using Test.Integration.Infrastructure;
@@ -373,55 +371,6 @@ public class SchedulerTransactionRetryTests
         interceptor is null ? DbContainerFixture.CreateTrxnContext() : DbContainerFixture.CreateTrxnContext(null, interceptor);
 
     public TestContext TestContext { get; set; } = null!;
-
-    /// <summary>Where the injected failure lands relative to the database commit.</summary>
-    public enum CommitFault
-    {
-        /// <summary>Thrown from TransactionCommitting: the transaction rolls back.</summary>
-        BeforeCommit,
-
-        /// <summary>Thrown from TransactionCommitted: the rows are stored, the caller sees a failure.</summary>
-        AfterCommit,
-
-        /// <summary>Rejects the commit with a permanent error so the rollback can be observed.</summary>
-        PermanentBeforeCommit
-    }
-
-    /// <summary>
-    /// Throws once on commit. Transient cases use an exception the lane's configured strategy retries: a
-    /// PostgresException with SqlState 40001 (serialization failure, <c>IsTransient</c>) for Npgsql, and a
-    /// <see cref="TimeoutException"/> for SQL Server, which <c>SqlServerTransientExceptionDetector</c> retries
-    /// and which, unlike a SqlException, can be constructed without reflection.
-    /// </summary>
-    private sealed class TransientCommitFault(CommitFault mode) : DbTransactionInterceptor
-    {
-        public int Faults { get; private set; }
-
-        public override ValueTask<InterceptionResult> TransactionCommittingAsync(
-            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
-        {
-            if (mode != CommitFault.AfterCommit) ThrowOnce();
-            return ValueTask.FromResult(result);
-        }
-
-        public override Task TransactionCommittedAsync(
-            DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
-        {
-            if (mode == CommitFault.AfterCommit) ThrowOnce();
-            return Task.CompletedTask;
-        }
-
-        private void ThrowOnce()
-        {
-            if (Faults > 0) return;
-            Faults++;
-            if (mode == CommitFault.PermanentBeforeCommit)
-                throw new InvalidOperationException("injected permanent commit failure");
-            throw DbContainerFixture.Provider == TaskFlowDbProvider.PostgreSql
-                ? new PostgresException("injected serialization failure", "ERROR", "ERROR", PostgresErrorCodes.SerializationFailure)
-                : new TimeoutException("injected commit timeout");
-        }
-    }
 
     /// <summary>
     /// A second cleanup run that, just before this run's first write inside its tenant step, queues the blob

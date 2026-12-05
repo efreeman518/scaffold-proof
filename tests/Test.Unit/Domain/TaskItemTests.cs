@@ -114,6 +114,18 @@ public class TaskItemTests
 
     [TestMethod]
     [TestCategory("Unit")]
+    public void PriorityChange_RaisesSearchFieldsChanged()
+    {
+        var task = TaskItem.Create(TenantId, "Task title", priority: Priority.Medium).Value!;
+        task.ClearDomainEvents();
+
+        Assert.IsTrue(task.Update(priority: Priority.High).IsSuccess);
+
+        Assert.AreEqual(new TaskItemSearchFieldsChangedEvent(task.Id.Value, TenantId.Value), task.DomainEvents.Single());
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
     public void MetadataChange_UsesThePendingSearchSignal()
     {
         var task = TaskItem.Create(TenantId, "Task title").Value!;

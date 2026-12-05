@@ -148,6 +148,49 @@ public class CategoryDeleteAtomicityTests
         Assert.AreEqual(1, await CountSearchRefreshesAsync(verify, taskId, ct));
         var projection = await new TaskItemRepositoryTrxn(verify).GetSearchDocumentAsync(TenantGuid, taskId, ct);
         Assert.AreEqual(newName, projection?.CategoryName);
+        Assert.AreEqual(taskId.ToString(), projection?.Id);
+    }
+
+    [TestMethod]
+    [TestCategory("Integration")]
+    [Timeout(120000, CooperativeCancellation = true)]
+    [DataRow(CommitFault.BeforeCommit)]
+    [DataRow(CommitFault.AfterCommit)]
+    public async Task CategoryRename_WhenCommitReportsTransientFailure_CommitsNameAndOneRefresh(CommitFault mode)
+    {
+        var ct = TestContext.CancellationToken;
+        var (categoryId, taskId) = await SeedCategoryWithTaskAsync();
+        var id = CategoryId.From(categoryId);
+        var newName = $"Renamed-{Guid.NewGuid():N}"[..20];
+        long expectedVersion;
+        var fault = new TransientCommitFault(mode, async token =>
+        {
+            // Observe both writes from another connection, then simulate the dispatcher draining the outbox
+            // before the retry strategy verifies the commit. Verification must use the stored category version.
+            await using var committed = DbContainerFixture.CreateTrxnContext();
+            Assert.AreEqual(newName, await committed.Categories.Where(c => c.Id == id).Select(c => c.Name).SingleAsync(token));
+            var refreshId = await SearchRefreshes(committed, taskId).Select(row => row.Id).SingleAsync(token);
+            Assert.AreEqual(1, await committed.OutboxMessages.Where(row => row.Id == refreshId).ExecuteDeleteAsync(token));
+        });
+
+        await using (var db = DbContainerFixture.CreateTrxnContext(DbContainerFixture.ConnectionString, fault))
+        {
+            var repo = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
+            var category = await repo.GetCategoryAsync(id, ct);
+            Assert.IsNotNull(category);
+            expectedVersion = category.Version + 1;
+            Assert.IsTrue(category.Update(name: newName).IsSuccess);
+
+            await repo.SaveCategoryUpdateAsync(category, ct);
+        }
+
+        Assert.AreEqual(1, fault.Faults);
+        await using var verify = DbContainerFixture.CreateTrxnContext();
+        var stored = await verify.Categories.SingleAsync(c => c.Id == id, ct);
+        Assert.AreEqual(newName, stored.Name);
+        Assert.AreEqual(expectedVersion, stored.Version, "the rename advanced the version exactly once");
+        Assert.AreEqual(mode == CommitFault.BeforeCommit ? 1 : 0, await CountSearchRefreshesAsync(verify, taskId, ct),
+            "the retry committed one refresh, and the verified commit did not replace the drained refresh");
     }
 
     [TestMethod]
@@ -175,8 +218,11 @@ public class CategoryDeleteAtomicityTests
     }
 
     private static Task<int> CountSearchRefreshesAsync(TaskFlowDbContextTrxn db, Guid taskId, CancellationToken ct) =>
-        db.OutboxMessages.CountAsync(row => row.EventType == nameof(TaskItemSearchFieldsChangedEvent)
-            && row.Payload.Contains(taskId.ToString()), ct);
+        SearchRefreshes(db, taskId).CountAsync(ct);
+
+    private static IQueryable<OutboxMessage> SearchRefreshes(TaskFlowDbContextTrxn db, Guid taskId) =>
+        db.OutboxMessages.Where(row => row.EventType == nameof(TaskItemSearchFieldsChangedEvent)
+            && row.Payload.Contains(taskId.ToString()));
 
     private async Task<(Guid CategoryId, Guid TaskId)> SeedCategoryWithTaskAsync()
     {
