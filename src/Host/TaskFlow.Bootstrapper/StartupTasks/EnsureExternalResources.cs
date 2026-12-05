@@ -150,7 +150,24 @@ public sealed class EnsureExternalResources(
 
     // Live Azure provisions this same schema through ARM because Entra credentials cannot create a container through the data plane.
     internal static ContainerProperties CreateTaskViewContainerProperties(string containerName) =>
-        new(containerName, "/tenantId");
+        new(containerName, "/tenantId")
+        {
+            IndexingPolicy = new IndexingPolicy
+            {
+                Automatic = true,
+                IndexingMode = IndexingMode.Consistent,
+                IncludedPaths = { new IncludedPath { Path = "/*" } },
+                ExcludedPaths = { new ExcludedPath { Path = "/\"_etag\"/?" } },
+                CompositeIndexes =
+                {
+                    new System.Collections.ObjectModel.Collection<CompositePath>
+                    {
+                        new() { Path = "/tenantId", Order = CompositePathSortOrder.Descending },
+                        new() { Path = "/lastModifiedUtc", Order = CompositePathSortOrder.Descending }
+                    }
+                }
+            }
+        };
 
     /// <summary>Creates MongoDB TaskView indexes once under the same cross-replica provisioning lock.</summary>
     private async Task EnsureMongoDbAsync(CancellationToken ct)

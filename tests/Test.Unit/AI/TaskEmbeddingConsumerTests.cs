@@ -1,92 +1,132 @@
 using EF.AI.Testing;
 using EF.Messaging;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using TaskFlow.Application.Contracts.Messaging;
 using TaskFlow.Application.Contracts.Repositories;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.MessageHandlers.Consumers;
+using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Events;
+using TaskFlow.Infrastructure.AI.Search;
 using Test.Support;
 
 namespace Test.Unit.AI;
 
-/// <summary>
-/// D-040 embedding consumer decision logic: what it embeds, what it records with the vector, and what it does
-/// when the task is already gone. All three are choices an integration test would only reach through a
-/// container and a live model, so they are asserted directly against fakes.
-/// Pure-unit tier (in-memory fakes): no database, no embedding service.
-/// </summary>
 [TestClass]
 [TestCategory("Unit")]
 public sealed class TaskEmbeddingConsumerTests
 {
-    private const string EmbeddingModel = "fake-embed-3";
-    private const int EmbeddingDimensions = 8;
-
     [TestMethod]
-    public async Task Consume_EmbedsTitleAndDescription_ThenUpsertsWithTheModelThatProducedIt()
+    [DataRow(nameof(TaskItemCreatedEvent))]
+    [DataRow(nameof(TaskItemContentChangedEvent))]
+    [DataRow(nameof(TaskItemStatusChangedEvent))]
+    [DataRow(nameof(TaskItemSearchFieldsChangedEvent))]
+    public async Task Consume_RefreshesTheCurrentTenantDocument(string eventType)
     {
         var ct = TestContext.CancellationToken;
-        var taskItemId = Guid.CreateVersion7();
-        var repo = new FakeEmbeddingRepository
+        var id = Guid.CreateVersion7();
+        var tenant = TestConstants.TenantId;
+        var document = new TaskItemSearchDocument { Id = id.ToString(), TenantId = tenant.ToString() };
+        var tasks = new Mock<ITaskItemRepositoryTrxn>(MockBehavior.Strict);
+        tasks.Setup(repository => repository.GetSearchDocumentAsync(tenant, id, It.IsAny<CancellationToken>())).ReturnsAsync(document);
+        var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
+        search.Setup(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        var consumer = NewConsumer(tasks.Object, search.Object);
+        ITenantDomainEvent change = eventType switch
         {
-            Source = new TaskEmbeddingSource("Ship the release", "Cut a tag and publish the notes")
+            nameof(TaskItemCreatedEvent) => new TaskItemCreatedEvent(id, tenant, "Created"),
+            nameof(TaskItemContentChangedEvent) => new TaskItemContentChangedEvent(id, tenant, DateTimeOffset.UtcNow),
+            nameof(TaskItemStatusChangedEvent) => new TaskItemStatusChangedEvent(id, tenant, default, default),
+            _ => new TaskItemSearchFieldsChangedEvent(id, tenant)
         };
-        var generator = new FakeEmbeddingGenerator(EmbeddingDimensions, EmbeddingModel);
-        var consumer = NewConsumer(repo, generator);
 
-        await consumer.HandleAsync(Envelope(new TaskItemCreatedEvent(taskItemId, TestConstants.TenantId, "Ship the release")), ct);
+        Assert.IsTrue(consumer.Handles(eventType));
+        await consumer.HandleAsync(Envelope(change), ct);
 
-        Assert.AreEqual(1, generator.Inputs.Count);
-        StringAssert.Contains(generator.Inputs[0], "Ship the release");
-        StringAssert.Contains(generator.Inputs[0], "Cut a tag and publish the notes");
-
-        Assert.IsNotNull(repo.Upserted);
-        Assert.AreEqual(taskItemId, repo.Upserted.Value.TaskItemId);
-        Assert.AreEqual(TestConstants.TenantId, repo.Upserted.Value.TenantId);
-        Assert.AreEqual(EmbeddingModel, repo.Upserted.Value.ModelId);
-        Assert.AreEqual(EmbeddingDimensions, repo.Upserted.Value.Length);
-        Assert.IsNull(repo.Deleted);
+        search.Verify(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [TestMethod]
-    public async Task Consume_ContentChangedForAMissingTask_DeletesTheRowInsteadOfEmbedding()
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Consume_ForMissingTaskRemovesItFromItsTenant(bool deleted)
     {
         var ct = TestContext.CancellationToken;
-        var taskItemId = Guid.CreateVersion7();
-        var repo = new FakeEmbeddingRepository { Source = null };
-        var generator = new FakeEmbeddingGenerator(EmbeddingDimensions, EmbeddingModel);
-        var consumer = NewConsumer(repo, generator);
+        var id = Guid.CreateVersion7();
+        var tenant = TestConstants.TenantId;
+        var tasks = new Mock<ITaskItemRepositoryTrxn>(MockBehavior.Strict);
+        tasks.Setup(repository => repository.GetSearchDocumentAsync(tenant, id, It.IsAny<CancellationToken>())).ReturnsAsync((TaskItemSearchDocument?)null);
+        var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
+        search.Setup(service => service.RemoveTaskItemAsync(tenant, id.ToString(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        var consumer = NewConsumer(tasks.Object, search.Object);
+        ITenantDomainEvent change = deleted
+            ? new TaskItemDeletedEvent(id, tenant)
+            : new TaskItemContentChangedEvent(id, tenant, DateTimeOffset.UtcNow);
 
-        await consumer.HandleAsync(
-            Envelope(new TaskItemContentChangedEvent(taskItemId, TestConstants.TenantId, DateTimeOffset.UtcNow)), ct);
+        Assert.IsTrue(consumer.Handles(change.GetType().Name));
+        await consumer.HandleAsync(Envelope(change), ct);
 
-        Assert.AreEqual(0, generator.Inputs.Count, "a task that no longer exists must not cost a model call");
-        Assert.IsNull(repo.Upserted);
-        Assert.AreEqual((TestConstants.TenantId, taskItemId), repo.Deleted);
+        search.Verify(service => service.RemoveTaskItemAsync(tenant, id.ToString(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    /// <summary>Status-class events are not this consumer's business: they never change the embeddable text.</summary>
     [TestMethod]
-    public void Handles_OnlyTheTwoContentEvents()
+    public async Task Consume_WhenDeletionRacesUpload_LeavesTheDeliveryRetryable()
     {
-        var consumer = NewConsumer(new FakeEmbeddingRepository(), new FakeEmbeddingGenerator(EmbeddingDimensions, EmbeddingModel));
+        var ct = TestContext.CancellationToken;
+        var id = Guid.CreateVersion7();
+        var tenant = TestConstants.TenantId;
+        var document = new TaskItemSearchDocument { Id = id.ToString(), TenantId = tenant.ToString() };
+        var tasks = new Mock<ITaskItemRepositoryTrxn>(MockBehavior.Strict);
+        tasks.SetupSequence(repository => repository.GetSearchDocumentAsync(tenant, id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(document)
+            .ReturnsAsync((TaskItemSearchDocument?)null)
+            .ReturnsAsync((TaskItemSearchDocument?)null)
+            .ReturnsAsync((TaskItemSearchDocument?)null);
+        var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
+        search.Setup(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        search.Setup(service => service.RemoveTaskItemAsync(tenant, id.ToString(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        var consumer = NewConsumer(tasks.Object, search.Object);
+        var delivery = Envelope(new TaskItemCreatedEvent(id, tenant, "Task"));
 
-        Assert.IsTrue(consumer.Handles(nameof(TaskItemCreatedEvent)));
-        Assert.IsTrue(consumer.Handles(nameof(TaskItemContentChangedEvent)));
-        Assert.IsFalse(consumer.Handles(nameof(TaskItemStatusChangedEvent)));
-        Assert.IsFalse(consumer.Handles(nameof(TaskItemCompletedEvent)));
-        Assert.IsFalse(consumer.Handles(nameof(TaskItemRescheduledEvent)));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => consumer.HandleAsync(delivery, ct));
+        await consumer.HandleAsync(delivery, ct);
+
+        search.Verify(service => service.RemoveTaskItemAsync(tenant, id.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    [DataRow("Cut a tag", "Ship the release\n\nCut a tag")]
+    [DataRow("  ", "Ship the release")]
+    public async Task PgVector_EmbedsTheTaskContentAndRecordsItsProducingModel(string description, string expectedText)
+    {
+        var ct = TestContext.CancellationToken;
+        const string modelId = "test-embedding";
+        var id = Guid.CreateVersion7();
+        var tenant = TestConstants.TenantId;
+        var updated = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var embeddings = new Mock<ITaskEmbeddingRepository>(MockBehavior.Strict);
+        embeddings.Setup(repository => repository.UpsertAsync(tenant, id, It.IsAny<ReadOnlyMemory<float>>(), modelId, updated, ct))
+            .Returns(Task.CompletedTask);
+        using var generator = new FakeEmbeddingGenerator(8, modelId);
+        var prefix = new NoOpSearchService(Mock.Of<ITaskItemRepositoryQuery>(), NullLogger<NoOpSearchService>.Instance);
+        var service = new PgVectorSearchService(embeddings.Object, generator, prefix);
+
+        await service.IndexTaskItemAsync(new TaskItemSearchDocument
+        {
+            Id = id.ToString(), TenantId = tenant.ToString(), Title = "Ship the release", Description = description, LastUpdated = updated
+        }, ct);
+
+        CollectionAssert.AreEqual(new[] { expectedText }, generator.Inputs.ToArray());
+        embeddings.VerifyAll();
     }
 
     public TestContext TestContext { get; set; } = null!;
 
-    private static TaskEmbeddingConsumer NewConsumer(
-        FakeEmbeddingRepository repo, FakeEmbeddingGenerator generator) =>
-        new(new FakeInboxStore(), repo, generator, new MessagingMetrics(),
-            NullLogger<TaskEmbeddingConsumer>.Instance);
+    private static TaskEmbeddingConsumer NewConsumer(ITaskItemRepositoryTrxn tasks, ITaskFlowSearchService search) =>
+        new(new FakeInboxStore(), tasks, search, new MessagingMetrics(), NullLogger<TaskEmbeddingConsumer>.Instance);
 
-    private static IntegrationEventEnvelope Envelope(TaskFlow.Domain.Shared.ITenantDomainEvent domainEvent) =>
+    private static IntegrationEventEnvelope Envelope(ITenantDomainEvent domainEvent) =>
         TaskFlowIntegrationEvents.Envelope(domainEvent, DateTimeOffset.UtcNow, correlationId: null);
 
     private sealed class FakeInboxStore : IInboxStore
@@ -109,35 +149,5 @@ public sealed class TaskEmbeddingConsumerTests
 
         public Task<int> PurgeAsync(DateTimeOffset cutoffUtc, CancellationToken ct = default)
             => Task.FromResult(0);
-    }
-
-    private sealed class FakeEmbeddingRepository : ITaskEmbeddingRepository
-    {
-        public TaskEmbeddingSource? Source { get; set; }
-
-        public (Guid TenantId, Guid TaskItemId, string ModelId, int Length)? Upserted { get; private set; }
-
-        public (Guid TenantId, Guid TaskItemId)? Deleted { get; private set; }
-
-        public Task<TaskEmbeddingSource?> GetSourceAsync(Guid tenantId, Guid taskItemId, CancellationToken ct = default)
-            => Task.FromResult(Source);
-
-        public Task UpsertAsync(
-            Guid tenantId, Guid taskItemId, ReadOnlyMemory<float> embedding, string modelId,
-            DateTimeOffset updatedUtc, CancellationToken ct = default)
-        {
-            Upserted = (tenantId, taskItemId, modelId, embedding.Length);
-            return Task.CompletedTask;
-        }
-
-        public Task DeleteAsync(Guid tenantId, Guid taskItemId, CancellationToken ct = default)
-        {
-            Deleted = (tenantId, taskItemId);
-            return Task.CompletedTask;
-        }
-
-        public Task<IReadOnlyList<TaskEmbeddingMatch>> SearchNearestAsync(
-            Guid tenantId, ReadOnlyMemory<float> query, int take, CancellationToken ct = default)
-            => Task.FromResult<IReadOnlyList<TaskEmbeddingMatch>>([]);
     }
 }

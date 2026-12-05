@@ -207,16 +207,18 @@ Leave the lane default or set `TASKFLOW_AI_PROVIDER=None` to force no-op locally
 
 ### Live Azure AI Search and Cosmos DB checks
 
-`TestCategory=LiveAzure` verifies the Azure AI Search SDK's default REST API version, all four search modes, tenant isolation, and the Cosmos task-view query's index usage. It uses deterministic embeddings to exercise the real Search index without a model deployment. Production Azure AI Search uploads and Vector or Hybrid queries use the configured 1,536-dimension model from `ConnectionStrings:embeddings` with `AiServices:Provider=AzureInference`.
+`TestCategory=LiveAzure` verifies the Azure AI Search SDK's default REST API version, all four search modes, tenant isolation, and the Cosmos task-view query's index usage. It uses deterministic embeddings to exercise the real Search index without a model deployment. The integration-event consumer updates the production index after commits and removes deleted tasks. Index uploads and Vector or Hybrid queries use the configured 1,536-dimension model from `ConnectionStrings:embeddings` with `AiServices:Provider=AzureInference`. Changing the embedding model requires a full reindex, even when the dimension stays the same.
 
-Sign in with `az login` for `DefaultAzureCredential` and use temporary resources with these roles assigned to your signed-in principal.
+Sign in with `az login` and set `AZURE_TOKEN_CREDENTIALS=AzureCliCredential` as shown below. If another developer credential holds the required roles, set the variable to that credential instead.
 
-- Azure AI Search Free service in a semantic-ranker region, with role-based access enabled and the free semantic plan. Assign **Search Service Contributor** and **Search Index Data Contributor** on the service. [Search role setup](https://learn.microsoft.com/en-us/azure/search/search-security-rbac)
-- Provisioned-throughput Cosmos DB for NoSQL account with free tier enabled and 400 RU/s available within its free allowance. Assign **Cosmos DB Built-in Data Contributor** at account scope for item operations and **DocumentDB Account Contributor** on the temporary account for creating and deleting the test database and container through Azure Resource Manager. [Cosmos DB free tier](https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier), [Cosmos DB control-plane access](https://learn.microsoft.com/en-us/azure/cosmos-db/troubleshoot-forbidden#nondata-operations-arent-allowed)
+- Azure AI Search Free service in a semantic-ranker region, with role-based access enabled and the free semantic plan. The test uses the ARM resource ID to verify that the endpoint belongs to a service with SKU `free` before creating an index. Assign **Search Service Contributor** and **Search Index Data Contributor** on the service. [Search role setup](https://learn.microsoft.com/en-us/azure/search/search-security-rbac)
+- Provisioned-throughput Cosmos DB for NoSQL account with free tier enabled and no databases. Use a dedicated account for this run. The test checks the account and region count before provisioning one temporary 400 RU/s database. Assign **Cosmos DB Built-in Data Contributor** at account scope for item operations and **DocumentDB Account Contributor** on the temporary account for creating and deleting the test database and container through Azure Resource Manager. [Cosmos DB free tier](https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier), [Cosmos DB control-plane access](https://learn.microsoft.com/en-us/azure/cosmos-db/troubleshoot-forbidden#nondata-operations-arent-allowed)
 
 ```powershell
+$env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'
 $env:TASKFLOW_RUN_AZURE_LIVE_TESTS = 'true'
 $env:TASKFLOW_LIVE_SEARCH_ENDPOINT = 'https://<search-service>.search.windows.net/'
+$env:TASKFLOW_LIVE_SEARCH_SERVICE_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Search/searchServices/<search-service>'
 $env:TASKFLOW_LIVE_COSMOS_ENDPOINT = 'https://<cosmos-account>.documents.azure.com:443/'
 $env:TASKFLOW_LIVE_COSMOS_ACCOUNT_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.DocumentDB/databaseAccounts/<cosmos-account>'
 dotnet test tests/Test.Aspire/Test.Aspire.csproj --filter 'TestCategory=LiveAzure' --logger 'trx;LogFileName=live-azure.trx' --results-directory tests/TestResults/Test.Aspire

@@ -96,7 +96,7 @@ public class ConventionTests : BaseTest
         "src/Infrastructure/TaskFlow.Infrastructure.AI/Demos/NextActionAdvisor.cs",
         "src/Infrastructure/TaskFlow.Infrastructure.AI/Demos/TaskDraftService.cs",
         "src/Infrastructure/TaskFlow.Infrastructure.AI/Demos/TaskTriageService.cs",
-        "src/Infrastructure/TaskFlow.Infrastructure.AI/Search/TaskItemSearchResult.cs",
+        "src/Application/TaskFlow.Application.Contracts/Search/TaskItemSearchResult.cs",
         "src/Infrastructure/TaskFlow.Infrastructure.AI/ServiceCollectionExtensions.cs",
         "src/Infrastructure/TaskFlow.Infrastructure.Data/Provider/TaskFlowDbProvider.cs",
         "src/Infrastructure/TaskFlow.Infrastructure.Data/ReadModel/TaskViewRecord.cs",

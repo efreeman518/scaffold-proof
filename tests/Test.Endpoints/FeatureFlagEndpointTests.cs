@@ -90,12 +90,13 @@ public sealed class FeatureFlagEndpointTests
     }
 
     /// <summary>
-    /// AR-04/AR-05: SemanticSearch gates one search mode, not the whole route. With the flag off a Semantic
-    /// request is 404 - the surface looks absent rather than forbidden.
+    /// AR-04/AR-05: When SemanticSearch is off, requests for either semantic ranking mode return 404.
     /// </summary>
     [TestCategory("Endpoint")]
     [TestMethod]
-    public async Task Given_SemanticSearchFlagOff_When_SemanticSearch_Then_NotFound()
+    [DataRow("Semantic")]
+    [DataRow("Hybrid")]
+    public async Task Given_SemanticSearchFlagOff_When_SearchUsesSemanticRanking_Then_NotFound(string mode)
     {
         using var factory = new CustomApiFactory().WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) =>
@@ -106,7 +107,7 @@ public sealed class FeatureFlagEndpointTests
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(
-            "/api/v1/search/tasks?query=release&mode=Semantic&maxResults=10", TestContext.CancellationToken);
+            $"/api/v1/search/tasks?query=release&mode={mode}&maxResults=10", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }

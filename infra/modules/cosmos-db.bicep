@@ -55,6 +55,22 @@ resource cosmosContainer 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/con
         paths: ['/tenantId']
         kind: 'Hash'
       }
+      indexingPolicy: {
+        automatic: true
+        indexingMode: 'consistent'
+        includedPaths: [
+          { path: '/*' }
+        ]
+        excludedPaths: [
+          { path: '/"_etag"/?' }
+        ]
+        compositeIndexes: [
+          [
+            { path: '/tenantId', order: 'descending' }
+            { path: '/lastModifiedUtc', order: 'descending' }
+          ]
+        ]
+      }
     }
   }
 }

@@ -270,6 +270,7 @@ public class SchedulerJobIntegrationTests
         await using var db = DbContainerFixture.CreateTrxnContext();
         var handler = new StaleTaskCleanupHandler(
             new TaskItemSystemRepository(db),
+            new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options),
             SchedulerTestTelemetry.Create(),
             TimeProvider.System,
             new ConfigurationBuilder().Build(),

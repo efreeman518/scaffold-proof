@@ -10,6 +10,11 @@ builder.AddTaskFlowAppConfiguration();
 
 builder.AddServiceDefaults();
 
+using (var startupLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole()))
+{
+    await builder.RegisterAiChatClientAsync(startupLoggerFactory.CreateLogger("TaskFlow.Scheduler"));
+}
+
 // D-034: only the selected provider opens a connection. The Aspire client integration registers the singleton
 // IConnection; EF.Messaging.RabbitMq reuses it and never disposes a connection it did not create.
 if (RegisterServices.ResolveMessagingProvider(builder.Configuration) == MessagingProvider.RabbitMq)

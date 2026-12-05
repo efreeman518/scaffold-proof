@@ -1,5 +1,6 @@
 using EF.Data.Contracts;
 using EF.Domain.Contracts;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Models;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
@@ -13,6 +14,13 @@ public interface ITaskItemRepositoryTrxn : IRepositoryTrxn<TaskItem, TaskItemId>
     Task<TaskItem?> GetTaskItemAsync(TaskItemId id, bool inclChildren = true, CancellationToken ct = default);
     /// <summary>Updates existing data after validation and preserves domain invariants.</summary>
     DomainResult<TaskItem> UpdateFromDto(TaskItem entity, TaskItemDto dto, RelatedDeleteBehavior relatedDeleteBehavior = RelatedDeleteBehavior.None);
+
+    /// <summary>Reads the search document for the task and owning tenant from the primary database.</summary>
+    /// <param name="tenantId">The tenant named by the integration event.</param>
+    /// <param name="taskItemId">The task named by the integration event.</param>
+    /// <param name="ct">Cancels the query.</param>
+    /// <returns>The task projection when found within the supplied tenant.</returns>
+    Task<TaskItemSearchDocument?> GetSearchDocumentAsync(Guid tenantId, Guid taskItemId, CancellationToken ct = default);
 
     // Single-child tracked loads for the lean child-mutation path (see TaskItemChildLoader). Each
     // filters on the owning TaskItemId as well as the child id, so a child of another task can never

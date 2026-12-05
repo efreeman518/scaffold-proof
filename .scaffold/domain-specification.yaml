@@ -271,7 +271,19 @@ events:
     raisedBy: TaskItem
     trigger: afterUpdate
     payload: [TenantId, TaskItemId, OccurredAtUtc]
-    notes: "Embedding-pipeline signal (D-040, AR-04). Raised only when the embeddable text actually changed - a status-only, priority-only or link-only update raises nothing, so no model call and no vector rewrite."
+    notes: "Search projection signal (D-040, AR-04). Both indexed providers consume it when the title or description changes."
+
+  - name: TaskItemSearchFieldsChanged
+    raisedBy: TaskItem
+    trigger: afterUpdate
+    payload: [TenantId, TaskItemId]
+    notes: "Azure AI Search refreshes indexed metadata when the task priority, category link or due date changes."
+
+  - name: TaskItemDeleted
+    raisedBy: TaskItem
+    trigger: afterDelete
+    payload: [TenantId, TaskItemId]
+    notes: "The search projection removes the task after its deletion commits."
 
   - name: TaskItemStatusChanged
     raisedBy: TaskItem

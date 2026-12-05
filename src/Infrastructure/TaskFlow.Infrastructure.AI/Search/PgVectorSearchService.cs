@@ -1,5 +1,6 @@
 using EF.Common.Contracts;
 using Microsoft.Extensions.AI;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Models.Paging;
 
@@ -9,10 +10,7 @@ namespace TaskFlow.Infrastructure.AI.Search;
 /// pgvector arm of the search switch (D-040). Only <see cref="SearchMode.Semantic"/> is answered from the
 /// vector index; every other mode is the SQL prefix query, delegated to the injected
 /// <see cref="NoOpSearchService"/> rather than reimplemented, so both arms cannot drift.
-/// <para>
-/// Indexing is not an operation here: <c>TaskEmbeddingConsumer</c> owns the projection, driven by the same
-/// events as every other read model, so an inline index call would be a second, racing writer.
-/// </para>
+/// Index writes are dispatched by the task search integration-event consumer.
 /// </summary>
 /// <param name="embeddings">Vector storage port.</param>
 /// <param name="generator">Embedding generator; must be the model that produced the stored vectors.</param>
@@ -55,10 +53,18 @@ public sealed class PgVectorSearchService(
     }
 
     /// <inheritdoc />
-    public Task IndexTaskItemAsync(TaskItemSearchDocument document, CancellationToken ct = default) =>
-        prefixSearch.IndexTaskItemAsync(document, ct);
+    public async Task IndexTaskItemAsync(TaskItemSearchDocument document, CancellationToken ct = default)
+    {
+        var text = TaskSearchEmbedding.Compose(document.Title, document.Description);
+        var embedding = await generator.GenerateAsync(text, cancellationToken: ct).ConfigureAwait(false);
+        // The producing model travels with the vector because vectors from different models are incomparable.
+        var modelId = embedding.ModelId ?? generator.GetService<EmbeddingGeneratorMetadata>()?.DefaultModelId ?? "unknown";
+
+        await embeddings.UpsertAsync(Guid.Parse(document.TenantId), Guid.Parse(document.Id),
+            embedding.Vector, modelId, document.LastUpdated, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
-    public Task RemoveTaskItemAsync(string taskItemId, CancellationToken ct = default) =>
-        prefixSearch.RemoveTaskItemAsync(taskItemId, ct);
+    public Task RemoveTaskItemAsync(Guid tenantId, string taskItemId, CancellationToken ct = default) =>
+        embeddings.DeleteAsync(tenantId, Guid.Parse(taskItemId), ct);
 }

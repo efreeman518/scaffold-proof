@@ -78,7 +78,8 @@ public static class TaskFlowRabbitMqTopology
                 ? new[]
                 {
                     new RabbitMqBinding(EmbeddingQueue, Exchange, nameof(TaskItemCreatedEvent)),
-                    new RabbitMqBinding(EmbeddingQueue, Exchange, nameof(TaskItemContentChangedEvent))
+                    new RabbitMqBinding(EmbeddingQueue, Exchange, nameof(TaskItemContentChangedEvent)),
+                    new RabbitMqBinding(EmbeddingQueue, Exchange, nameof(TaskItemDeletedEvent))
                 }
                 : Array.Empty<RabbitMqBinding>()
         ]);

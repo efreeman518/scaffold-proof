@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Azure;
 using Azure.Core;
 using Azure.Core.Pipeline;
@@ -13,6 +12,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Storage;
 using TaskFlow.Bootstrapper.StartupTasks;
 using TaskFlow.Infrastructure.AI.Search;
@@ -25,8 +25,12 @@ namespace Test.Aspire;
 public sealed class LiveAzureTests
 {
     private const string RunVariable = "TASKFLOW_RUN_AZURE_LIVE_TESTS";
+    private const string SearchServiceVariable = "TASKFLOW_LIVE_SEARCH_SERVICE_ID";
+    private const string SearchServiceType = "Microsoft.Search/searchServices";
+    private const string SearchManagementApiVersion = "2025-05-01";
     private const string CosmosAccountVariable = "TASKFLOW_LIVE_COSMOS_ACCOUNT_ID";
     private const string CosmosApiVersion = "2024-05-15";
+    private const int CosmosDatabaseThroughput = 400;
     private const string CosmosAccountType = "Microsoft.DocumentDB/databaseAccounts";
     private const string SearchApiVersion = "2026-10-01";
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -67,6 +71,18 @@ public sealed class LiveAzureTests
         var endpoint = GetEndpoint("TASKFLOW_LIVE_SEARCH_ENDPOINT");
         var ct = TestContext.CancellationToken;
         var credential = new DefaultAzureCredential();
+        var serviceId = new ResourceIdentifier(GetSetting(SearchServiceVariable));
+        var resourceType = new ResourceType(SearchServiceType);
+        Assert.AreEqual(resourceType, serviceId.ResourceType, "Supply the Search service ARM resource ID.");
+        Assert.AreEqual(new Uri($"https://{serviceId.Name}.search.windows.net/"), endpoint,
+            "The Search endpoint must belong to the service identified by the ARM resource ID.");
+        var armOptions = new ArmClientOptions();
+        armOptions.SetApiVersion(resourceType, SearchManagementApiVersion);
+        var arm = new ArmClient(credential, serviceId.SubscriptionId, armOptions);
+        var search = (await arm.GetGenericResource(serviceId).GetAsync(ct)).Value.Data;
+        Assert.IsTrue(string.Equals("free", search.Sku?.Name, StringComparison.OrdinalIgnoreCase),
+            "Use an Azure AI Search Free service.");
+
         var versions = new SearchApiVersionPolicy();
         var options = new SearchClientOptions();
         options.AddPolicy(versions, HttpPipelinePosition.PerCall);
@@ -80,7 +96,7 @@ public sealed class LiveAzureTests
         // Deterministic embeddings exercise the Search vector index without a separate model deployment.
         using var generator = new FakeEmbeddingGenerator(text =>
         {
-            var vector = new float[TaskItemSearchIndexDefinition.VectorDimensions];
+            var vector = new float[TaskSearchEmbedding.Dimensions];
             vector[text.Contains("migration", StringComparison.OrdinalIgnoreCase) ? 0 : 1] = 1f;
             return vector;
         }, "live-search-fixture");
@@ -88,7 +104,7 @@ public sealed class LiveAzureTests
             new SearchClient(endpoint, index.Name, credential, options), generator);
         var migration = SearchDocument("migration", TenantA, "Database migration");
         var design = SearchDocument("design", TenantA, "Design review");
-        var other = SearchDocument("other", TenantB, "Database migration");
+        var other = SearchDocument("migration", TenantB, "Database migration");
         foreach (var document in new[] { migration, design, other })
             await service.IndexTaskItemAsync(document, ct);
 
@@ -127,6 +143,19 @@ public sealed class LiveAzureTests
         {
             Assert.AreEqual(endpoint, new Uri(properties.RootElement.GetProperty("documentEndpoint").GetString()!));
             Assert.IsTrue(properties.RootElement.GetProperty("enableFreeTier").GetBoolean(), "Use a temporary Cosmos free-tier account.");
+            var regions = properties.RootElement.GetProperty("locations").GetArrayLength();
+            Assert.IsTrue(regions * CosmosDatabaseThroughput <= 1000,
+                "The database throughput across the account's regions must fit the free-tier allowance.");
+        }
+
+        using var client = new CosmosClient(endpoint.AbsoluteUri, credential);
+        using (var databases = client.GetDatabaseQueryIterator<DatabaseProperties>())
+        {
+            while (databases.HasMoreResults)
+            {
+                var existing = await databases.ReadNextAsync(ct);
+                Assert.AreEqual(0, existing.Count, "Use a dedicated Cosmos free-tier account without any databases.");
+            }
         }
 
         // Entra data-plane credentials can query items, but database and container provisioning requires ARM.
@@ -139,29 +168,43 @@ public sealed class LiveAzureTests
         var resources = arm.GetGenericResources();
         await resources.CreateOrUpdateAsync(WaitUntil.Completed, databaseId, new GenericResourceData(account.Location)
         {
-            Properties = BinaryData.FromObjectAsJson(new { resource = new { id = databaseName }, options = new { throughput = 400 } })
+            Properties = BinaryData.FromObjectAsJson(new { resource = new { id = databaseName }, options = new { throughput = CosmosDatabaseThroughput } })
         }, ct);
         await resources.CreateOrUpdateAsync(WaitUntil.Completed, containerId, new GenericResourceData(account.Location)
         {
             Properties = BinaryData.FromString(JsonConvert.SerializeObject(new { resource = container, options = new { } }))
         }, ct);
 
-        using var client = new CosmosClient(endpoint.AbsoluteUri, credential);
         var repository = new CosmosTaskViewRepository(client, NullLogger<CosmosTaskViewRepository>.Instance, databaseName, container.Id);
         await repository.UpsertAsync(TaskView("first", TenantA, CreatedAt), ct);
         await repository.UpsertAsync(TaskView("second", TenantA, CreatedAt.AddMinutes(1)), ct);
         await repository.UpsertAsync(TaskView("other", TenantB, CreatedAt.AddMinutes(2)), ct);
 
-        var (page, metrics) = await repository.QueryByTenantAsync(TenantA.ToString(), 20, null, populateIndexMetrics: true, ct);
-        CollectionAssert.AreEqual(new[] { "second", "first" }, page.Items.Select(item => item.Id).ToArray());
-        Assert.IsNull(page.ContinuationToken);
+        var items = new List<TaskViewDto>();
+        var tenantId = TenantA.ToString();
+        string? continuationToken = null;
+        do
+        {
+            var page = await repository.QueryByTenantAsync(tenantId, pageSize: 1, continuationToken, ct);
+            items.AddRange(page.Items);
+            continuationToken = page.ContinuationToken;
+        } while (continuationToken is not null);
+
+        CollectionAssert.AreEqual(new[] { "second", "first" }, items.Select(item => item.Id).ToArray());
+        Assert.IsTrue(items.All(item => item.TenantId == tenantId));
+
+        var (_, metrics) = await repository.QueryByTenantAsync(tenantId, 1, null, populateIndexMetrics: true, ct);
         Assert.IsFalse(string.IsNullOrWhiteSpace(metrics), "Cosmos DB did not return index metrics.");
         TestContext.WriteLine(metrics);
-        // The pinned Cosmos SDK exposes formatted text, with separate used and suggested index sections.
-        StringAssert.Matches(metrics, new Regex(@"Potential Single Indexes\s+Utilized Composite Indexes"));
-        StringAssert.Matches(metrics, new Regex(@"Potential Composite Indexes\s*\z"));
-        StringAssert.Matches(metrics, new Regex(@"Index Spec:[^\r\n]*/tenantId(?=[ /,\r\n]|$)"));
-        StringAssert.Matches(metrics, new Regex(@"Index Spec:[^\r\n]*/lastModifiedUtc(?=[ /,\r\n]|$)"));
+        using var indexes = JsonDocument.Parse(metrics);
+        var potential = indexes.RootElement.GetProperty("PotentialIndexes");
+        Assert.AreEqual(0, potential.GetProperty("SingleIndexes").GetArrayLength());
+        Assert.AreEqual(0, potential.GetProperty("CompositeIndexes").GetArrayLength());
+
+        var utilized = indexes.RootElement.GetProperty("UtilizedIndexes").GetProperty("CompositeIndexes");
+        Assert.IsTrue(utilized.EnumerateArray().Any(index => index.GetProperty("IndexSpecs").EnumerateArray()
+            .Select(spec => spec.GetString()).SequenceEqual(["/tenantId DESC", "/lastModifiedUtc DESC"])),
+            "The task view query must use the composite index for tenant and last modified time.");
     }
 
     private static async Task WaitForSearchableAsync(TaskFlowSearchService service, CancellationToken ct)
@@ -173,7 +216,7 @@ public sealed class LiveAzureTests
             var tenantA = await service.SearchTaskItemsAsync("*", SearchMode.Keyword, TenantA, ct: ct);
             var tenantB = await service.SearchTaskItemsAsync("*", SearchMode.Keyword, TenantB, ct: ct);
             if (tenantA.Any(hit => hit.Id == "migration") && tenantA.Any(hit => hit.Id == "design")
-                && tenantB.Any(hit => hit.Id == "other")) return;
+                && tenantB.Any(hit => hit.Id == "migration")) return;
 
             await timer.WaitForNextTickAsync(ct);
         }

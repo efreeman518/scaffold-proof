@@ -1,12 +1,12 @@
 using EF.Common.Contracts;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Services;
 using TaskFlow.Application.Models;
 using TaskFlow.Application.Models.Reads;
 using TaskFlow.Domain.Shared.Enums;
 using TaskFlow.Infrastructure.AI.Agents.Tools;
-using TaskFlow.Infrastructure.AI.Search;
 
 namespace Test.Unit.AI;
 
@@ -20,6 +20,7 @@ namespace Test.Unit.AI;
 [TestCategory("Unit")]
 public class TaskItemToolsTests
 {
+    private static readonly Guid TenantId = Guid.NewGuid();
     private readonly Mock<ITaskItemService> _taskItemServiceMock = new();
     private readonly Mock<ITaskFlowSearchService> _searchServiceMock = new();
     private readonly Mock<ITaskFlowReadService> _readServiceMock = new();
@@ -33,7 +34,8 @@ public class TaskItemToolsTests
             NullLogger<TaskItemTools>.Instance,
             _taskItemServiceMock.Object,
             _searchServiceMock.Object,
-            _readServiceMock.Object);
+            _readServiceMock.Object,
+            Mock.Of<IRequestContext<string, Guid?>>(context => context.TenantId == TenantId));
     }
 
     /// <summary>Verifies search tasks returns formatted results behavior and protects the expected test contract.</summary>
@@ -53,7 +55,7 @@ public class TaskItemToolsTests
         };
 
         _searchServiceMock
-            .Setup(x => x.SearchTaskItemsAsync("login", SearchMode.Hybrid, null, 10, It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchTaskItemsAsync("login", SearchMode.Hybrid, TenantId, 10, It.IsAny<CancellationToken>()))
             .ReturnsAsync(searchResults);
 
         var result = await _tools.SearchTasks("login");

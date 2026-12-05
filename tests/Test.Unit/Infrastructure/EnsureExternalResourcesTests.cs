@@ -24,6 +24,16 @@ public sealed class EnsureExternalResourcesTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
+    public void CosmosTaskViewContainer_SupportsTenantAndLastModifiedOrdering()
+    {
+        var container = EnsureExternalResources.CreateTaskViewContainerProperties("task-views");
+        Assert.AreEqual("/tenantId", container.PartitionKeyPath);
+        var composite = container.IndexingPolicy.CompositeIndexes.Single();
+        CollectionAssert.AreEqual(new[] { "/tenantId", "/lastModifiedUtc" }, composite.Select(path => path.Path).ToArray());
+        Assert.IsTrue(composite.All(path => path.Order == Microsoft.Azure.Cosmos.CompositePathSortOrder.Descending));
+    }
+
+    [TestMethod]
     [Timeout(30000, CooperativeCancellation = true)]
     public async Task Waiter_AfterHolderReleasesWithoutProvisioning_StillProvisions()
     {

@@ -1,6 +1,7 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using EF.Common.Contracts;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Models;
 using TaskFlow.Application.Models.Paging;
@@ -63,14 +64,22 @@ public class NoOpSearchServiceTests
                 It.IsAny<TaskItemCursorSearchRequest>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CursorPage<TaskItemDto>([], null, false));
 
-        await _service.SearchTaskItemsAsync("x", SearchMode.Semantic, null, maxResults: 0, ct: TestContext.CancellationToken);
+        var tenantId = Guid.NewGuid();
+        await _service.SearchTaskItemsAsync("x", SearchMode.Semantic, tenantId, maxResults: 0, ct: TestContext.CancellationToken);
 
-        // No tenant on the request means Guid.Empty as the cursor scope: the codec still binds one, and an
-        // unscoped search is a caller mistake, not a licence to page across tenants.
         _repoMock.Verify(r => r.SearchTaskItemsAsync(
             It.Is<TaskItemCursorSearchRequest>(q => q.PageSize == PageSizeLimits.Min),
-            Guid.Empty,
+            tenantId,
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task SearchTaskItemsAsync_WithoutTenantDoesNotQueryTheRepository()
+    {
+        var results = await _service.SearchTaskItemsAsync("report", SearchMode.Keyword, null, ct: TestContext.CancellationToken);
+
+        Assert.IsEmpty(results);
+        _repoMock.VerifyNoOtherCalls();
     }
 
     /// <summary>Verifies index task item completes without error behavior and protects the expected test contract.</summary>
@@ -95,7 +104,7 @@ public class NoOpSearchServiceTests
     [TestMethod]
     public async Task RemoveTaskItemAsync_CompletesWithoutError()
     {
-        await _service.RemoveTaskItemAsync(Guid.NewGuid().ToString(), TestContext.CancellationToken);
+        await _service.RemoveTaskItemAsync(Guid.NewGuid(), Guid.NewGuid().ToString(), TestContext.CancellationToken);
         // No exception = success
     }
 

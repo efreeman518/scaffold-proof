@@ -56,7 +56,7 @@ public class CosmosTaskViewRepository : ITaskViewRepository
     internal async Task<(TaskViewPage Page, string? IndexMetrics)> QueryByTenantAsync(
         string tenantId, int pageSize, string? continuationToken, bool populateIndexMetrics, CancellationToken ct)
     {
-        var query = new QueryDefinition("SELECT * FROM c WHERE c.tenantId = @tenantId ORDER BY c.lastModifiedUtc DESC")
+        var query = new QueryDefinition("SELECT * FROM c WHERE c.tenantId = @tenantId ORDER BY c.tenantId DESC, c.lastModifiedUtc DESC")
             .WithParameter("@tenantId", tenantId);
 
         var options = new QueryRequestOptions

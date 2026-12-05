@@ -255,6 +255,7 @@ internal sealed class DeleteTaskItemHandler(
 
         ConcurrencyGuard.Require(command.ExpectedVersion, entity.Version, nameof(TaskItem), entity.Id.Value);
 
+        entity.RecordDeletion();
         repoTrxn.Delete(entity);
         markSaveSent();
 

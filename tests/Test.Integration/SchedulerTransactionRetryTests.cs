@@ -346,6 +346,7 @@ public class SchedulerTransactionRetryTests
         await using var db = CreateContext(interceptor);
         await new StaleTaskCleanupHandler(
             new TaskItemSystemRepository(db),
+            new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options),
             telemetry.Telemetry,
             TimeProvider.System,
             new ConfigurationBuilder().Build(),

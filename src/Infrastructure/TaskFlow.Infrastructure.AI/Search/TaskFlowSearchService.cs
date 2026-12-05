@@ -2,6 +2,7 @@ using Azure.Search.Documents;
 using Azure.Search.Documents.Models;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+using TaskFlow.Application.Contracts.Search;
 
 namespace TaskFlow.Infrastructure.AI.Search;
 
@@ -15,21 +16,23 @@ namespace TaskFlow.Infrastructure.AI.Search;
 public class TaskFlowSearchService(
     ILogger<TaskFlowSearchService> logger,
     SearchClient searchClient,
-    IEmbeddingGenerator<string, Embedding<float>>? generator = null) : ITaskFlowSearchService
+    IEmbeddingGenerator<string, Embedding<float>> generator) : ITaskFlowSearchService
 {
     /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">A vector query needs a configured model with the index's embedding dimensions.</exception>
+    /// <exception cref="InvalidOperationException">The configured model returned an incompatible vector dimension.</exception>
     public async Task<IReadOnlyList<TaskItemSearchResult>> SearchTaskItemsAsync(
         string query, SearchMode mode, Guid? tenantId, int maxResults = 10, CancellationToken ct = default)
     {
         if (tenantId is null || string.IsNullOrWhiteSpace(query)) return [];
+        var usesSemanticRanker = mode is SearchMode.Semantic or SearchMode.Hybrid;
+        if (usesSemanticRanker && query.Trim() == "*") return [];
 
         var options = new SearchOptions
         {
             Size = maxResults,
-            Filter = SearchFilter.Create($"TenantId eq {tenantId.Value.ToString()}")
+            Filter = SearchFilter.Create($"TenantId eq {NormalizeTenantId(tenantId.Value)}")
         };
-        if (mode is SearchMode.Semantic or SearchMode.Hybrid)
+        if (usesSemanticRanker)
         {
             options.QueryType = SearchQueryType.Semantic;
             options.SemanticSearch = new SemanticSearchOptions
@@ -48,7 +51,7 @@ public class TaskFlowSearchService(
                     new VectorizedQuery(vector)
                     {
                         KNearestNeighborsCount = maxResults,
-                        Fields = { nameof(TaskItemSearchDocument.ContentVector) }
+                        Fields = { nameof(AzureTaskItemSearchDocument.ContentVector) }
                     }
                 }
             };
@@ -78,34 +81,34 @@ public class TaskFlowSearchService(
     }
 
     /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">Indexing needs a configured model with the index's embedding dimensions.</exception>
+    /// <exception cref="InvalidOperationException">The configured model returned an incompatible vector dimension.</exception>
+    /// <exception cref="FormatException">The document tenant ID is not a GUID.</exception>
     public async Task IndexTaskItemAsync(TaskItemSearchDocument document, CancellationToken ct = default)
     {
-        var vector = await GenerateVectorAsync($"{document.Title}\n{document.Description}", ct);
-        var batch = IndexDocumentsBatch.Upload([document with { ContentVector = vector.ToArray() }]);
+        var tenantId = NormalizeTenantId(Guid.Parse(document.TenantId));
+        var vector = await GenerateVectorAsync(TaskSearchEmbedding.Compose(document.Title, document.Description), ct);
+        var batch = IndexDocumentsBatch.Upload([new AzureTaskItemSearchDocument(document, tenantId, vector)]);
         await searchClient.IndexDocumentsAsync(batch, new IndexDocumentsOptions { ThrowOnAnyError = true }, ct);
         logger.SearchIndexed(document.Id);
     }
 
     /// <inheritdoc />
-    public async Task RemoveTaskItemAsync(string taskItemId, CancellationToken ct = default)
+    public async Task RemoveTaskItemAsync(Guid tenantId, string taskItemId, CancellationToken ct = default)
     {
-        var batch = IndexDocumentsBatch.Delete("Id", [taskItemId]);
-        await searchClient.IndexDocumentsAsync(batch, cancellationToken: ct);
+        var key = AzureTaskItemSearchDocument.MakeKey(NormalizeTenantId(tenantId), taskItemId);
+        var batch = IndexDocumentsBatch.Delete(nameof(AzureTaskItemSearchDocument.Key), [key]);
+        await searchClient.IndexDocumentsAsync(batch, new IndexDocumentsOptions { ThrowOnAnyError = true }, ct);
         logger.SearchRemoved(taskItemId);
     }
 
+    private static string NormalizeTenantId(Guid tenantId) => tenantId.ToString("D");
+
     private async Task<ReadOnlyMemory<float>> GenerateVectorAsync(string text, CancellationToken ct)
     {
-        if (generator is null)
-            throw new InvalidOperationException(
-                "Azure AI Search document uploads and vector queries need an embedding generator. "
-                + "Select AiServices:Provider=AzureInference and configure ConnectionStrings:embeddings.");
-
         var embedding = await generator.GenerateAsync(text, cancellationToken: ct);
-        if (embedding.Vector.Length != TaskItemSearchIndexDefinition.VectorDimensions)
+        if (embedding.Vector.Length != TaskSearchEmbedding.Dimensions)
             throw new InvalidOperationException(
-                $"Azure AI Search requires {TaskItemSearchIndexDefinition.VectorDimensions} embedding dimensions. "
+                $"Azure AI Search requires {TaskSearchEmbedding.Dimensions} embedding dimensions. "
                 + $"The configured model returned {embedding.Vector.Length}.");
 
         return embedding.Vector;

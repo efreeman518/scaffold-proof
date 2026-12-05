@@ -43,11 +43,8 @@ var usePostgres = string.Equals(dbProviderName, "PostgreSql", StringComparison.O
 var messagingProviderName = lane.Messaging;
 var useRabbitMq = string.Equals(messagingProviderName, "RabbitMq", StringComparison.OrdinalIgnoreCase);
 
-// D-040: the pgvector embedding path is opt-in (Search:Provider / TASKFLOW_SEARCH_PROVIDER; neither lane
-// defaults to it, because it needs an embedding endpoint). Read from the same resolved lane switches the
-// hosts receive as Search__Provider, so the subscription, the queue and the Functions trigger declared here
-// cannot disagree with what the hosts resolve.
-var usePgVector = string.Equals(lane.Search, "PgVector", StringComparison.OrdinalIgnoreCase);
+// D-040: the Azure Search subscription and Functions listener share the same lane switch.
+var useAzureSearch = string.Equals(lane.Search, "AzureAiSearch", StringComparison.OrdinalIgnoreCase);
 
 // Infrastructure resources
 // In Testing mode: non-persistent, no named volume, random port - ensures fresh container with known password.
@@ -175,10 +172,10 @@ else
         ["TaskItemCreatedEvent", "TaskItemStatusChangedEvent", "TaskItemCompletedEvent"]);
     AddEventTypeSubscription(domainEventsTopic, "ai-review", ["TaskItemCreatedEvent"]);
     AddEventTypeSubscription(domainEventsTopic, "workflow", ["TaskItemCreatedEvent"]);
-    // D-040: declared only on the PgVector arm - a subscription nothing drains just fills up.
-    if (usePgVector)
+    if (useAzureSearch)
         AddEventTypeSubscription(domainEventsTopic, "embedding",
-            ["TaskItemCreatedEvent", "TaskItemContentChangedEvent"]);
+            ["TaskItemCreatedEvent", "TaskItemContentChangedEvent", "TaskItemDeletedEvent",
+             "TaskItemStatusChangedEvent", "TaskItemSearchFieldsChangedEvent"]);
 
     sb.AddServiceBusQueue("TaskCommands");
 
@@ -279,6 +276,11 @@ if (!azureFoundryRequested)
     }
 }
 
+var searchEndpoint = builder.Configuration["AiServices:SearchEndpoint"];
+var embeddingConnection = builder.Configuration.GetConnectionString("embeddings");
+var embeddings = azureFoundryRequested && !string.IsNullOrWhiteSpace(embeddingConnection)
+    ? builder.AddConnectionString("embeddings")
+    : null;
 IResourceBuilder<IResourceWithConnectionString>? chat = null;
 string? keylessChatConnectionString = null;
 if (azureFoundryRequested)
@@ -349,15 +351,7 @@ api = WithLaneEnvironment(api);
 // response or a dashboard start among them, go to the Api's own address; unset, the client falls back to https://localhost.
 api = api.WithEnvironment("FlowEngine__TaskFlowApiBaseUrl", api.GetEndpoint("http"));
 
-// Wire the externally provisioned Azure Foundry chat model into the API.
-if (chat is not null)
-{
-    api = api.WithReference(chat);
-}
-else if (azureFoundryRequested)
-{
-    api = api.WithEnvironment("ConnectionStrings__chat", keylessChatConnectionString);
-}
+api = WithAzureAiServices(api);
 
 if (isTesting)
     api = api.WithEnvironment("Cors__AllowedOrigins__0", "http://localhost");
@@ -427,6 +421,7 @@ if (!isTesting || schedulerAvailableInTesting || fullLaneAvailableInTesting)
     scheduler = WithBroker(scheduler);
     scheduler = WithReadModel(scheduler);
     scheduler = WithLaneEnvironment(scheduler);
+    scheduler = WithAzureAiServices(scheduler);
 
     if (!string.IsNullOrWhiteSpace(applicationStyle))
     {
@@ -497,10 +492,8 @@ if (!nonAzureLane && (!isTesting || functionsAvailableInTesting || fullLaneAvail
             .WithEnvironment("AzureWebJobs.ProcessTaskWorkflowStart.Disabled", "true");
     }
 
-    // D-040: same mechanism, second reason. The embedding trigger also has to be off whenever the embedding
-    // subscription was not created, or the Functions host fails at startup binding a listener to a
-    // subscription that does not exist.
-    if (useRabbitMq || !usePgVector)
+    // Functions must start this listener only when Service Bus has the matching subscription.
+    if (!useAzureSearch)
         functions = functions.WithEnvironment("AzureWebJobs.ProcessTaskEmbedding.Disabled", "true");
 
     if (!string.IsNullOrWhiteSpace(applicationStyle))
@@ -508,15 +501,7 @@ if (!nonAzureLane && (!isTesting || functionsAvailableInTesting || fullLaneAvail
         functions.WithEnvironment("TASKFLOW_APPLICATION_STYLE", applicationStyle);
     }
 
-    // Wire the externally provisioned Azure Foundry model into Functions for the AI readiness review (D6).
-    if (chat is not null)
-    {
-        functions.WithReference(chat);
-    }
-    else if (azureFoundryRequested)
-    {
-        functions.WithEnvironment("ConnectionStrings__chat", keylessChatConnectionString);
-    }
+    functions = WithAzureAiServices(functions);
 }
 
 // One place decides how a host reaches the broker, so adding a host cannot forget the reference or the wait.
@@ -565,6 +550,22 @@ IResourceBuilder<T> WithReadModel<T>(IResourceBuilder<T> host)
         return host.WithEnvironment("ConnectionStrings__MongoDb1", mongoDb.GetEndpoint("mongodb"))
                    .WaitFor(mongoDb);
     return host;
+}
+
+IResourceBuilder<T> WithAzureAiServices<T>(IResourceBuilder<T> host)
+    where T : IResourceWithEnvironment
+{
+    if (chat is not null)
+        host = host.WithReference(chat);
+    else if (azureFoundryRequested)
+        host = host.WithEnvironment("ConnectionStrings__chat", keylessChatConnectionString);
+
+    if (embeddings is not null)
+        host = host.WithReference(embeddings);
+
+    return useAzureSearch && !string.IsNullOrWhiteSpace(searchEndpoint)
+        ? host.WithEnvironment("AiServices__SearchEndpoint", searchEndpoint)
+        : host;
 }
 
 // D-060: every host learns the explicit lane and every resolved switch value this graph declared containers

@@ -7,10 +7,9 @@ param location string
 @description('Tags')
 param tags object = {}
 
-@description('Search backend (D-040); the embedding subscription exists only for PgVector')
+@description('Search backend (D-040); the embedding subscription exists only for Azure AI Search')
 @allowed([
   'AzureAiSearch'
-  'PgVector'
   'Sql'
 ])
 param searchProvider string = 'AzureAiSearch'
@@ -109,9 +108,8 @@ resource workflowRule 'Microsoft.ServiceBus/namespaces/topics/subscriptions/rule
   }
 }
 
-// D-040: the embedding consumer runs only on the PgVector arm. A subscription without a consumer would
-// accumulate every task event until its TTL, so it is created exactly when something drains it.
-resource embeddingSubscription 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = if (searchProvider == 'PgVector') {
+// D-040: the Functions listener drains this subscription only for Azure AI Search.
+resource embeddingSubscription 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2024-01-01' = if (searchProvider == 'AzureAiSearch') {
   parent: domainEventsTopic
   name: 'embedding'
   properties: {
@@ -122,13 +120,13 @@ resource embeddingSubscription 'Microsoft.ServiceBus/namespaces/topics/subscript
   }
 }
 
-resource embeddingRule 'Microsoft.ServiceBus/namespaces/topics/subscriptions/rules@2024-01-01' = if (searchProvider == 'PgVector') {
+resource embeddingRule 'Microsoft.ServiceBus/namespaces/topics/subscriptions/rules@2024-01-01' = if (searchProvider == 'AzureAiSearch') {
   parent: embeddingSubscription
-  name: 'EventTypeFilter'
+  name: '$Default'
   properties: {
     filterType: 'SqlFilter'
     sqlFilter: {
-      sqlExpression: 'EventType IN (\'TaskItemCreatedEvent\', \'TaskItemContentChangedEvent\')'
+      sqlExpression: 'EventType IN (\'TaskItemCreatedEvent\', \'TaskItemContentChangedEvent\', \'TaskItemDeletedEvent\', \'TaskItemStatusChangedEvent\', \'TaskItemSearchFieldsChangedEvent\')'
     }
   }
 }

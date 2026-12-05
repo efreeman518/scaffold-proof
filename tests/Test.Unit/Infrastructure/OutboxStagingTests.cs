@@ -8,6 +8,7 @@ using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Enums;
 using TaskFlow.Domain.Shared.Events;
 using TaskFlow.Infrastructure.Data;
+using TaskFlow.Infrastructure.Repositories;
 using Test.Support;
 
 namespace Test.Unit.Infrastructure;
@@ -50,13 +51,42 @@ public sealed class OutboxStagingTests
         Assert.AreEqual(0, rows[0].AttemptCount);
         Assert.IsNull(rows[0].LeaseToken);
 
-        // Drained: a second save must not stage the same event again. The touch is a priority edit on
-        // purpose - a title or description edit would legitimately raise TaskItemContentChangedEvent
-        // (D-040) and this assertion is about re-staging, not about how many events an update raises.
+        // Saving an unindexed change must not stage the drained search event again.
         Assert.AreEqual(0, task.DomainEvents.Count);
-        task.Update(priority: TaskFlow.Domain.Shared.Enums.Priority.High);
+        task.Update(estimatedEffort: 1);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
         Assert.AreEqual(1, await db.OutboxMessages.CountAsync(ct));
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public async Task Save_StagesSearchMetadataAndDeletionEvents()
+    {
+        var ct = TestContext.CancellationToken;
+        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "searchable").Value!;
+        await using var db = Create(Guid.NewGuid().ToString());
+        db.TaskItems.Add(task);
+        await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
+
+        task.Update(priority: Priority.High);
+        task.UpdateDateRange(null, Now.AddDays(1));
+        await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
+
+        var repository = new TaskItemRepositoryTrxn(db);
+        var document = await repository.GetSearchDocumentAsync(TestConstants.TenantId, task.Id.Value, ct);
+        Assert.IsNotNull(document);
+        Assert.AreEqual("High", document.Priority);
+        Assert.AreEqual(Now.AddDays(1), document.DueDate);
+        Assert.IsNull(await repository.GetSearchDocumentAsync(Guid.NewGuid(), task.Id.Value, ct));
+
+        task.RecordDeletion();
+        db.TaskItems.Remove(task);
+        await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
+
+        CollectionAssert.AreEquivalent(
+            new[] { nameof(TaskItemCreatedEvent), nameof(TaskItemSearchFieldsChangedEvent), nameof(TaskItemDeletedEvent) },
+            await db.OutboxMessages.Select(row => row.EventType).ToListAsync(ct));
+        Assert.AreEqual(0, await db.TaskItems.CountAsync(ct));
     }
 
     [TestMethod]

@@ -1,5 +1,6 @@
 using EF.Common.Contracts;
 using Microsoft.Extensions.Logging;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Models;
 using TaskFlow.Application.Models.Paging;
@@ -22,6 +23,8 @@ public class NoOpSearchService(
     public async Task<IReadOnlyList<TaskItemSearchResult>> SearchTaskItemsAsync(
         string query, SearchMode mode, Guid? tenantId, int maxResults = 10, CancellationToken ct = default)
     {
+        if (tenantId is null || string.IsNullOrWhiteSpace(query)) return [];
+
         logger.SearchNotConfiguredPrefixFallback(query, mode.ToString());
 
         var request = new TaskItemCursorSearchRequest
@@ -35,7 +38,7 @@ public class NoOpSearchService(
             }
         };
 
-        var page = await taskItemRepoQuery.SearchTaskItemsAsync(request, tenantId ?? Guid.Empty, ct);
+        var page = await taskItemRepoQuery.SearchTaskItemsAsync(request, tenantId.Value, ct);
 
         return [.. page.Items.Select(t => new TaskItemSearchResult
         {
@@ -56,7 +59,7 @@ public class NoOpSearchService(
     }
 
     /// <summary>Removes remove task item while keeping aggregate relationship state consistent.</summary>
-    public Task RemoveTaskItemAsync(string taskItemId, CancellationToken ct = default)
+    public Task RemoveTaskItemAsync(Guid tenantId, string taskItemId, CancellationToken ct = default)
     {
         logger.SearchNotConfiguredRemovalSkipped(taskItemId);
         return Task.CompletedTask;

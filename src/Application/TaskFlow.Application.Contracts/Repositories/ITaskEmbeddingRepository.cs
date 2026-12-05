@@ -2,11 +2,6 @@ using TaskFlow.Domain.Shared.Enums;
 
 namespace TaskFlow.Application.Contracts.Repositories;
 
-/// <summary>Text a task contributes to its embedding.</summary>
-/// <param name="Title">Task title.</param>
-/// <param name="Description">Task description, when it has one.</param>
-public sealed record TaskEmbeddingSource(string Title, string? Description);
-
 /// <summary>One semantic-search hit: the task fields the search contract returns plus its cosine distance.</summary>
 /// <param name="TaskItemId">Matched task.</param>
 /// <param name="Title">Task title.</param>
@@ -34,9 +29,6 @@ public sealed record TaskEmbeddingMatch(
 /// </summary>
 public interface ITaskEmbeddingRepository
 {
-    /// <summary>Reads the embeddable text of one task, or null when the task no longer exists.</summary>
-    Task<TaskEmbeddingSource?> GetSourceAsync(Guid tenantId, Guid taskItemId, CancellationToken ct = default);
-
     /// <summary>Creates or replaces the embedding row for one task.</summary>
     Task UpsertAsync(
         Guid tenantId,

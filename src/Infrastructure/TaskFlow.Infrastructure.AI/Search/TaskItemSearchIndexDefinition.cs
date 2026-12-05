@@ -1,18 +1,16 @@
 using Azure.Search.Documents.Indexes.Models;
+using TaskFlow.Application.Contracts.Search;
 
 namespace TaskFlow.Infrastructure.AI.Search;
 
 /// <summary>
 /// Programmatic Azure AI Search index definition for task search. It must stay aligned with
-/// TaskItemSearchDocument and the query modes in TaskFlowSearchService.
+/// the Azure task document and the query modes in TaskFlowSearchService.
 /// </summary>
 public static class TaskItemSearchIndexDefinition
 {
     /// <summary>The default Azure AI Search index name.</summary>
     public const string IndexName = "taskitems-index";
-
-    /// <summary>The number of values the configured embedding model must produce.</summary>
-    public const int VectorDimensions = 1536;
 
     internal const string SemanticConfigurationName = "default";
 
@@ -24,7 +22,8 @@ public static class TaskItemSearchIndexDefinition
         {
             Fields =
             [
-                new SimpleField("Id", SearchFieldDataType.String) { IsKey = true, IsFilterable = true },
+                new SimpleField(nameof(AzureTaskItemSearchDocument.Key), SearchFieldDataType.String) { IsKey = true },
+                new SimpleField("Id", SearchFieldDataType.String) { IsFilterable = true },
                 new SimpleField("TenantId", SearchFieldDataType.String) { IsFilterable = true },
                 new SearchableField("Title") { IsFilterable = true, IsSortable = true },
                 new SearchableField("Description"),
@@ -34,11 +33,11 @@ public static class TaskItemSearchIndexDefinition
                 new SimpleField("DueDate", SearchFieldDataType.DateTimeOffset) { IsFilterable = true, IsSortable = true },
                 new SimpleField("CompletedDate", SearchFieldDataType.DateTimeOffset) { IsFilterable = true, IsSortable = true },
                 new SimpleField("LastUpdated", SearchFieldDataType.DateTimeOffset) { IsSortable = true },
-                new SearchField(nameof(TaskItemSearchDocument.ContentVector), SearchFieldDataType.Collection(SearchFieldDataType.Single))
+                new SearchField(nameof(AzureTaskItemSearchDocument.ContentVector), SearchFieldDataType.Collection(SearchFieldDataType.Single))
                 {
                     IsSearchable = true,
                     IsHidden = true,
-                    VectorSearchDimensions = VectorDimensions,
+                    VectorSearchDimensions = TaskSearchEmbedding.Dimensions,
                     VectorSearchProfileName = "vector-profile"
                 }
             ],

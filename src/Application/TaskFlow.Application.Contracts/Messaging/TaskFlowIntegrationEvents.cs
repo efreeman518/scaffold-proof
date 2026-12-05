@@ -30,6 +30,8 @@ public static class TaskFlowIntegrationEvents
     {
         [nameof(Domain.Shared.Events.TaskItemCreatedEvent)] = IntegrationEventEnvelope.InitialVersion,
         [nameof(Domain.Shared.Events.TaskItemContentChangedEvent)] = IntegrationEventEnvelope.InitialVersion,
+        [nameof(Domain.Shared.Events.TaskItemSearchFieldsChangedEvent)] = IntegrationEventEnvelope.InitialVersion,
+        [nameof(Domain.Shared.Events.TaskItemDeletedEvent)] = IntegrationEventEnvelope.InitialVersion,
         [nameof(Domain.Shared.Events.TaskItemStatusChangedEvent)] = IntegrationEventEnvelope.InitialVersion,
         [nameof(Domain.Shared.Events.TaskItemCompletedEvent)] = IntegrationEventEnvelope.InitialVersion,
         [nameof(Domain.Shared.Events.TaskItemOverdueSuspectedEvent)] = IntegrationEventEnvelope.InitialVersion,

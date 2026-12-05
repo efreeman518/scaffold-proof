@@ -146,12 +146,15 @@ public class TaskItem : TaskFlowEntityBase<DomainTaskItemId>, ITenantEntity<Doma
         DomainCategoryId? categoryId = null, DomainTaskItemId? parentTaskItemId = null,
         string? secureDeterministic = null, string? secureRandom = null)
     {
-        // D-040: the embedding pipeline needs a content-change signal, and only a real change of the
-        // embeddable text counts - comparing before assigning keeps a priority-only or status-only edit
-        // from paying for a model call and a vector rewrite.
+        // PgVector subscribes to actual text changes. Azure AI Search also projects indexed metadata.
         var contentChanged =
             (title is not null && !string.Equals(title, Title, StringComparison.Ordinal))
             || (description is not null && !string.Equals(description, Description, StringComparison.Ordinal));
+
+        var nextCategory = categoryId.HasValue
+            ? (categoryId.Value.Value == Guid.Empty ? null : categoryId)
+            : CategoryId;
+        var searchFieldsChanged = (priority.HasValue && priority.Value != Priority) || nextCategory != CategoryId;
 
         if (title is not null) Title = title;
         if (description is not null) Description = description;
@@ -159,7 +162,7 @@ public class TaskItem : TaskFlowEntityBase<DomainTaskItemId>, ITenantEntity<Doma
         if (features.HasValue) Features = features.Value;
         if (estimatedEffort.HasValue) EstimatedEffort = StoredPrecision.Effort(estimatedEffort);
         if (actualEffort.HasValue) ActualEffort = StoredPrecision.Effort(actualEffort);
-        if (categoryId.HasValue) CategoryId = categoryId.Value.Value == Guid.Empty ? null : categoryId.Value;
+        CategoryId = nextCategory;
         if (parentTaskItemId.HasValue) ParentTaskItemId = parentTaskItemId.Value.Value == Guid.Empty ? null : parentTaskItemId.Value;
         if (secureDeterministic is not null) SecureDeterministic = secureDeterministic;
         if (secureRandom is not null) SecureRandom = secureRandom;
@@ -168,6 +171,8 @@ public class TaskItem : TaskFlowEntityBase<DomainTaskItemId>, ITenantEntity<Doma
         // Raised only on a successful update, the same rule Create follows: a rejected edit never happened.
         if (contentChanged && validated.IsSuccess)
             _domainEvents.Raise(new TaskItemContentChangedEvent(Id.Value, TenantId.Value, DateTimeOffset.UtcNow));
+        else if (searchFieldsChanged && validated.IsSuccess)
+            RaiseSearchFieldsChanged();
         return validated;
     }
 
@@ -205,6 +210,16 @@ public class TaskItem : TaskFlowEntityBase<DomainTaskItemId>, ITenantEntity<Doma
             _domainEvents.Raise(new TaskItemCompletedEvent(Id.Value, TenantId.Value, CompletedDate!.Value));
 
         return DomainResult<TaskItem>.Success(this);
+    }
+
+    /// <summary>Queues the deletion signal for the outbox in the same save as the task removal.</summary>
+    public void RecordDeletion() => _domainEvents.Raise(new TaskItemDeletedEvent(Id.Value, TenantId.Value));
+
+    private void RaiseSearchFieldsChanged()
+    {
+        if (!_domainEvents.Events.Any(e => e is TaskItemCreatedEvent or TaskItemContentChangedEvent
+                or TaskItemStatusChangedEvent or TaskItemSearchFieldsChangedEvent))
+            _domainEvents.Raise(new TaskItemSearchFieldsChangedEvent(Id.Value, TenantId.Value));
     }
 
     // D-031 (aggregate-level ETag): every child mutation below calls the base Touch() so EF marks the
@@ -326,8 +341,11 @@ public class TaskItem : TaskFlowEntityBase<DomainTaskItemId>, ITenantEntity<Doma
     /// </summary>
     public void UpdateDateRange(DateTimeOffset? startDate, DateTimeOffset? dueDate)
     {
+        var storedDueDate = StoredPrecision.Timestamp(dueDate);
+        if (DueDate != storedDueDate) RaiseSearchFieldsChanged();
+
         StartDate = StoredPrecision.Timestamp(startDate);
-        DueDate = StoredPrecision.Timestamp(dueDate);
+        DueDate = storedDueDate;
     }
 
     /// <summary>

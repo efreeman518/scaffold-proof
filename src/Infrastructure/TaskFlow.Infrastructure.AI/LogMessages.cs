@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Infrastructure.AI.Search;
 using TaskFlow.Observability;
 
