@@ -6,7 +6,7 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 TaskFlow runs on the EF.Packages 2.0 platform packages (every `EF.*` platform id at 2.0.182; EF.FilterBuilder and the EF.FlowEngine ids at 1.0.334; the feed keeps only the newest 12 versions of each package, so 1.0.237 was no longer restorable). Every package, tool and npm pin is on its latest release that works on .NET 10 (checked 2026-12-04), except these holds: the Microsoft, EF Core and Npgsql 10.0 line (11.x is the .NET 11 line); `OpenAI` 2.14.0 (2.15.0 breaks Responses streaming with `Microsoft.Extensions.AI.OpenAI` 10.11.1, and the compatible 11.0.1 stays on the .NET 11 branch); `typescript` ~6.0.3 (typescript-eslint 8.74.0 accepts TypeScript >=4.8.4 <6.1.0). Aspire is on 17.0.1; `Aspire.Azure.AI.Inference` stays on its 13.6.5 preview (no 17.x release). `global.json` pins .NET SDK 10.0.404 (latest; runtime 10.0.15); it does not pin workloads, and the installed 10.0.400-band set is (android 36.1.118, ios/maccatalyst 27.0.10722, maui-windows 10.0.110, wasm-tools 10.0.113). Results below distinguish passed, blocked, and not-run evidence; each table names its run date.
 
-Holds rechecked 2026-12-05. `@types/node` 26.6.11 follows the Node 26 line used by CI and the React build image.
+Holds rechecked 2026-12-05. `@types/node` 26.6.11 follows Node 26 (Active LTS), which the browser CI lanes, the deploy release build and the React build image now select. Observed 2026-12-05 on Node 26.13.1: `npm ci`, `npm run lint`, `tsc --noEmit` and `npm run build` pass for TaskFlow.React, and `npm ci` plus `tsc --noEmit` for Test.PlaywrightUI.
 
 ## Current acceptance (2026-10-13, SDK recheck 2026-10-27)
 
@@ -166,7 +166,7 @@ Browser WASM Release sets `PublishTrimmed=false` because Uno.Extensions.Navigati
 | Bicep CLI (via `az bicep`) | 0.42.1; `az bicep build --file infra/main.bicep` reproduces the committed `infra/main.json` byte for byte apart from line endings |
 | Repository tools | ILSpy 11.2.0.10050; Stryker 5.2.0; dotnet-ef 10.0.15; Refitter 2.4.5 |
 
-Machine-level updates still blocked outside the repository: installed workloads remain at manifest set 10.0.400.1 after the updater stalled twice, although required workload IDs are installed; Node.js 24.16.0 cannot move to 24.21.0 without an administrator MSI; Android updates require Google license acceptance; Functions tooling resolves 4.12.0-preview.1 because the npm 4.14 bootstrap failed with `ENOENT`; Uno.Check reports the prohibited MAUI meta-workload and a registry false positive even though required individual workloads and long paths are present.
+Machine-level updates still blocked outside the repository: installed workloads remain at manifest set 10.0.400.1 after the updater stalled twice, although required workload IDs are installed; Android updates require Google license acceptance; Functions tooling resolves 4.12.0-preview.1 because the npm 4.14 bootstrap failed with `ENOENT`; Uno.Check reports the prohibited MAUI meta-workload and a registry false positive even though required individual workloads and long paths are present.
 
 ## Vulnerability Status
 
@@ -292,7 +292,7 @@ Validate locally with `az bicep build --file infra/main.bicep` and `docker compo
 1. Azure Aspire full-graph acceptance (Functions on) was last observed blocked on 2026-09-16 by Aspire's SQL child-database probe running before `ResourceReadyEvent` creates the database; it was not rerun on 2026-09-29, when the Azure core-lane mesh passed. Aspire 13.5.3 and 13.5.4 behaved identically; the Azure full graph has not run on Aspire 13.6.1. Remove this blocker only after an upstream release changes that ordering and the exact Azure/Cosmos CI filter passes all 10 selected tests without skips or inconclusive results.
 2. Five live Azure AI Foundry tests require an externally provisioned endpoint, deployment, and credential. They were not run on 2026-09-29.
 3. The 5,000 RPS load gate is deployment-only by design. No VPS or Azure deployment ran.
-4. Machine-level tooling updates require administrator actions outside this repository: install Node.js 24.21.0 from the nodejs.org MSI (not yet in winget), accept Android licenses, and replace the preview Functions CLI when a working current bootstrap is available.
+4. Machine-level tooling updates require administrator actions outside this repository: accept Android licenses, and replace the preview Functions CLI when a working current bootstrap is available.
 5. Browser WASM trimming remains disabled for Release because upstream Uno dependencies emit `IL2104` under warnings-as-errors. Remove the workaround when those packages become trim-clean; current cold-start and full-browser evidence passes on both lanes (2026-09-29).
 6. iOS compile proof is current, but runnable iOS Appium acceptance requires a supported macOS/Xcode host.
 7. The scaffold-ai TaskFlow proof map and feature sentinels still name the app files and calls the EF.Packages 2.0 adoption replaced (35 `validate-reference.py` issues); the scaffold-ai side owns that update.
