@@ -1209,6 +1209,41 @@ export interface components {
             /** Format: date-time */
             generatedAtUtc?: string;
         };
+        TaskViewDto: {
+            id?: string;
+            tenantId?: string;
+            title?: string;
+            description?: null | string;
+            status?: string;
+            priority?: string;
+            categoryName?: null | string;
+            /** Format: date-time */
+            startDate?: null | string;
+            /** Format: date-time */
+            dueDate?: null | string;
+            /** Format: date-time */
+            completedDate?: null | string;
+            isOverdue?: boolean;
+            tags?: string[];
+            /** Format: int32 */
+            commentCount?: number | string;
+            /** Format: int32 */
+            checklistTotal?: number | string;
+            /** Format: int32 */
+            checklistCompleted?: number | string;
+            /** Format: int32 */
+            attachmentCount?: number | string;
+            /** Format: int32 */
+            subTaskCount?: number | string;
+            /** Format: date-time */
+            lastModifiedUtc?: string;
+            /** Format: date-time */
+            createdUtc?: string;
+        };
+        TaskViewPage: {
+            items: components["schemas"]["TaskViewDto"][];
+            continuationToken: null | string;
+        };
         TenantInfoDto: {
             /** Format: uuid */
             id?: string;
@@ -3067,8 +3102,8 @@ export interface operations {
     };
     GetTaskView: {
         parameters: {
-            query: {
-                tenantId: string;
+            query?: {
+                tenantId?: string;
             };
             header?: never;
             path: {
@@ -3083,14 +3118,39 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["TaskViewDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
         };
     };
     GetTaskViews: {
         parameters: {
-            query: {
-                tenantId: string;
+            query?: {
+                tenantId?: string;
                 pageSize?: number | string;
                 continuationToken?: string;
             };
@@ -3102,6 +3162,24 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskViewPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

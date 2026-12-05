@@ -606,12 +606,12 @@
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/v1/task-views</code></td>
-<td>Denormalized views (<code>?tenantId=...&amp;pageSize=20</code>) - Cosmos DB or the relational <code>TaskView</code> table depending on <code>ReadModel:Provider</code> (D-038, <a href="#55-dual-provider-data-layer">Section 5.5</a>); the relational arm&#39;s opaque keyset token replaces the Cosmos continuation token behind the same contract</td>
+<td>Denormalized views for the caller&#39;s tenant (<code>?pageSize=20</code>). Global administrators can select another tenant with <code>tenantId</code>. Each read-model provider returns an opaque continuation token (D-038, <a href="#55-dual-provider-data-layer">Section 5.5</a>).</td>
 </tr>
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/v1/task-views/{id}</code></td>
-<td>Single task view (<code>?tenantId=...</code>)</td>
+<td>Single task view for the caller&#39;s tenant. Global administrators can select another tenant with <code>tenantId</code>.</td>
 </tr>
 <tr>
 <td><code>*</code></td>

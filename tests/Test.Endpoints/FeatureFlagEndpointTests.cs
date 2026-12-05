@@ -70,8 +70,7 @@ public sealed class FeatureFlagEndpointTests
                 })));
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync(
-            $"/api/v1/task-views?tenantId={Guid.NewGuid()}", TestContext.CancellationToken);
+        using var response = await client.GetAsync("/api/v1/task-views", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -83,8 +82,7 @@ public sealed class FeatureFlagEndpointTests
         using var factory = new CustomApiFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync(
-            $"/api/v1/task-views?tenantId={Guid.NewGuid()}", TestContext.CancellationToken);
+        using var response = await client.GetAsync("/api/v1/task-views", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
