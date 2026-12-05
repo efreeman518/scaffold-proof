@@ -1,4 +1,5 @@
 ﻿using EF.Data.Contracts;
+using EF.Data.Outbox;
 using EF.Messaging;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -88,6 +89,43 @@ public sealed class OutboxStagingTests
             new[] { nameof(TaskItemCreatedEvent), nameof(TaskItemSearchFieldsChangedEvent), nameof(TaskItemDeletedEvent) },
             await db.OutboxMessages.Select(row => row.EventType).ToListAsync(ct));
         Assert.AreEqual(0, await db.TaskItems.CountAsync(ct));
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public async Task CategoryRenameAndDelete_RefreshOnlyTasksUsingTheCategory()
+    {
+        var ct = TestContext.CancellationToken;
+        await using var db = Create(Guid.NewGuid().ToString());
+        var tenant = TenantId.From(TestConstants.TenantId);
+        var category = Category.Create(tenant, "Release").Value!;
+        var linked = TaskItem.Create(tenant, "Linked task", categoryId: category.Id).Value!;
+        var unlinked = TaskItem.Create(tenant, "Unlinked task").Value!;
+        db.Categories.Add(category);
+        db.TaskItems.AddRange(linked, unlinked);
+        await db.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: ct);
+        var categories = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
+        var tasks = new TaskItemRepositoryTrxn(db);
+        var refreshes = db.OutboxMessages.Where(row => row.EventType == nameof(TaskItemSearchFieldsChangedEvent));
+
+        Assert.IsTrue(category.Update(name: "Release planning").IsSuccess);
+        await categories.SaveCategoryUpdateAsync(category, ct);
+        Assert.AreEqual("Release planning", (await tasks.GetSearchDocumentAsync(tenant.Value, linked.Id.Value, ct))?.CategoryName);
+        Assert.AreEqual(1, await refreshes.CountAsync(ct));
+
+        await categories.DeleteCategoryAsync(category, ct);
+        var detached = await tasks.GetSearchDocumentAsync(tenant.Value, linked.Id.Value, ct);
+        Assert.IsNotNull(detached);
+        Assert.IsNull(detached.CategoryName);
+        var rows = await refreshes.Select(row => row.Payload).ToListAsync(ct);
+        Assert.HasCount(2, rows);
+        foreach (var row in rows)
+        {
+            var envelope = JsonSerializer.Deserialize<IntegrationEventEnvelope>(row);
+            Assert.IsNotNull(envelope);
+            Assert.AreEqual(new TaskItemSearchFieldsChangedEvent(linked.Id.Value, tenant.Value),
+                envelope.Payload.Deserialize<TaskItemSearchFieldsChangedEvent>());
+        }
     }
 
     [TestMethod]

@@ -168,7 +168,7 @@ internal class CategoryService(
 
         try
         {
-            await repoTrxn.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, ct);
+            await repoTrxn.SaveCategoryUpdateAsync(entity, ct);
         }
         catch (Exception ex) when (SaveFailure.MapsToFailureResult(ex))
         {
@@ -209,7 +209,7 @@ internal class CategoryService(
         try
         {
             // Composite FK (TenantId, CategoryId) cannot cascade to SetNull: the repository detaches the tenant's
-            // tasks and deletes the row in one unit with one Throw save (D-022), so a failed save detaches nothing.
+            // tasks and deletes the row in one transaction (D-022), so a failed save detaches nothing.
             markSaveSent();
             await repoTrxn.DeleteCategoryAsync(entity, ct);
         }

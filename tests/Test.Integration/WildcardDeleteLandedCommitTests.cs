@@ -1,6 +1,7 @@
 using System.Data.Common;
 using EF.Cache;
 using EF.Data.Contracts;
+using EF.Data.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -13,10 +14,12 @@ using TaskFlow.Application.Cqrs.Features.Categories;
 using TaskFlow.Application.Services;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
+using TaskFlow.Infrastructure.Data;
 using TaskFlow.Infrastructure.Data.Provider;
 using TaskFlow.Infrastructure.Repositories;
 using Test.Integration.Infrastructure;
 using Test.Support.Builders;
+using Test.Support;
 using static Test.Integration.Infrastructure.RaceHarness;
 
 namespace Test.Integration;
@@ -164,7 +167,7 @@ public sealed class WildcardDeleteLandedCommitTests
         var connStr = DbContainerFixture.ConnectionString;
         await using var db = DbContainerFixture.CreateTrxnContext(connStr, fault);
         await using var queryDb = DbContainerFixture.CreateQueryContext(connStr);
-        var repo = new CategoryRepositoryTrxn(db);
+        var repo = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
         return style == Service
             ? await new CategoryService(NullLogger<CategoryService>.Instance, RequestContext(), repo,
                 new CategoryRepositoryQuery(queryDb), Boundary, cache, new TaskMetadataCapacityRepository(db)).DeleteAsync(categoryId, expectedVersion: null, ct)
