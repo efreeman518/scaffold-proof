@@ -121,9 +121,13 @@ public class CategoryRepositoryTrxn(TaskFlowDbContextTrxn db, IOutboxStaging out
         if (firstRefresh is { } id && await DB.OutboxMessages.AnyAsync(row => row.Id == id, ct).ConfigureAwait(false))
             return true;
 
-        // The outbox may already have drained, or the category may have had no tasks.
+        // The outbox may already have drained, or the category may have had no tasks. Version alone could match a
+        // concurrent edit that committed V -> V+1 after this save rolled back, so the edited columns are compared too;
+        // only the audit timestamp is left out, because provider precision can differ from the in-memory value.
         return await DB.Categories.AnyAsync(row => row.TenantId == category.TenantId && row.Id == category.Id
-            && row.Version == category.Version, ct).ConfigureAwait(false);
+            && row.Version == category.Version && row.Name == category.Name && row.Description == category.Description
+            && row.SortOrder == category.SortOrder && row.IsActive == category.IsActive
+            && row.ParentCategoryId == category.ParentCategoryId, ct).ConfigureAwait(false);
     }
 
     private async Task<Guid?> StageSearchRefreshesAsync(
