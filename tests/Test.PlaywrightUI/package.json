@@ -2,7 +2,7 @@
   "private": true,
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "^24.19.4"
+    "@types/node": "^26.6.11"
   },
   "scripts": {
     "test": "npx playwright test",
