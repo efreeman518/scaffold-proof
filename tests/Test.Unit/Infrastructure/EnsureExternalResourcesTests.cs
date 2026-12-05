@@ -1,5 +1,6 @@
 using EF.Common;
 using EF.Storage.S3;
+using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -31,6 +32,21 @@ public sealed class EnsureExternalResourcesTests
         var composite = container.IndexingPolicy.CompositeIndexes.Single();
         CollectionAssert.AreEqual(new[] { "/tenantId", "/lastModifiedUtc" }, composite.Select(path => path.Path).ToArray());
         Assert.IsTrue(composite.All(path => path.Order == Microsoft.Azure.Cosmos.CompositePathSortOrder.Descending));
+    }
+
+    [TestMethod]
+    public void CosmosTaskViewContainer_RepairsMissingAndIncompatibleIndexes()
+    {
+        var desired = EnsureExternalResources.CreateTaskViewContainerProperties("task-views").IndexingPolicy;
+        var existing = EnsureExternalResources.CreateTaskViewContainerProperties("task-views").IndexingPolicy;
+        existing.CompositeIndexes[0][0].Order = CompositePathSortOrder.Ascending;
+        Assert.IsTrue(EnsureExternalResources.NeedsTaskViewIndexUpdate(existing, desired));
+
+        existing.CompositeIndexes.Clear();
+        Assert.IsTrue(EnsureExternalResources.NeedsTaskViewIndexUpdate(existing, desired));
+
+        existing.CompositeIndexes.Add(desired.CompositeIndexes.Single());
+        Assert.IsFalse(EnsureExternalResources.NeedsTaskViewIndexUpdate(existing, desired));
     }
 
     [TestMethod]

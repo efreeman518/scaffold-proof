@@ -141,11 +141,28 @@ public sealed class EnsureExternalResources(
 
         var database = await client.CreateDatabaseIfNotExistsAsync(databaseName, cancellationToken: ct)
             .ConfigureAwait(false);
-        await database.Database
-            .CreateContainerIfNotExistsAsync(CreateTaskViewContainerProperties(containerName), cancellationToken: ct)
+        var desired = CreateTaskViewContainerProperties(containerName);
+        var created = await database.Database
+            .CreateContainerIfNotExistsAsync(desired, cancellationToken: ct)
             .ConfigureAwait(false);
+        var existing = await created.Container.ReadContainerAsync(cancellationToken: ct).ConfigureAwait(false);
+        if (NeedsTaskViewIndexUpdate(existing.Resource.IndexingPolicy, desired.IndexingPolicy))
+        {
+            existing.Resource.IndexingPolicy = desired.IndexingPolicy;
+            await created.Container.ReplaceContainerAsync(existing.Resource, cancellationToken: ct).ConfigureAwait(false);
+        }
 
         logger.ExternalResourceReady("cosmos container", $"{databaseName}/{containerName}");
+    }
+
+    /// <summary>Checks whether the existing policy lacks the composite index required by the TaskView query.</summary>
+    /// <param name="existing">The container's current policy.</param>
+    /// <param name="desired">The TaskView policy defining the required composite index.</param>
+    /// <returns>Whether to apply the TaskView policy to the container.</returns>
+    internal static bool NeedsTaskViewIndexUpdate(IndexingPolicy existing, IndexingPolicy desired)
+    {
+        var required = desired.CompositeIndexes.Single().Select(path => (path.Path, path.Order));
+        return !existing.CompositeIndexes.Any(index => index.Select(path => (path.Path, path.Order)).SequenceEqual(required));
     }
 
     // Live Azure provisions this same schema through ARM because Entra credentials cannot create a container through the data plane.
