@@ -3,15 +3,15 @@
   <PropertyGroup>
     <!-- Clear singular TargetFramework inherited from Directory.Build.props -->
     <TargetFramework />
-    <!-- Keep fast default Wasm restores for local web work. Before Android/iOS
-         package builds, restore once with BuildAllUnoTargets=true so platform
-         Skia runtime packages are present in the NuGet asset graph. -->
+    <!-- Keep fast default Wasm restores for local web work. Restore with
+         BuildAllUnoTargets=true before an Android/iOS package build: a browser-only
+         restore drops those platforms' packages from the NuGet asset graph. -->
     <TaskFlowUnoTargetFrameworks>net11.0-browserwasm;net11.0-android;net11.0-ios</TaskFlowUnoTargetFrameworks>
 
-    <!-- shortcut: Uno.Extensions.Navigation and Uno.Extensions.Navigation.UI 8.0.1 still emit upstream
-         IL2104 trim warnings under repository-wide TreatWarningsAsErrors (first-party code is trim-clean;
-         reproduced 2026-11-13). Remove this
-         override when a Release browserwasm publish with PublishTrimmed=true completes cleanly. -->
+    <!-- shortcut: Uno.Extensions.Navigation and Uno.Extensions.Navigation.WinUI 8.0.1 emit upstream
+         IL2104 trim warnings under repository-wide TreatWarningsAsErrors (first-party code is
+         trim-clean; reproduced 2026-12-04). Remove this override when a Release browserwasm publish
+         with PublishTrimmed=true completes cleanly. -->
     <PublishTrimmed Condition="'$(Configuration)'=='Release' AND '$(TargetFramework)'!='' AND $(TargetFramework.Contains('-browserwasm'))">false</PublishTrimmed>
     <TargetFrameworks Condition="'$(TargetFrameworkOverride)'!=''">$(TargetFrameworkOverride)</TargetFrameworks>
     <TargetFrameworks Condition="'$(TargetFrameworkOverride)'=='' and '$(BuildAllUnoTargets)'=='true'">$(TaskFlowUnoTargetFrameworks)</TargetFrameworks>
@@ -38,10 +38,12 @@
       Serialization;
       Localization;
       Navigation;
-      Skia;
-      SkiaRenderer;
       ThemeService;
     </UnoFeatures>
+
+    <!-- The MVUX feed mock generator emits CS8714 for nullable value-type states (Uno.Extensions 8.0.1),
+         and no code here uses the mocks. Remove when a Debug build is clean without it. -->
+    <UnoDisableHotTesting>true</UnoDisableHotTesting>
 
     <!-- Default to the real gateway. Enable mock mode explicitly with /p:UseMocks=true when needed. -->
     <UseMocks Condition="'$(UseMocks)'==''">false</UseMocks>

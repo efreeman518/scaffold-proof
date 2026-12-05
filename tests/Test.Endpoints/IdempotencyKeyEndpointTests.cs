@@ -69,7 +69,7 @@ public class IdempotencyKeyEndpointTests
         using var client = _fixture.CreateClient(style);
         var key = NewKey();
         var suffix = Guid.NewGuid().ToString("N")[..12];
-        var ownerId = resource == "attachments" ? await CreateTaskAsync(client) : Guid.Empty;
+        var ownerId = resource == "attachments" ? await EndpointTasks.CreateAsync(client, $"Root-{Guid.NewGuid():N}", TestContext.CancellationToken) : Guid.Empty;
 
         async Task<HttpResponseMessage> CreateAsync() => resource switch
         {
@@ -179,7 +179,7 @@ public class IdempotencyKeyEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = _fixture.CreateClient(style);
-        var taskId = await CreateTaskAsync(client);
+        var taskId = await EndpointTasks.CreateAsync(client, $"Root-{Guid.NewGuid():N}", TestContext.CancellationToken);
         var key = NewKey();
 
         using var first = await PostAsync(client, $"/api/v1/task-items/{taskId}/comments", new CommentDto { Id = Guid.Empty, Body = "keyed" }, key);
@@ -245,8 +245,8 @@ public class IdempotencyKeyEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = _fixture.CreateClient(style);
-        var taskId = await CreateTaskAsync(client);
-        var otherTaskId = await CreateTaskAsync(client);
+        var taskId = await EndpointTasks.CreateAsync(client, $"Root-{Guid.NewGuid():N}", TestContext.CancellationToken);
+        var otherTaskId = await EndpointTasks.CreateAsync(client, $"Root-{Guid.NewGuid():N}", TestContext.CancellationToken);
         var key = NewKey();
 
         using var first = await PostAsync(client, $"/api/v1/task-items/{taskId}/comments", new CommentDto { Body = "keyed comment" }, key);
@@ -274,7 +274,7 @@ public class IdempotencyKeyEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = _fixture.CreateClient(style);
-        var taskId = await CreateTaskAsync(client);
+        var taskId = await EndpointTasks.CreateAsync(client, $"Root-{Guid.NewGuid():N}", TestContext.CancellationToken);
         var key = NewKey();
 
         using var first = await PostAsync(client, $"/api/v1/task-items/{taskId:D}/comments", new CommentDto { Body = "keyed" }, key);
@@ -299,7 +299,7 @@ public class IdempotencyKeyEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = _fixture.CreateClient(style);
-        var taskId = await CreateTaskAsync(client);
+        var taskId = await EndpointTasks.CreateAsync(client, $"Root-{Guid.NewGuid():N}", TestContext.CancellationToken);
 
         using var first = await PostAsync(client, $"/api/v1/task-items/{taskId}/comments", new CommentDto { Body = "one" }, NewKey());
         using var second = await PostAsync(client, $"/api/v1/task-items/{taskId}/comments", new CommentDto { Body = "one" }, NewKey());
@@ -318,7 +318,7 @@ public class IdempotencyKeyEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = _fixture.CreateClient(style);
-        var taskId = await CreateTaskAsync(client);
+        var taskId = await EndpointTasks.CreateAsync(client, $"Root-{Guid.NewGuid():N}", TestContext.CancellationToken);
         var key = NewKey();
 
         using var first = await PostAsync(client, $"/api/v1/task-items/{taskId}/checklist-items",
@@ -344,15 +344,6 @@ public class IdempotencyKeyEndpointTests
         using var request = Request(url, item);
         request.Headers.TryAddWithoutValidation(Header, key);
         return await client.SendAsync(request, TestContext.CancellationToken);
-    }
-
-    private async Task<Guid> CreateTaskAsync(HttpClient client)
-    {
-        using var response = await client.PostAsJsonAsync("/api/v1/task-items",
-            new DefaultRequest<TaskItemDto> { Item = new TaskItemDto { Title = $"Root-{Guid.NewGuid():N}" } },
-            cancellationToken: TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
-        return (await response.ItemAsync<TaskItemDto>(TestContext.CancellationToken))!.Id!.Value;
     }
 
     // Counts a child collection on the aggregate GET, which is what a caller sees after the resend.

@@ -5,8 +5,8 @@ namespace TaskFlow.Uno.Core.Business.Services;
 /// <summary>Coordinates i attachment API application use cases with validation, tenant checks, repositories, and response shaping.</summary>
 public interface IAttachmentApiService
 {
-    /// <summary>Searches search and returns filtered results for callers.</summary>
-    Task<IReadOnlyList<AttachmentModel>> SearchAsync(Guid? ownerId = null, string? ownerType = null,
+    /// <summary>Returns attachments for the specified owner.</summary>
+    Task<IReadOnlyList<AttachmentModel>> SearchAsync(Guid ownerId, string ownerType,
         CancellationToken ct = default);
     /// <summary>Loads requested data and maps missing records to the expected response.</summary>
     Task<AttachmentModel?> GetAsync(Guid id, CancellationToken ct = default);

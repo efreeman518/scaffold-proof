@@ -40,7 +40,7 @@ internal sealed class SelfCallRelayHandler(
 
     /// <summary>
     /// The relayed roles: <see cref="AppConstants.ROLE_TENANT_MEMBER"/> alone. The self-called endpoints (task search
-    /// and create, the task patch, comment posts, attachment search) require an authenticated caller, and the tenant
+    /// and create, the task GET and patch, comment posts, attachment search) require an authenticated caller, and the tenant
     /// boundary refuses a caller with no role, so one tenant role is the minimum. Never a cross-tenant role
     /// (<see cref="AppConstants.ROLE_GLOBAL_ADMIN"/>, <see cref="AppConstants.ROLE_SYSTEM"/>).
     /// </summary>

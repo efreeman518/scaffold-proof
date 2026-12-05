@@ -45,9 +45,21 @@ public class TagApiServiceTests
         var results = await _service.SearchAsync(ct: TestContext.CancellationToken);
 
         Assert.IsNotEmpty(results);
-        // Mock SearchTags orders alphabetically - "backend" sorts before "frontend".
+        // Metadata orders tags alphabetically.
         Assert.AreEqual("backend", results[0].Name);
         Assert.AreEqual("#10B981", results[0].Color);
+    }
+
+    [TestMethod]
+    public async Task TagPickerReturnsMoreThanOneSearchPage()
+    {
+        var ct = TestContext.CancellationToken;
+        for (var index = 0; index <= 100; index++)
+            await _service.CreateAsync(new TagModel { Name = $"Picker {index}" }, ct);
+
+        var results = await _service.SearchAsync(ct: ct);
+
+        Assert.HasCount(101, results.Where(tag => tag.Name.StartsWith("Picker ")).ToList());
     }
 
     /// <summary>Verifies get returns mapped model behavior and protects the expected test contract.</summary>

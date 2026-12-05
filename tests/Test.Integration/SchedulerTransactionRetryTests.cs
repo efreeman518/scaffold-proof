@@ -11,7 +11,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Model.ValueObjects;
@@ -19,7 +18,6 @@ using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Enums;
 using TaskFlow.Domain.Shared.Events;
 using TaskFlow.Infrastructure.Data;
-using TaskFlow.Infrastructure.Data.Provider;
 using TaskFlow.Infrastructure.Repositories;
 using SchedulerHost::TaskFlow.Scheduler.Handlers;
 using Test.Integration.Infrastructure;
@@ -126,12 +124,13 @@ public class SchedulerTransactionRetryTests
             .Select(m => m.Id), expected: occurrenceIds.Count);
     }
 
-    /// <summary>Stale cleanup: the retried step queues the blob deletion once .</summary>
+    /// <summary>Stale cleanup commits the task deletion, blob work and search removal together.</summary>
     [TestMethod]
     [DataRow(CommitFault.BeforeCommit)]
     [DataRow(CommitFault.AfterCommit)]
+    [DataRow(CommitFault.PermanentBeforeCommit)]
     [Timeout(180000, CooperativeCancellation = true)]
-    public async Task StaleTaskCleanup_TransientCommitFailure_RetriesToOneBlobWorkRow(CommitFault mode)
+    public async Task StaleTaskCleanup_CommitFailure_KeepsDeletionAndOutboxAtomic(CommitFault mode)
     {
         await RunStaleCleanupAsync(null);
         var tenantId = Guid.NewGuid();
@@ -152,6 +151,18 @@ public class SchedulerTransactionRetryTests
         }
 
         var fault = new TransientCommitFault(mode);
+        if (mode == CommitFault.PermanentBeforeCommit)
+        {
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => RunStaleCleanupAsync(fault));
+            Assert.AreEqual(1, fault.Faults);
+            await using var rolledBack = DbContainerFixture.CreateTrxnContext();
+            Assert.AreEqual(1, await rolledBack.TaskItems.IgnoreQueryFilters().CountAsync(t => t.TenantId == typedTenantId,
+                TestContext.CancellationToken));
+            Assert.AreEqual(0, await rolledBack.OutboxMessages.CountAsync(row => row.EventType == nameof(TaskItemDeletedEvent)
+                && row.Headers!.Contains(tenantId.ToString()), TestContext.CancellationToken));
+            await RunStaleCleanupAsync(null);
+            return;
+        }
         var reported = await RunStaleCleanupAsync(fault);
 
         Assert.AreEqual(1, fault.Faults, "the injected failure fired, so the step really was retried");
@@ -162,6 +173,8 @@ public class SchedulerTransactionRetryTests
         await AssertOneRowPerMessageIdAsync(verify.BlobDeleteWork
             .Where(w => w.TenantId == tenantId)
             .Select(w => w.Id), expected: 1);
+        await AssertOneRowPerMessageIdAsync(verify.OutboxMessages.Where(row => row.EventType == nameof(TaskItemDeletedEvent)
+            && row.Headers!.Contains(tenantId.ToString())).Select(row => row.Id), expected: 1);
     }
 
     /// <summary>
@@ -346,6 +359,7 @@ public class SchedulerTransactionRetryTests
         await using var db = CreateContext(interceptor);
         await new StaleTaskCleanupHandler(
             new TaskItemSystemRepository(db),
+            new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options),
             telemetry.Telemetry,
             TimeProvider.System,
             new ConfigurationBuilder().Build(),
@@ -357,50 +371,6 @@ public class SchedulerTransactionRetryTests
         interceptor is null ? DbContainerFixture.CreateTrxnContext() : DbContainerFixture.CreateTrxnContext(null, interceptor);
 
     public TestContext TestContext { get; set; } = null!;
-
-    /// <summary>Where the injected failure lands relative to the database commit.</summary>
-    public enum CommitFault
-    {
-        /// <summary>Thrown from TransactionCommitting: the transaction rolls back.</summary>
-        BeforeCommit,
-
-        /// <summary>Thrown from TransactionCommitted: the rows are stored, the caller sees a failure.</summary>
-        AfterCommit
-    }
-
-    /// <summary>
-    /// Throws once, on the first commit, an exception the lane's configured retrying strategy retries: a
-    /// PostgresException with SqlState 40001 (serialization failure, <c>IsTransient</c>) for Npgsql, and a
-    /// <see cref="TimeoutException"/> for SQL Server, which <c>SqlServerTransientExceptionDetector</c> retries
-    /// and which, unlike a SqlException, can be constructed without reflection.
-    /// </summary>
-    private sealed class TransientCommitFault(CommitFault mode) : DbTransactionInterceptor
-    {
-        public int Faults { get; private set; }
-
-        public override ValueTask<InterceptionResult> TransactionCommittingAsync(
-            DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
-        {
-            if (mode == CommitFault.BeforeCommit) ThrowOnce();
-            return ValueTask.FromResult(result);
-        }
-
-        public override Task TransactionCommittedAsync(
-            DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
-        {
-            if (mode == CommitFault.AfterCommit) ThrowOnce();
-            return Task.CompletedTask;
-        }
-
-        private void ThrowOnce()
-        {
-            if (Faults > 0) return;
-            Faults++;
-            throw DbContainerFixture.Provider == TaskFlowDbProvider.PostgreSql
-                ? new PostgresException("injected serialization failure", "ERROR", "ERROR", PostgresErrorCodes.SerializationFailure)
-                : new TimeoutException("injected commit timeout");
-        }
-    }
 
     /// <summary>
     /// The command's leading statement. EF Core 11 prefixes SQL Server ExecuteUpdate/ExecuteDelete batches with

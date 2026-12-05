@@ -205,6 +205,41 @@ Leave the lane default or set `TASKFLOW_AI_PROVIDER=None` to force no-op locally
 
 `TestCategory=AzureFoundry` is reserved for Azure-specific provider-selection or provisioning checks. The no-op AI fallback path is covered by unit and endpoint tests. Load, benchmark, and mobile suites stay explicit because they require a running target, BenchmarkDotNet process control, or Appium/emulator setup.
 
+### Rebuild task search
+
+For an `AzureAiSearch` opt-in, provision the index before enabling queries, then run the Scheduler's one-off command with the target deployment's configuration and credentials. Run it again after recreating the index or changing the embedding model, even when the dimension stays the same. During the rebuild, pause task writes and drain existing search deliveries so a page read cannot overwrite a newer event projection. For a model change, configure the same model for the rebuild, query hosts, and event consumers before resuming search.
+
+```powershell
+dotnet run --no-launch-profile --project src/Host/TaskFlow.Scheduler -- rebuild-search
+```
+
+The command reads the primary database across tenants and upserts each bounded page. Rerun it from the beginning if interrupted. `PgVector` re-embeds through its existing adapter and `Sql` exits without indexing. If a pre-change Azure Search index uses `Id` as its key, delete and recreate it with `TaskItemSearchIndexDefinition.Create()`, then populate it with this command.
+
+### Live Azure AI Search and Cosmos DB checks
+
+`TestCategory=LiveAzure` verifies the Azure AI Search SDK's default REST API version, all four search modes, tenant isolation, and the Cosmos task-view query's index usage. It uses deterministic embeddings to exercise the real Search index without a model deployment. The integration-event consumer updates the production index after commits and removes deleted tasks. Index uploads and Vector or Hybrid queries use the configured 1,536-dimension model from `ConnectionStrings:embeddings` with `AiServices:Provider=AzureInference`. Use the [rebuild command](#rebuild-task-search) to repopulate the index after an embedding model change.
+
+Development startup applies the TaskView indexing policy in place when an existing Cosmos container lacks the required composite index. Allow the index transformation to finish before running the task-view query. Deployed containers receive the policy through Bicep.
+
+Allow only one live test run per account at a time.
+
+Sign in with `az login` and set `AZURE_TOKEN_CREDENTIALS=AzureCliCredential` as shown below. If another developer credential holds the required roles, set the variable to that credential instead.
+
+- Azure AI Search Free service in a semantic-ranker region, with role-based access enabled and the free semantic plan. The test uses the ARM resource ID to verify that the endpoint belongs to a service with SKU `free` before creating an index. Assign **Search Service Contributor** and **Search Index Data Contributor** on the service. [Search role setup](https://learn.microsoft.com/en-us/azure/search/search-security-rbac)
+- Provisioned-throughput Cosmos DB for NoSQL account with free tier enabled and no databases. Use a dedicated account for this run. The test checks the account and region count before provisioning one temporary 400 RU/s database. Assign **Cosmos DB Built-in Data Contributor** at account scope for item operations and **DocumentDB Account Contributor** on the temporary account for creating and deleting the test database and container through Azure Resource Manager. [Cosmos DB free tier](https://learn.microsoft.com/en-us/azure/cosmos-db/free-tier), [Cosmos DB control-plane access](https://learn.microsoft.com/en-us/azure/cosmos-db/troubleshoot-forbidden#nondata-operations-arent-allowed)
+
+```powershell
+$env:AZURE_TOKEN_CREDENTIALS = 'AzureCliCredential'
+$env:TASKFLOW_RUN_AZURE_LIVE_TESTS = 'true'
+$env:TASKFLOW_LIVE_SEARCH_ENDPOINT = 'https://<search-service>.search.windows.net/'
+$env:TASKFLOW_LIVE_SEARCH_SERVICE_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Search/searchServices/<search-service>'
+$env:TASKFLOW_LIVE_COSMOS_ENDPOINT = 'https://<cosmos-account>.documents.azure.com:443/'
+$env:TASKFLOW_LIVE_COSMOS_ACCOUNT_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.DocumentDB/databaseAccounts/<cosmos-account>'
+dotnet test tests/Test.Aspire/Test.Aspire.csproj --filter 'TestCategory=LiveAzure' --logger 'trx;LogFileName=live-azure.trx' --results-directory tests/TestResults/Test.Aspire
+```
+
+The tests report Inconclusive unless enabled. They run directly against the endpoints and clean up their uniquely named index and database on completion. The TRX records the Search REST API version, Cosmos index metrics, and the resource names for cleanup if a run is interrupted.
+
 `TASKFLOW_LIVE_AI_BASE_URL` can override the request target for manual live AI smoke runs. It is not a test opt-in.
 
 Scaffold agents should preserve these AI test contracts:

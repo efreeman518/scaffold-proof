@@ -29,10 +29,10 @@ internal static class TypeScriptPlaywrightRunner
                 "TypeScript Playwright dependencies are missing. Run `npm ci --prefix tests/Test.PlaywrightUI`, or set TASKFLOW_PLAYWRIGHT_TESTS_ENABLED=false to opt out.");
         }
 
-        var managedBrowser = GetManagedHeadlessShellPath();
+        var managedBrowser = GetManagedHeadlessShellMarker();
         if (managedBrowser is not null && File.Exists(managedBrowser))
         {
-            return new BrowserReadiness(true, $"Using Playwright-managed Chromium: {managedBrowser}");
+            return new BrowserReadiness(true, $"Using Playwright-managed Chromium: {Path.GetDirectoryName(managedBrowser)}");
         }
 
         var systemChrome = GetSystemChromePath();
@@ -109,6 +109,8 @@ internal static class TypeScriptPlaywrightRunner
                     PlaywrightCliPath,
                     "test",
                     $"--project={project}",
+                    // Each run empties its output folder, so projects do not share one.
+                    $"--output=../TestResults/Test.PlaywrightUI/{project}",
                     "--retries=0",
                     "--max-failures=1",
                     $"--timeout={(long)testTimeout.TotalMilliseconds}"
@@ -123,13 +125,9 @@ internal static class TypeScriptPlaywrightRunner
             cancellationToken);
     }
 
-    private static string? GetManagedHeadlessShellPath()
+    /// <summary>The marker Playwright writes when the browser revision this package needs is fully installed.</summary>
+    private static string? GetManagedHeadlessShellMarker()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
         var browsersJsonPath = Path.Combine(ProjectDirectory, "node_modules", "playwright-core", "browsers.json");
         if (!File.Exists(browsersJsonPath))
         {
@@ -149,12 +147,7 @@ internal static class TypeScriptPlaywrightRunner
             return null;
         }
 
-        var browserRoot = GetBrowserRoot();
-        return Path.Combine(
-            browserRoot,
-            $"chromium_headless_shell-{revision}",
-            "chrome-headless-shell-win64",
-            "chrome-headless-shell.exe");
+        return Path.Combine(GetBrowserRoot(), $"chromium_headless_shell-{revision}", "INSTALLATION_COMPLETE");
     }
 
     private static string GetBrowserRoot()
@@ -165,9 +158,18 @@ internal static class TypeScriptPlaywrightRunner
             return Path.Combine(ProjectDirectory, "node_modules", "playwright-core", ".local-browsers");
         }
 
-        return string.IsNullOrWhiteSpace(configured)
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return Path.GetFullPath(configured, ProjectDirectory);
+        }
+
+        // Playwright's default cache folder on each platform the tests run on.
+        return OperatingSystem.IsWindows()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ms-playwright")
-            : configured;
+            : Path.Combine(
+                Environment.GetEnvironmentVariable("XDG_CACHE_HOME")
+                    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache"),
+                "ms-playwright");
     }
 
     private static string? GetSystemChromePath()

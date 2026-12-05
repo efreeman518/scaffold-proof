@@ -2,6 +2,7 @@ using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Constants;
 using TaskFlow.Domain.Shared.Enums;
+using TaskFlow.Domain.Shared.Events;
 using Test.Support;
 
 namespace Test.Unit.Domain;
@@ -94,6 +95,63 @@ public class TaskItemTests
 
     private static int ContentChangedCount(TaskItem task) =>
         task.DomainEvents.OfType<TaskFlow.Domain.Shared.Events.TaskItemContentChangedEvent>().Count();
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void CategoryChange_OnlySignalsOnAssignmentOrClear()
+    {
+        var task = TaskItem.Create(TenantId, "Task title").GetValueOrThrow();
+        var category = CategoryId.From(Guid.NewGuid());
+        task.ClearDomainEvents();
+        Assert.IsTrue(task.Update(Now, categoryId: category).IsSuccess);
+        Assert.IsInstanceOfType<TaskItemSearchFieldsChangedEvent>(task.DomainEvents.Single());
+
+        task.ClearDomainEvents();
+        Assert.IsTrue(task.Update(Now, categoryId: category).IsSuccess);
+        Assert.IsEmpty(task.DomainEvents);
+        Assert.IsTrue(task.Update(Now, categoryId: CategoryId.From(Guid.Empty)).IsSuccess);
+        Assert.IsNull(task.CategoryId);
+        Assert.IsInstanceOfType<TaskItemSearchFieldsChangedEvent>(task.DomainEvents.Single());
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void PriorityChange_RaisesSearchFieldsChanged()
+    {
+        var task = TaskItem.Create(TenantId, "Task title", priority: Priority.Medium).GetValueOrThrow();
+        task.ClearDomainEvents();
+
+        Assert.IsTrue(task.Update(Now, priority: Priority.High).IsSuccess);
+
+        Assert.AreEqual(new TaskItemSearchFieldsChangedEvent(task.Id.Value, TenantId.Value), task.DomainEvents.Single());
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void MetadataChange_UsesThePendingSearchSignal()
+    {
+        var task = TaskItem.Create(TenantId, "Task title").GetValueOrThrow();
+        Assert.IsTrue(task.Update(Now, categoryId: CategoryId.From(Guid.NewGuid())).IsSuccess);
+        task.UpdateDateRange(null, new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero));
+
+        Assert.IsInstanceOfType<TaskItemCreatedEvent>(task.DomainEvents.Single());
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void ResetToNone_ClearsCompletionAndRaisesStatusChanged()
+    {
+        var task = TaskItem.Create(TenantId, "Task title").GetValueOrThrow();
+        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.InProgress, Now).IsSuccess);
+        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.Completed, Now).IsSuccess);
+        task.ClearDomainEvents();
+
+        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.None, Now).IsSuccess);
+
+        Assert.IsNull(task.CompletedDate);
+        Assert.AreEqual(new TaskItemStatusChangedEvent(task.Id.Value, TenantId.Value, TaskItemStatus.Completed, TaskItemStatus.None),
+            task.DomainEvents.Single());
+    }
 
     /// <summary>Verifies that given empty tenant ID, when task item created, then returns domain failure.</summary>
     [TestMethod]

@@ -14,6 +14,7 @@ public class TagConfiguration : TenantEntityTypeConfiguration<Tag, TagId, Tenant
     {
         base.Configure(builder);
         builder.ToTable("Tag");
+        // TaskMetadataCapacityRepository enforces DomainConstants.RULE_METADATA_MAX_PER_TENANT on create.
 
         builder.Property(e => e.Name).HasMaxLength(50).IsRequired();
         builder.Property(e => e.Color).HasMaxLength(7);

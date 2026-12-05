@@ -4,7 +4,15 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
-TaskFlow targets net11.0 on the .NET 11 GA release (2026-11-10) with the Microsoft.Testing.Platform test runner. Runtime, ASP.NET Core and Microsoft.Extensions packages are on 11.0.0, and every Dockerfile pins the GA images (`sdk:11.0.100`, `aspnet:11.0.0-resolute-chiseled[-extra]`). `global.json` names SDK 11.0.100 with `rollForward: latestFeature`. The EF Core family, dotnet-ef and Npgsql.EntityFrameworkCore.PostgreSQL are on 11.0.0. TaskFlow is on the EF.Packages 3.0 prereleases (every `EF.*` platform id at 3.0.0-dotnet11.166) and the EF.Packages.Enterprise 2.0 prereleases (EF.FilterBuilder and the EF.FlowEngine ids at 2.0.0-dotnet11.295), with the `Result<T>` union and closed `Error` hierarchy adopted. The Uno head is on stable Uno.Sdk 7.0.22 with Uno.Extensions 8.0.1. Microsoft.AspNetCore.OpenApi is on 11.0.0 and the committed OpenAPI document is 3.2. OpenAI is on 2.15.0 with Microsoft.Extensions.AI.OpenAI 11.0.1, which is built against it. KubernetesClient is held on 19.0.2, and Microsoft.CodeAnalysis is on 5.12.0, the one Roslyn family EF.FlowEngine scripting is built on; the pins and their reasons are in `Directory.Packages.props`. Results below distinguish passed, failed, blocked, and not-run evidence; each table names its run date.
+TaskFlow targets net11.0 on the .NET 11 GA release (2026-11-10) with the Microsoft.Testing.Platform test runner. Runtime, ASP.NET Core and Microsoft.Extensions packages are on the 11.0 line, and the .NET Dockerfiles pin the GA images (`sdk:11.0.100`, `aspnet:11.0.0-resolute-chiseled[-extra]`). `global.json` names SDK 11.0.100 with `rollForward: latestFeature`. The EF Core family, dotnet-ef and Npgsql.EntityFrameworkCore.PostgreSQL are on 11.0.0. TaskFlow is on the EF.Packages 3.0 prereleases (every `EF.*` platform id at 3.0.0-dotnet11.183) and the EF.Packages.Enterprise 2.0 prereleases (EF.FilterBuilder and the EF.FlowEngine ids at 2.0.0-dotnet11.335), with the `Result<T>` union and closed `Error` hierarchy adopted. The Uno head is on stable Uno.Sdk 7.0.22 with Uno.Extensions 8.0.1. Microsoft.AspNetCore.OpenApi is on 11.0.0 and the committed OpenAPI document is 3.2. OpenAI is on 2.15.0 with Microsoft.Extensions.AI.OpenAI 11.0.1, which is built against it. Aspire is on 17.0.1, Refit is on 17.1.0, KubernetesClient is on 21.0.41, and Microsoft.CodeAnalysis is on 5.12.0, the one Roslyn family EF.FlowEngine scripting is built on; the pins and their reasons are in `Directory.Packages.props`. Results below distinguish passed, failed, blocked, and not-run evidence; each table names its run date.
+
+On 2026-12-05 the .NET 11 merge of main #69 through #75 built `TaskFlow.slnx` in Debug on SDK 11.0.100 with 0 warnings and 0 errors. Test.Unit 780, Test.Endpoints 374, Test.Architecture 89 (including both migration baseline cases), and Test.Aspire topology 45 passed with 0 failed or skipped. `has-pending-model-changes` passed for all six provider/context pairs. The React production build and scaffold validator (`d5a906c`) passed. Testcontainers-backed lanes remain pending for CI.
+
+The .NET 10 main branch ran on the EF.Packages 2.0 platform packages (every `EF.*` platform id at 2.0.182; EF.FilterBuilder and the EF.FlowEngine ids at 1.0.334; the feed keeps only the newest 12 versions of each package, so 1.0.237 was no longer restorable). Every package, tool and npm pin is on its latest release that works on .NET 10 (checked 2026-12-04), except these holds: the Microsoft, EF Core and Npgsql 10.0 line (11.x is the .NET 11 line); `OpenAI` 2.14.0 (2.15.0 breaks Responses streaming with `Microsoft.Extensions.AI.OpenAI` 10.11.1, and the compatible 11.0.1 stays on the .NET 11 branch); `typescript` ~6.0.3 (typescript-eslint 8.74.0 accepts TypeScript >=4.8.4 <6.1.0). Aspire is on 17.0.1; `Aspire.Azure.AI.Inference` stays on its 13.6.5 preview (no 17.x release). `global.json` pins .NET SDK 10.0.404 (latest; runtime 10.0.15); it does not pin workloads, and the installed 10.0.400-band set is (android 36.1.118, ios/maccatalyst 27.0.10722, maui-windows 10.0.110, wasm-tools 10.0.113). Results below distinguish passed, blocked, and not-run evidence; each table names its run date.
+
+Holds rechecked 2026-12-05. `@types/node` 26.6.11 follows Node 26 (Active LTS), which the browser CI lanes, the deploy release build and the React build image now select. Observed 2026-12-05 on Node 26.13.1: `npm ci`, `npm run lint`, `tsc --noEmit` and `npm run build` pass for TaskFlow.React, and `npm ci` plus `tsc --noEmit` for Test.PlaywrightUI.
+
+Azure Search indexing and live Azure verification (2026-12-05, temporary free-tier resources deleted afterwards): task create, content, metadata, status, category and delete changes refresh the search index through the inbox-guarded consumer, which converges on the committed projection, and `TaskFlow.Scheduler rebuild-search` repopulates a new or replaced index. At `99050a2`, `Test.Aspire` `TestCategory=LiveAzure` passed 2: Azure.Search.Documents 12.1.0 sent api-version `2026-10-01` (its default) on every request, and Keyword, Semantic, Vector and Hybrid returned the expected tenant-isolated hits on a Free search service; the Cosmos TaskView tenant query, paged through `QueryByTenantAsync` on a free-tier account, reported the composite index `/tenantId DESC, /lastModifiedUtc DESC` as utilized and no potential index (the first run had recommended it, impact High; `EnsureExternalResources`, including existing development containers, and `infra/modules/cosmos-db.bicep` now declare it). Later commits change no Search or Cosmos request code. At `b293474`, [GitHub Actions run 47576147754](https://github.com/efreeman518/scaffold-proof/actions/runs/47576147754) passed with integration, E2E and the Aspire mesh: Test.Unit 778, Test.Endpoints 328, Test.Architecture 87, Test.Integration.FlowEngine 46, Test.Integration 184 and 170 passed on the two lanes (5 and 19 skipped), Test.E2E 10 on each lane, Test.Aspire 45 topology and the mesh 69 and 67 passed (13 and 15 skipped), with 0 failures.
 
 ## EF Core 11.0.0, Npgsql 11.0.0 and OpenAI 2.15.0 (2026-11-24)
 
@@ -76,6 +84,14 @@ Each is removed once its upstream release ships.
 
 ## Previous acceptance on .NET 10 (2026-10-13, SDK recheck 2026-10-27)
 
+TaskView tenant reads (2026-12-05, SDK 10.0.404): Debug solution build with 0 warnings and 0 errors. Test.Unit passed 738 and Test.Endpoints passed 366, including 39 TaskView cases and the committed OpenAPI drift check, with 0 failures and 0 skips. React type generation and production build passed on Node 26.14.0. The build reported Vite's 500 kB chunk-size warning. Scaffold reference validation passed at scaffold-ai `d5a906c`.
+
+Uno Platform 7 (2026-12-04): Uno.Sdk 7.0.22 and Uno.Extensions 8.0.1; the app now needs Android 7.0 (API 24) or iOS 15. All three targets (browserwasm, android, ios) build with 0 warnings and the transitive vulnerability audit is clean. At `c2c9f42`, [GitHub Actions run 47435437526](https://github.com/efreeman518/scaffold-proof/actions/runs/47435437526) passed: Test.Unit 738, Test.Endpoints 326, Test.Architecture 87, Test.Integration.FlowEngine 46 and Test.Aspire topology 43 with no skips, and on the NonAzure lane the Aspire graph (6 passed, 1 skipped) and the React, Blazor and Uno browser tests (3 passed). Test.UI 56 and the Android emulator tests (3) passed locally. Not run: the Azure lane, and the iOS app itself (no Mac available).
+
+Package refresh (2026-12-04): `EF.*` 2.0.182, EF.FilterBuilder and EF.FlowEngine 1.0.334, Aspire 17.0.1, Refit 17.1.0, and every other nuget.org and npm package on its latest release within the holds above. At `4aa9fb4`, [GitHub Actions run 47394527832](https://github.com/efreeman518/scaffold-proof/actions/runs/47394527832) passed. Test.Unit 738, Test.Endpoints 326, Test.Architecture 87, Test.Integration.FlowEngine 46 and Test.Aspire topology 43 passed with no skips. Test.Integration passed on both lanes: NonAzure 178 passed and 5 skipped (Azure-only), Azure 164 passed and 19 skipped (NonAzure-only). Test.E2E passed 10 on each lane. The Aspire core lane mesh and the Playwright browser steps passed. Not run: Test.Load, benchmarks, Android Appium and iOS. The temporary `System.Security.Cryptography.Pkcs` and `Xml` direct references are removed: their parents now request patched versions, and the transitive audit is clean without them.
+
+Owner-scoped searches, metadata limits and triage compensation (2026-12-04): at `154196b`, with EF.FlowEngine 1.0.332, [GitHub Actions run 47311414809](https://github.com/efreeman518/scaffold-proof/actions/runs/47311414809) passed. Test.Unit 738, Test.Endpoints 326, Test.Architecture 87, Test.Integration.FlowEngine 46 and Test.Aspire 43 passed with no skips. Test.Integration, with the PostgreSQL and SQL Server plan checks, passed on both lanes: NonAzure 178 passed and 5 skipped (Azure-only), Azure 164 passed and 19 skipped (NonAzure-only). The three category picker Playwright tests passed locally against the built React app, with mocked API responses.
+
 SDK 10.0.403 recheck (2026-10-27, with Aspire 13.6.4, the package refresh above, Microsoft 10.0.14 and Microsoft.Extensions.AI/Http.Resilience/ServiceDiscovery 10.11.0, and `InitialFlowEngine` regenerated for the FlowEngine 1.0.262 `Revision` column): Release `--no-incremental` solution build (0 warnings, 0 errors), Uno build of all three targets (`-p:BuildAllUnoTargets=true`: browserwasm, android, ios; 0 warnings) and the CI Release Uno build (0 warnings), clean transitive vulnerability audit (47 projects), and Release `--no-build` Test.Unit 746, Test.Architecture 87, Test.Endpoints 297, Test.Integration.FlowEngine 40, Test.UI 54, Test.Mutation 27 and Test.Integration NonAzure 166 (5 Azure-only skipped), 0 failed. The table below is the 2026-10-13 run on SDK 10.0.401.
 
 Feed key and image pins (2026-11-07): the EF packages source key is `EFGithub`, as in the owner's other repos; Test.Unit 741 passed (feed-credential parity test added), Test.Architecture `HostRuntimeSettingsTests` 16 passed; images move to `sdk:10.0.403` (global.json requires it with `rollForward: disable`) and runtime `aspnet:10.0.14`; Gateway and Uno images built with BuildKit on thinkpad1 (Docker 29) at e1936cb, the Uno restore now receiving the feed credential. A fresh-cache restore of EF.Domain.Contracts 2.0.140 through `NuGetPackageSourceCredentials_EFGithub` succeeded.
@@ -101,7 +117,7 @@ Release `--no-incremental` solution build on .NET SDK 10.0.401 (0 warnings, 0 er
 | Test.PlaywrightUI `ReactTypeScriptProject_Passes` (NonAzure Aspire graph, 3 min 13 s) | 1 | 0 | 0 |
 | **Total** | **1801** | **0** | **27** |
 
-The transitive vulnerability audit (`dotnet list package --vulnerable --include-transitive`) is clean for the solution and the Uno project. It required two temporary direct-reference exceptions for advisories published 2026-10-13 whose parents have no patched release: `System.Security.Cryptography.Pkcs` 10.0.13 (CVE-2026-84008, CVE-2026-70162; reached through `Microsoft.Data.SqlClient` 7.x, `Aspire.Hosting.SqlServer` and DataProtection) and the existing `System.Security.Cryptography.Xml` 10.0.13 exception widened to the DataProtection path (CVE-2026-96958, CVE-2026-96960). Direct Pkcs references: Infrastructure.Data, Blazor, Functions and AppHost. Direct Xml references: TaskFlow.Uno, Test.Support and Test.Integration.FlowEngine (pre-existing), plus Functions and Test.Architecture (new); projects with the `Microsoft.AspNetCore.App` framework reference prune the Xml package (NU1510) and need none. `npm audit` reports 0 vulnerabilities for TaskFlow.React.
+The 2026-10-13 transitive vulnerability audit (`dotnet list package --vulnerable --include-transitive`) was clean for the solution and the Uno project. It required (since removed, see the 2026-12-04 package refresh) two temporary direct-reference exceptions for advisories published 2026-10-13 whose parents have no patched release: `System.Security.Cryptography.Pkcs` 10.0.13 (CVE-2026-84008, CVE-2026-70162; reached through `Microsoft.Data.SqlClient` 7.x, `Aspire.Hosting.SqlServer` and DataProtection) and the existing `System.Security.Cryptography.Xml` 10.0.13 exception widened to the DataProtection path (CVE-2026-96958, CVE-2026-96960). Direct Pkcs references: Infrastructure.Data, Blazor, Functions and AppHost. Direct Xml references: TaskFlow.Uno, Test.Support and Test.Integration.FlowEngine (pre-existing), plus Functions and Test.Architecture (new); projects with the `Microsoft.AspNetCore.App` framework reference prune the Xml package (NU1510) and need none. `npm audit` reports 0 vulnerabilities for TaskFlow.React.
 
 Both `InitialFlowEngine` baselines were regenerated under D-025 for EF.FlowEngine 1.0.237's 512-character execution-tag value limit and `(Key, Value)` index; each context/provider pair still has exactly one initial migration, and `MigrationModelContractTests` report no pending changes for all six pairs. A development volume created against the previous baseline needs the documented reset before reuse.
 
@@ -132,9 +148,13 @@ A Debug restore of the Uno project followed by a Release `--no-restore` build fa
 
 `dotnet ef migrations has-pending-model-changes` is clean for all 6 context/provider pairs (TaskFlow, FlowEngine and Scheduler, each against SqlServer and PostgreSql; `dotnet ef migrations has-pending-model-changes` per pair and `MigrationModelContractTests` in Test.Unit, 2026-10-13 against EF Core 10.0.13 and EF.FlowEngine 1.0.237; `MigrationModelContractTests` again 2026-10-27 against EF Core 10.0.14 and EF.* 2.0.140). Each pair has exactly one initial migration (D-025, `MigrationBaselineArchitectureTests`); the TaskFlow context's `InitialCreate` was regenerated on 2026-10-03 for the `Attachment.StorageKey` column (D-075, max 400), the FlowEngine context's `InitialFlowEngine` on 2026-10-13 for the EF.FlowEngine 1.0.237 512-character tag value and `(Key, Value)` index (a dev volume created before it is dropped, README), the Scheduler context's `InitialScheduler` on 2026-10-27 for the EF.Data.Scheduling 2.0.140 tables (`ScheduledJob`, `CronJobState`, `ScheduledJobRun`, `ScheduledJobDefinition` in schema `scheduler`, history table `__EFMigrationsHistory_Scheduler`), and `DatabaseMigratorIntegrationTests` applies all targets to an empty database on PostgreSQL and SQL Server.
 
+`dotnet ef migrations has-pending-model-changes` is clean for all 6 context/provider pairs (TaskFlow, FlowEngine and Scheduler, each against SqlServer and PostgreSql; `dotnet ef migrations has-pending-model-changes` per pair and `MigrationModelContractTests` in Test.Unit, 2026-12-04 against EF Core 10.0.15, EF.FlowEngine 1.0.331 and EF.Data.Scheduling 2.0.180). Each pair has exactly one initial migration (D-025, `MigrationBaselineArchitectureTests`); the TaskFlow and FlowEngine migrations were regenerated on 2026-12-04 for the search indexes and the EF.FlowEngine 1.0.331 tables (a dev volume created before that is dropped, README), and `DatabaseMigratorIntegrationTests` applies all targets to an empty database on PostgreSQL and SQL Server.
+
 ## Test Status
 
 ### Fast matrix
+
+#### .NET 11 branch evidence
 
 Release `--no-build` after a `--no-incremental` Release solution build (0 warnings, 0 errors), run serially; 2026-10-27 (EF.* 2.0.140, EF.FlowEngine and EF.FilterBuilder 1.0.237) for Test.Unit, Test.Architecture, Test.Endpoints, Test.Integration.FlowEngine, Test.UI and Test.Mutation; 2026-09-29 for Test.PlaywrightUI. No failed, skipped, or inconclusive tests:
 
@@ -148,6 +168,21 @@ Release `--no-build` after a `--no-incremental` Release solution build (0 warnin
 | Test.Mutation | 27 | 0.1 s |
 | Test.PlaywrightUI (`TestCategory=Unit`) | 1 | 0.1 s |
 | **Total** | **1246** | |
+
+#### .NET 10 main branch evidence
+
+Release `--no-build` after a `--no-incremental` Release solution build (0 warnings, 0 errors), run serially; 2026-10-13 (EF.* 2.0.132, EF.FlowEngine and EF.FilterBuilder 1.0.237) for Test.Mutation; 2026-09-29 for Test.PlaywrightUI; every other project 2026-12-03 in Debug `--no-build` (EF.* 2.0.177). No failed, skipped, or inconclusive tests:
+
+| Project | Passed | Duration |
+|---|---:|---:|
+| Test.Unit | 736 | 19 s |
+| Test.UI | 54 | 4 s |
+| Test.Architecture | 87 | 4 s |
+| Test.Endpoints | 298 | 33 s |
+| Test.Integration.FlowEngine | 44 | 0.7 s |
+| Test.Mutation | 27 | 0.1 s |
+| Test.PlaywrightUI (`TestCategory=Unit`) | 1 | 0.1 s |
+| **Total** | **1247** | |
 
 `Test.Unit` used the CI 15-second blame-hang timeout. The Release build is the analyzer gate: `TreatWarningsAsErrors` fails it on any warning-severity diagnostic. `RedisConfiguredButUnreachable_LimiterFailsOpen` bounds fail-open latency with a production-shaped connection string (373 ms). Types the EF.* packages own are tested by the package suites, not here.
 
@@ -200,7 +235,7 @@ Five live Azure AI Foundry tests are not run without an external endpoint and cr
 
 2026-09-16, pre-adoption package set: all 8 application images built (API, Gateway, Scheduler, DatabaseMigrator, Blazor, React, Uno, and Functions); base plus local-override Compose configuration validated; a unique 12-service NonAzure live smoke reached readiness and passed create, read, strong-ETag delete, React configuration, and Uno configuration, with zero run-owned resources left. The local CI profile intentionally excludes OpenObserve and OTLP. No VPS or Azure deployment and no load test ran. Not rerun on the 2.0 package set.
 
-Browser WASM Release sets `PublishTrimmed=false` because current Uno Navigation, Toolkit, and WinUI packages emit upstream `IL2104` under warnings-as-errors. Removal condition: those packages become trim-clean.
+Browser WASM Release sets `PublishTrimmed=false` because Uno.Extensions.Navigation and Uno.Extensions.Navigation.WinUI 8.0.1 emit upstream `IL2104` under warnings-as-errors. Removal condition: those packages become trim-clean.
 
 ### Cross-repository validation
 
@@ -218,16 +253,16 @@ Browser WASM Release sets `PublishTrimmed=false` because current Uno Navigation,
 | Global Mermaid CLI / Codex | 11.17.0 / 0.154.0 (2026-09-16) |
 | Global Uno.Check / Uno templates | 1.34.1 / 6.7.22 (2026-09-16) |
 | Azure Functions Core Tools | 4.12.0-preview.1 |
-| Bicep CLI (via `az bicep`) | 0.42.1; `az bicep build --file infra/main.bicep` reproduces the committed `infra/main.json` byte for byte apart from line endings |
-| Repository tools | ILSpy 11.2.0.10050; Stryker 5.0.0; dotnet-ef 11.0.0-rc.3.26522.148; Refitter 2.3.1 |
+| Bicep CLI (via `az bicep`) | 0.48.1 for the December 2026 `infra/main.json` build. The September reference used 0.42.1. |
+| Repository tools | ILSpy 11.2.0.10050; Stryker 5.2.0; dotnet-ef 11.0.0; Refitter 2.4.5 |
 
-Machine-level updates still blocked outside the repository: installed workloads remain at manifest set 10.0.400.1 after the updater stalled twice, although required workload IDs are installed; Node.js 24.16.0 cannot move to 24.21.0 without an administrator MSI; Android updates require Google license acceptance; Functions tooling resolves 4.12.0-preview.1 because the npm 4.14 bootstrap failed with `ENOENT`; Uno.Check reports the prohibited MAUI meta-workload and a registry false positive even though required individual workloads and long paths are present.
+Machine-level updates still blocked outside the repository: installed workloads remain at manifest set 10.0.400.1 after the updater stalled twice, although required workload IDs are installed; Android updates require Google license acceptance; Functions tooling resolves 4.12.0-preview.1 because the npm 4.14 bootstrap failed with `ENOENT`; Uno.Check reports the prohibited MAUI meta-workload and a registry false positive even though required individual workloads and long paths are present.
 
 ## Vulnerability Status
 
 Run `dotnet list package --vulnerable --include-transitive` and capture findings here. Severity policy: [scaffold execution gates](https://github.com/efreeman518/scaffold-ai/blob/main/support/execution-gates.md#vulnerability-audit).
 
-Last audit (2026-10-09, EF.* 2.0.131, EF.FlowEngine and EF.FilterBuilder 1.0.235): `dotnet list TaskFlow.slnx package --vulnerable --include-transitive` against nuget.org and the private feed reported no vulnerable packages for all 47 solution projects, the 3 Uno projects included. `npm audit` in `src/UI/TaskFlow.React` and `tests/Test.PlaywrightUI` (2026-10-09) reports 0 vulnerabilities in each.
+Last audit (2026-12-04, EF.* 2.0.182, EF.FlowEngine and EF.FilterBuilder 1.0.334): `dotnet list TaskFlow.slnx package --vulnerable --include-transitive` against nuget.org and the private feed reported no vulnerable packages for all 47 solution projects, the 3 Uno projects included. `npm audit` in `src/UI/TaskFlow.React` and `tests/Test.PlaywrightUI` (2026-12-04) reports 0 vulnerabilities in each.
 
 | Package | Severity | Direct/Transitive | Advisory | Notes |
 |---|---|---|---|---|
@@ -347,7 +382,7 @@ Validate locally with `az bicep build --file infra/main.bicep` and `docker compo
 1. Azure Aspire full-graph acceptance (Functions on) was last observed blocked on 2026-09-16 by Aspire's SQL child-database probe running before `ResourceReadyEvent` creates the database; it was not rerun on 2026-09-29, when the Azure core-lane mesh passed. Aspire 13.5.3 and 13.5.4 behaved identically; the Azure full graph has not run on Aspire 13.6.1. Remove this blocker only after an upstream release changes that ordering and the exact Azure/Cosmos CI filter passes all 10 selected tests without skips or inconclusive results.
 2. Five live Azure AI Foundry tests require an externally provisioned endpoint, deployment, and credential. They were not run on 2026-09-29.
 3. The 5,000 RPS load gate is deployment-only by design. No VPS or Azure deployment ran.
-4. Machine-level tooling updates require administrator actions outside this repository: install Node.js 24.21.0 from the nodejs.org MSI (not yet in winget), accept Android licenses, and replace the preview Functions CLI when a working current bootstrap is available.
+4. Machine-level tooling updates require administrator actions outside this repository: accept Android licenses, and replace the preview Functions CLI when a working current bootstrap is available.
 5. Browser WASM trimming remains disabled for Release because upstream Uno dependencies emit `IL2104` under warnings-as-errors. Remove the workaround when those packages become trim-clean; current cold-start and full-browser evidence passes on both lanes (2026-09-29).
 6. iOS compile proof is current, but runnable iOS Appium acceptance requires a supported macOS/Xcode host.
 7. The scaffold-ai TaskFlow proof map and feature sentinels still name the app files and calls the EF.Packages 2.0 adoption replaced (35 `validate-reference.py` issues); the scaffold-ai side owns that update.

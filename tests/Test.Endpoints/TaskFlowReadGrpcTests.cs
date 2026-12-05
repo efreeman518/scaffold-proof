@@ -1,3 +1,4 @@
+using EF.Testing.Http;
 using Grpc.Core;
 using Grpc.Net.Client;
 using System.Net;
@@ -5,6 +6,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using TaskFlow.Application.Models;
 using TaskFlow.Contracts.Grpc;
+using Test.Support;
 
 namespace Test.Endpoints;
 
@@ -62,20 +64,32 @@ public class TaskFlowReadGrpcTests
 
     /// <summary>Verifies the gRPC metadata carries the same category and tag rows as the REST metadata.</summary>
     [TestCategory("Endpoint")]
-    [DataRow(EndpointStyles.Service)]
-    [DataRow(EndpointStyles.Cqrs)]
+    [DataRow(EndpointStyles.Service, true)]
+    [DataRow(EndpointStyles.Service, false)]
+    [DataRow(EndpointStyles.Cqrs, true)]
+    [DataRow(EndpointStyles.Cqrs, false)]
     [TestMethod]
-    public async Task Given_SeededMetadata_When_MetadataReadOverGrpc_Then_ItMatchesTheRestMetadata(string style)
+    public async Task Given_SeededMetadata_When_MetadataReadOverGrpc_Then_ItMatchesTheRestMetadata(string style, bool isActive)
     {
         EndpointStyles.SkipWhenStyleForced();
-        var factory = _fixture.Factory(style);
+        await using var factory = new CustomApiFactory(style);
         using var client = factory.CreateClient();
 
         var categoryName = $"GrpcCat-{Guid.NewGuid():N}";
         using var category = await client.PostAsJsonAsync("/api/v1/categories",
-            new DefaultRequest<CategoryDto> { Item = new CategoryDto { Name = categoryName, IsActive = true } },
+            new DefaultRequest<CategoryDto> { Item = new CategoryDto { Name = categoryName } },
             cancellationToken: TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.Created, category.StatusCode);
+        if (!isActive)
+        {
+            var ct = TestContext.CancellationToken;
+            var created = (await category.ItemAsync<CategoryDto>(ct))!;
+            created.IsActive = false;
+            using var updated = await client.PutAsJsonWithIfMatchAsync($"/api/v1/categories/{created.Id}",
+                new DefaultRequest<CategoryDto> { Item = created },
+                ConcurrencyHttpExtensions.FormatStrongETag(created.Version!.Value), JsonTestOptions.Default, ct);
+            Assert.AreEqual(HttpStatusCode.OK, updated.StatusCode, await updated.Content.ReadAsStringAsync(ct));
+        }
 
         var tagName = $"grpctag-{Guid.NewGuid():N}";
         using var tag = await client.PostAsJsonAsync("/api/v1/tags",
@@ -106,6 +120,7 @@ public class TaskFlowReadGrpcTests
         var grpcCategory = overGrpc.Categories.Single(c => c.Name == categoryName);
         Assert.AreEqual(restCategory.GetProperty("id").GetGuid(), grpcCategory.Id);
         Assert.AreEqual(restCategory.GetProperty("version").GetInt64(), grpcCategory.Version);
+        Assert.AreEqual(isActive, grpcCategory.IsActive);
         Assert.AreEqual(restCategory.GetProperty("isActive").GetBoolean(), grpcCategory.IsActive);
     }
 

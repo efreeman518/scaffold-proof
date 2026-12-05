@@ -16,14 +16,14 @@ partial class TaskFlowDbContextTrxnModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261027182925_InitialCreate";
+    public override string LastMigrationId => "20261205232109_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("taskflow")
-            .HasAnnotation("ProductVersion", "11.0.0-rc.2.26504.105")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -108,7 +108,7 @@ partial class TaskFlowDbContextTrxnModelSnapshot : ModelSnapshot
 
                 b.HasKey("Consumer", "MessageId");
 
-                b.HasIndex("CompletedAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("CompletedAtUtc", "LeaseExpiresUtc", "Consumer", "MessageId")
                     .HasDatabaseName("IX_ConsumerInbox_Retention");
 
                 b.ToTable("ConsumerInbox", "taskflow");
@@ -182,7 +182,7 @@ partial class TaskFlowDbContextTrxnModelSnapshot : ModelSnapshot
                 b.HasIndex("LeaseToken")
                     .HasDatabaseName("IX_OutboxMessage_LeaseToken");
 
-                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount")
                     .HasDatabaseName("IX_OutboxMessage_Dispatch");
 
                 b.ToTable("OutboxMessage", "taskflow");
@@ -286,6 +286,9 @@ partial class TaskFlowDbContextTrxnModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TenantId", "ParentCategoryId");
 
+                b.HasIndex("TenantId", "SortOrder", "Name", "Id")
+                    .HasDatabaseName("IX_Category_TenantId_SortOrder_Name_Id");
+
                 b.ToTable("Category", "taskflow");
             });
 
@@ -326,8 +329,8 @@ partial class TaskFlowDbContextTrxnModelSnapshot : ModelSnapshot
 
                 b.HasKey("TenantId", "Id");
 
-                b.HasIndex("TenantId", "TaskItemId", "Id")
-                    .HasDatabaseName("IX_ChecklistItem_TenantId_TaskItemId_Id");
+                b.HasIndex("TenantId", "TaskItemId", "SortOrder", "Id")
+                    .HasDatabaseName("IX_ChecklistItem_TenantId_TaskItemId_SortOrder_Id");
 
                 b.ToTable("ChecklistItem", "taskflow");
             });
@@ -612,7 +615,7 @@ partial class TaskFlowDbContextTrxnModelSnapshot : ModelSnapshot
                 b.HasIndex("LeaseToken")
                     .HasDatabaseName("IX_BlobDeleteWork_LeaseToken");
 
-                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount")
                     .HasDatabaseName("IX_BlobDeleteWork_Dispatch");
 
                 b.ToTable("BlobDeleteWork", "taskflow");

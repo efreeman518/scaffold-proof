@@ -87,7 +87,7 @@ public class CommentServiceTests
         _repoQueryMock.Setup(r => r.SearchCommentsAsync(It.IsAny<SearchRequest<CommentSearchFilter>>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(pagedResponse);
 
-        var request = new SearchRequest<CommentSearchFilter> { PageSize = 10, PageIndex = 0 };
+        var request = new SearchRequest<CommentSearchFilter> { PageSize = 10, PageIndex = 0, Filter = new() { TaskItemId = Guid.NewGuid() } };
         var response = await CreateService().SearchAsync(request, false, TestContext.CancellationToken);
 
         Assert.AreEqual(1, response.Total);

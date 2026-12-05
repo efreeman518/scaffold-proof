@@ -37,8 +37,7 @@
                     <MudTd>@(ParentName(context.ParentCategoryId) ?? "-")</MudTd>
                     <MudTd>@context.SortOrder</MudTd>
                     <MudTd>
-                        <MudIcon Icon="@(context.IsActive ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.Cancel)"
-                                 Color="@(context.IsActive ? Color.Success : Color.Default)" Size="Size.Small" />
+                        @(context.IsActive ? "Yes" : "No")
                     </MudTd>
                     <MudTd>
                         <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit"

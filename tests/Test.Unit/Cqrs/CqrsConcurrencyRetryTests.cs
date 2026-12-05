@@ -203,7 +203,9 @@ public sealed class CqrsConcurrencyRetryTests
                     : v => new DeleteCategoryHandler(Log<DeleteCategoryHandler>(), _requestContext.Object, _categoryRepo.Object, _tenantBoundary.Object, _cache.Object)
                         .HandleAsync(new DeleteCategoryCommand(category.Id.Value, v), ct);
                 var categoryProbe = new RetryProbe().Attach(_categoryRepo);
-                // The delete's one save is the repository's detach-and-delete unit (D-022).
+                // Each repository call commits the category change and its outbox effects as one unit.
+                _categoryRepo.Setup(r => r.SaveCategoryUpdateAsync(category, It.IsAny<CancellationToken>()))
+                    .Callback(categoryProbe.RecordSave).Returns(Task.CompletedTask);
                 _categoryRepo.Setup(r => r.DeleteCategoryAsync(category, It.IsAny<CancellationToken>()))
                     .Callback(categoryProbe.RecordSave).Returns(Task.CompletedTask);
                 return categoryProbe;

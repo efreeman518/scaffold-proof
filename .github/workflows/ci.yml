@@ -314,7 +314,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.includePlaywrightUI == true }}
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
           cache-dependency-path: |
             tests/Test.PlaywrightUI/package-lock.json
@@ -382,6 +382,7 @@ jobs:
             ./tests/TestResults/**/*.trx
             ./tests/TestResults/**/*.xml
             ./tests/TestResults/**/*.dmp
+            ./tests/TestResults/Test.PlaywrightUI/
           if-no-files-found: warn
 
   # Complete runnable graph proof is manual. Unlike the deterministic topology contracts, this starts every lane
@@ -414,7 +415,7 @@ jobs:
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 26
           cache: npm
           cache-dependency-path: |
             tests/Test.PlaywrightUI/package-lock.json
@@ -539,7 +540,9 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: full-lane-test-results
-          path: ./tests/TestResults/**/*.trx
+          path: |
+            ./tests/TestResults/**/*.trx
+            ./tests/TestResults/Test.PlaywrightUI/
           if-no-files-found: warn
 
   # Manual Docker-backed acceptance runs through the same canonical lane contract as Aspire and production.

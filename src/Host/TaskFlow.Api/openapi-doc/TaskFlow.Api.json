@@ -2264,6 +2264,7 @@
           "Comments"
         ],
         "summary": "Search Comments with paging, filters, and sorts",
+        "description": "Requires filter.taskItemId. The default order is ascending by ID.",
         "parameters": [
           {
             "name": "includeTotal",
@@ -2397,6 +2398,7 @@
           "ChecklistItems"
         ],
         "summary": "Search ChecklistItems with paging, filters, and sorts",
+        "description": "Requires filter.taskItemId. The default order is ascending by sort order and ID.",
         "parameters": [
           {
             "name": "includeTotal",
@@ -2530,6 +2532,7 @@
           "Attachments"
         ],
         "summary": "Search Attachments with paging, filters, and sorts",
+        "description": "Requires filter.ownerType and filter.ownerId. The default order is ascending by ID.",
         "operationId": "SearchAttachments",
         "parameters": [
           {
@@ -3417,15 +3420,38 @@
           {
             "name": "tenantId",
             "in": "query",
-            "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskViewDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -3440,9 +3466,9 @@
           {
             "name": "tenantId",
             "in": "query",
-            "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
@@ -3467,7 +3493,30 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskViewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -3590,6 +3639,10 @@
         ]
       },
       "AttachmentSearchFilter": {
+        "required": [
+          "ownerType",
+          "ownerId"
+        ],
         "type": "object",
         "properties": {
           "ownerType": {
@@ -3767,6 +3820,9 @@
         }
       },
       "ChecklistItemSearchFilter": {
+        "required": [
+          "taskItemId"
+        ],
         "type": "object",
         "properties": {
           "taskItemId": {
@@ -3839,6 +3895,9 @@
         }
       },
       "CommentSearchFilter": {
+        "required": [
+          "taskItemId"
+        ],
         "type": "object",
         "properties": {
           "taskItemId": {
@@ -4282,8 +4341,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count).",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
+          },
+          "totalIsLowerBound": {
+            "type": "boolean",
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4322,8 +4385,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count).",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
+          },
+          "totalIsLowerBound": {
+            "type": "boolean",
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4362,8 +4429,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count).",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
+          },
+          "totalIsLowerBound": {
+            "type": "boolean",
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4402,8 +4473,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count).",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
+          },
+          "totalIsLowerBound": {
+            "type": "boolean",
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4442,8 +4517,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count).",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
+          },
+          "totalIsLowerBound": {
+            "type": "boolean",
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -5373,6 +5452,137 @@
           "generatedAtUtc": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "TaskViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "startDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "dueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commentCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "checklistTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "checklistCompleted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "attachmentCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "subTaskCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastModifiedUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskViewPage": {
+        "required": [
+          "items",
+          "continuationToken"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskViewDto"
+            }
+          },
+          "continuationToken": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

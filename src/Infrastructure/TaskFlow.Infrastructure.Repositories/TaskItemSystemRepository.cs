@@ -3,6 +3,7 @@ using EF.Data.Contracts;
 using Microsoft.EntityFrameworkCore;
 using System.Runtime.CompilerServices;
 using TaskFlow.Application.Contracts.Repositories;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Enums;
@@ -20,6 +21,17 @@ public sealed class TaskItemSystemRepository(TaskFlowDbContextTrxn db, TimeProvi
     : RepositoryBase<TaskFlowDbContextTrxn, string, Guid?>(db), ITaskItemSystemRepository
 {
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+
+    /// <inheritdoc />
+    // The operator rebuild deliberately visits every tenant outside a write transaction.
+    public async IAsyncEnumerable<IReadOnlyList<TaskItemSearchDocument>> StreamSearchDocumentsAsync(
+        int pageSize, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        var pages = DB.Set<TaskItem>().IgnoreQueryFilters().AsNoTracking().StreamKeysetPagesAsync(
+            TaskItemSearchProjection.Document, task => task.TenantId, task => task.Id, pageSize, ct);
+        await foreach (var page in pages.ConfigureAwait(false))
+            yield return page;
+    }
 
     /// <inheritdoc />
     public async IAsyncEnumerable<OverdueTaskRow> StreamOverdueAsync(

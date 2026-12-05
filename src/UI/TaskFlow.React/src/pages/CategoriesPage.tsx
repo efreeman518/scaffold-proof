@@ -34,7 +34,7 @@ export function CategoriesPage() {
   const [deleteTarget, setDeleteTarget] = useState<CategoryDto | null>(null)
 
   // Full list, not a search page: /task-metadata is uncapped by the [1,100] search PageSize clamp
-  // (up to PageSizeLimits.MetadataMax), which a PageSize=500 search would now reject.
+  // (up to TaskMetadataDto.MetadataMax), which a PageSize=500 search would now reject.
   const metadataQuery = useQuery({
     queryKey: queryKeys.metadata,
     queryFn: ({ signal }) => taskFlowApi.getTaskMetadata(signal),

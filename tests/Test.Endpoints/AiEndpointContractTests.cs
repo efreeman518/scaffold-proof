@@ -116,7 +116,7 @@ public sealed class AiEndpointContractTests
         using var factory = CreateAiFactory(_ =>
             """{"suggestedPriority":"Critical","suggestedCategory":"Incident","confidence":0.91,"rationale":"High impact"}""");
         using var client = factory.CreateClient();
-        var taskId = await CreateTaskAsync(client, "Triage contract task", Priority.Low);
+        var taskId = await EndpointTasks.CreateAsync(client, "Triage contract task", TestContext.CancellationToken, Priority.Low);
 
         using var response = await client.PostAsync($"/api/v1/ai/triage/{taskId}?apply=false", null, TestContext.CancellationToken);
         using var payload = await ReadJsonAsync(response);
@@ -134,7 +134,7 @@ public sealed class AiEndpointContractTests
     {
         using var factory = CreateAiFactory(_ => "not json");
         using var client = factory.CreateClient();
-        var taskId = await CreateTaskAsync(client, "Triage parse guard task", Priority.Low);
+        var taskId = await EndpointTasks.CreateAsync(client, "Triage parse guard task", TestContext.CancellationToken, Priority.Low);
 
         using var response = await client.PostAsync($"/api/v1/ai/triage/{taskId}?apply=true", null, TestContext.CancellationToken);
         using var payload = await ReadJsonAsync(response);
@@ -219,21 +219,6 @@ public sealed class AiEndpointContractTests
                 }
             });
         });
-
-    private static async Task<Guid> CreateTaskAsync(HttpClient client, string title, Priority priority)
-    {
-        using var response = await client.PostAsJsonAsync(
-            "/api/v1/task-items",
-            new DefaultRequest<TaskItemDto>
-            {
-                Item = new TaskItemDto { Title = title, Priority = priority }
-            });
-        var created = await response.Content.ReadFromJsonAsync<DefaultResponse<TaskItemDto>>(JsonOptions);
-
-        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
-        Assert.IsNotNull(created?.Item?.Id);
-        return created.Item.Id.Value;
-    }
 
     private static async Task<Priority> ReadTaskPriorityAsync(HttpClient client, Guid taskId)
     {

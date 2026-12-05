@@ -13,8 +13,8 @@ using TaskFlow.Infrastructure.Data;
 namespace TaskFlow.Infrastructure.Data.Migrations.PostgreSql.Migrations.TaskFlow;
 
 [DbContext(typeof(TaskFlowDbContextTrxn))]
-[Migration("20261027182941_InitialCreate")]
-partial class _20261027182941_InitialCreate
+[Migration("20261205232020_InitialCreate")]
+partial class _20261205232020_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -22,7 +22,7 @@ partial class _20261027182941_InitialCreate
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("taskflow")
-            .HasAnnotation("ProductVersion", "11.0.0-rc.2.26504.105")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
@@ -108,7 +108,7 @@ partial class _20261027182941_InitialCreate
 
                 b.HasKey("Consumer", "MessageId");
 
-                b.HasIndex("CompletedAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("CompletedAtUtc", "LeaseExpiresUtc", "Consumer", "MessageId")
                     .HasDatabaseName("IX_ConsumerInbox_Retention");
 
                 b.ToTable("ConsumerInbox", "taskflow");
@@ -182,7 +182,7 @@ partial class _20261027182941_InitialCreate
                 b.HasIndex("LeaseToken")
                     .HasDatabaseName("IX_OutboxMessage_LeaseToken");
 
-                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount")
                     .HasDatabaseName("IX_OutboxMessage_Dispatch");
 
                 b.ToTable("OutboxMessage", "taskflow");
@@ -286,6 +286,9 @@ partial class _20261027182941_InitialCreate
 
                 b.HasIndex("TenantId", "ParentCategoryId");
 
+                b.HasIndex("TenantId", "SortOrder", "Name", "Id")
+                    .HasDatabaseName("IX_Category_TenantId_SortOrder_Name_Id");
+
                 b.ToTable("Category", "taskflow");
             });
 
@@ -326,8 +329,8 @@ partial class _20261027182941_InitialCreate
 
                 b.HasKey("TenantId", "Id");
 
-                b.HasIndex("TenantId", "TaskItemId", "Id")
-                    .HasDatabaseName("IX_ChecklistItem_TenantId_TaskItemId_Id");
+                b.HasIndex("TenantId", "TaskItemId", "SortOrder", "Id")
+                    .HasDatabaseName("IX_ChecklistItem_TenantId_TaskItemId_SortOrder_Id");
 
                 b.ToTable("ChecklistItem", "taskflow");
             });
@@ -611,7 +614,7 @@ partial class _20261027182941_InitialCreate
                 b.HasIndex("LeaseToken")
                     .HasDatabaseName("IX_BlobDeleteWork_LeaseToken");
 
-                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount")
                     .HasDatabaseName("IX_BlobDeleteWork_Dispatch");
 
                 b.ToTable("BlobDeleteWork", "taskflow");

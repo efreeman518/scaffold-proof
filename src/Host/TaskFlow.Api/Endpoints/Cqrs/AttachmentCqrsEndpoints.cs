@@ -28,7 +28,8 @@ public static class AttachmentCqrsEndpoints
             .WithName("SearchAttachments")
             .Produces<PagedResponse<AttachmentDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .WithSummary("Search Attachments with paging, filters, and sorts");
+            .WithSummary("Search Attachments with paging, filters, and sorts")
+            .WithDescription("Requires filter.ownerType and filter.ownerId. The default order is ascending by ID.");
 
         g.MapGet("/{id:guid}", GetById)
             .WithName("GetAttachment")

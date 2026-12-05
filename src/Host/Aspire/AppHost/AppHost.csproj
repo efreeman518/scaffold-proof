@@ -11,8 +11,6 @@
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.JavaScript" />
     <PackageReference Include="Aspire.Hosting.SqlServer" />
-    <!-- Temporary direct reference lifting a vulnerable transitive - see Directory.Packages.props. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
     <PackageReference Include="Aspire.Hosting.Redis" />
     <!-- D-034: declares the local RabbitMQ broker when Messaging:Provider is RabbitMq. -->
@@ -42,13 +40,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Shared\TaskFlow.Hosting\TaskFlow.Hosting.csproj" />
-    <ProjectReference Include="..\..\TaskFlow.Api\TaskFlow.Api.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\TaskFlow.DatabaseMigrator\TaskFlow.DatabaseMigrator.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\TaskFlow.Scheduler\TaskFlow.Scheduler.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\TaskFlow.Gateway\TaskFlow.Gateway.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\TaskFlow.Functions\TaskFlow.Functions.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\..\UI\TaskFlow.Blazor\TaskFlow.Blazor.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\..\TaskFlow.Uno.WasmHost\TaskFlow.Uno.WasmHost.csproj" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="" />
+    <ProjectReference Include="..\..\TaskFlow.Api\TaskFlow.Api.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\TaskFlow.DatabaseMigrator\TaskFlow.DatabaseMigrator.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\TaskFlow.Scheduler\TaskFlow.Scheduler.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\TaskFlow.Gateway\TaskFlow.Gateway.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\TaskFlow.Functions\TaskFlow.Functions.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\..\UI\TaskFlow.Blazor\TaskFlow.Blazor.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\TaskFlow.Uno.WasmHost\TaskFlow.Uno.WasmHost.csproj" ReferenceOutputAssembly="false" Private="false" GlobalPropertiesToRemove="" />
   </ItemGroup>
 
 </Project>

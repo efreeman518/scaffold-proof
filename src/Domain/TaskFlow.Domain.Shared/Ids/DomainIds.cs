@@ -34,39 +34,59 @@ public readonly record struct TaskItemId(Guid Value) : IDomainId<TaskItemId>, IC
     public static bool operator >=(TaskItemId left, TaskItemId right) => left.CompareTo(right) >= 0;
 }
 
-public readonly record struct CategoryId(Guid Value) : IDomainId<CategoryId>
+/// <summary>Identifies a category and supports ordering by its underlying identifier.</summary>
+public readonly record struct CategoryId(Guid Value) : IDomainId<CategoryId>, IComparable<CategoryId>
 {
     public static CategoryId From(Guid value) => new(value);
     public static implicit operator Guid(CategoryId id) => id.Value;
     public override string ToString() => Value.ToString();
+
+    /// <inheritdoc />
+    public int CompareTo(CategoryId other) => Value.CompareTo(other.Value);
 }
 
-public readonly record struct TagId(Guid Value) : IDomainId<TagId>
+/// <summary>Identifies a tag and supports ordering by its underlying identifier.</summary>
+public readonly record struct TagId(Guid Value) : IDomainId<TagId>, IComparable<TagId>
 {
     public static TagId From(Guid value) => new(value);
     public static implicit operator Guid(TagId id) => id.Value;
     public override string ToString() => Value.ToString();
+
+    /// <inheritdoc />
+    public int CompareTo(TagId other) => Value.CompareTo(other.Value);
 }
 
-public readonly record struct CommentId(Guid Value) : IDomainId<CommentId>
+/// <summary>Identifies a comment and supports ordering by its underlying identifier.</summary>
+public readonly record struct CommentId(Guid Value) : IDomainId<CommentId>, IComparable<CommentId>
 {
     public static CommentId From(Guid value) => new(value);
     public static implicit operator Guid(CommentId id) => id.Value;
     public override string ToString() => Value.ToString();
+
+    /// <inheritdoc />
+    public int CompareTo(CommentId other) => Value.CompareTo(other.Value);
 }
 
-public readonly record struct ChecklistItemId(Guid Value) : IDomainId<ChecklistItemId>
+/// <summary>Identifies a checklist item and supports ordering by its underlying identifier.</summary>
+public readonly record struct ChecklistItemId(Guid Value) : IDomainId<ChecklistItemId>, IComparable<ChecklistItemId>
 {
     public static ChecklistItemId From(Guid value) => new(value);
     public static implicit operator Guid(ChecklistItemId id) => id.Value;
     public override string ToString() => Value.ToString();
+
+    /// <inheritdoc />
+    public int CompareTo(ChecklistItemId other) => Value.CompareTo(other.Value);
 }
 
-public readonly record struct AttachmentId(Guid Value) : IDomainId<AttachmentId>
+/// <summary>Identifies an attachment and supports ordering by its underlying identifier.</summary>
+public readonly record struct AttachmentId(Guid Value) : IDomainId<AttachmentId>, IComparable<AttachmentId>
 {
     public static AttachmentId From(Guid value) => new(value);
     public static implicit operator Guid(AttachmentId id) => id.Value;
     public override string ToString() => Value.ToString();
+
+    /// <inheritdoc />
+    public int CompareTo(AttachmentId other) => Value.CompareTo(other.Value);
 }
 
 public readonly record struct TaskItemTagId(Guid Value) : IDomainId<TaskItemTagId>

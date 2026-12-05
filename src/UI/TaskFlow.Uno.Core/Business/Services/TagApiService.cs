@@ -13,6 +13,12 @@ public class TagApiService(
     public async Task<IReadOnlyList<TagModel>> SearchAsync(string? searchTerm = null,
         CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var metadata = await client.Api.TaskMetadata.GetAsync(ct);
+            return metadata?.Tags?.Select(MapToModel).ToList() ?? [];
+        }
+
         var response = await client.Api.Tags.Search.PostAsync(new()
         {
             Filter = new() { SearchTerm = searchTerm },

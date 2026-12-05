@@ -12,7 +12,7 @@ public interface ITaskFlowReadService
     /// <summary>Tenant-wide task counts by status plus overdue and total, in one round trip.</summary>
     Task<TaskItemSummaryDto> GetTaskItemSummaryAsync(CancellationToken ct = default);
 
-    /// <summary>Full category and tag lists for pickers, capped at the metadata limit.</summary>
+    /// <summary>Tenant categories, including inactive categories, and tags capped at the metadata limit.</summary>
     Task<TaskMetadataDto> GetTaskMetadataAsync(CancellationToken ct = default);
 
     /// <summary>

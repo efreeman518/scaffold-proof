@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.TaskFlow;
 
 /// <inheritdoc />
-public partial class _20261027182925_InitialCreate : Migration
+public partial class _20261205232109_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -370,7 +370,7 @@ public partial class _20261027182925_InitialCreate : Migration
             name: "IX_BlobDeleteWork_Dispatch",
             schema: "taskflow",
             table: "BlobDeleteWork",
-            columns: new[] { "DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc" });
+            columns: new[] { "DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount" });
 
         migrationBuilder.CreateIndex(
             name: "IX_BlobDeleteWork_LeaseToken",
@@ -392,10 +392,16 @@ public partial class _20261027182925_InitialCreate : Migration
             columns: new[] { "TenantId", "ParentCategoryId" });
 
         migrationBuilder.CreateIndex(
-            name: "IX_ChecklistItem_TenantId_TaskItemId_Id",
+            name: "IX_Category_TenantId_SortOrder_Name_Id",
+            schema: "taskflow",
+            table: "Category",
+            columns: new[] { "TenantId", "SortOrder", "Name", "Id" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_ChecklistItem_TenantId_TaskItemId_SortOrder_Id",
             schema: "taskflow",
             table: "ChecklistItem",
-            columns: new[] { "TenantId", "TaskItemId", "Id" });
+            columns: new[] { "TenantId", "TaskItemId", "SortOrder", "Id" });
 
         migrationBuilder.CreateIndex(
             name: "IX_Comment_TenantId_TaskItemId_Id",
@@ -407,7 +413,7 @@ public partial class _20261027182925_InitialCreate : Migration
             name: "IX_ConsumerInbox_Retention",
             schema: "taskflow",
             table: "ConsumerInbox",
-            columns: new[] { "CompletedAtUtc", "LeaseExpiresUtc" });
+            columns: new[] { "CompletedAtUtc", "LeaseExpiresUtc", "Consumer", "MessageId" });
 
         migrationBuilder.CreateIndex(
             name: "IX_IdempotencyKey_CreatedUtc",
@@ -426,7 +432,7 @@ public partial class _20261027182925_InitialCreate : Migration
             name: "IX_OutboxMessage_Dispatch",
             schema: "taskflow",
             table: "OutboxMessage",
-            columns: new[] { "DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc" });
+            columns: new[] { "DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount" });
 
         migrationBuilder.CreateIndex(
             name: "IX_OutboxMessage_LeaseToken",

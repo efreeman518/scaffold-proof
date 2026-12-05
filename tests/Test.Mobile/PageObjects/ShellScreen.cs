@@ -5,7 +5,7 @@ internal sealed class ShellScreen
 {
     // Accessibility labels (AutomationProperties.Name / content-desc) from MainPage.xaml.
     // Uno on Android exposes Name as content-desc; AutomationId is not surfaced there.
-    private const string NewTaskButtonId = "Create new task";
+    internal const string NewTaskButtonId = "Create new task";
     private const string NavTasksId = "Tasks";
     private const string NavDashboardId = "Home";
 

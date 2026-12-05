@@ -33,6 +33,8 @@ public static class TaskFlowIntegrationEvents
         with(StringComparer.Ordinal),
         nameof(TaskItemCreatedEvent),
         nameof(TaskItemContentChangedEvent),
+        nameof(TaskItemSearchFieldsChangedEvent),
+        nameof(TaskItemDeletedEvent),
         nameof(TaskItemStatusChangedEvent),
         nameof(TaskItemCompletedEvent),
         nameof(TaskItemOverdueSuspectedEvent),
@@ -52,6 +54,8 @@ public static class TaskFlowIntegrationEvents
     {
         TaskItemCreatedEvent => IntegrationEventEnvelope.InitialVersion,
         TaskItemContentChangedEvent => IntegrationEventEnvelope.InitialVersion,
+        TaskItemSearchFieldsChangedEvent => IntegrationEventEnvelope.InitialVersion,
+        TaskItemDeletedEvent => IntegrationEventEnvelope.InitialVersion,
         TaskItemStatusChangedEvent => IntegrationEventEnvelope.InitialVersion,
         TaskItemCompletedEvent => IntegrationEventEnvelope.InitialVersion,
         TaskItemOverdueSuspectedEvent => IntegrationEventEnvelope.InitialVersion,

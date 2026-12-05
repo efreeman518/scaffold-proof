@@ -1,11 +1,13 @@
 using EF.AI.Testing;
+using EF.Common.Contracts;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.FeatureManagement;
 using Moq;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Services;
 using TaskFlow.Infrastructure.AI.Agents;
 using TaskFlow.Infrastructure.AI.Agents.Tools;
-using TaskFlow.Infrastructure.AI.Search;
 
 namespace Test.Unit.AI;
 
@@ -33,7 +35,10 @@ public sealed class TaskAssistantAgentServiceTests
             NullLogger<TaskItemTools>.Instance,
             Mock.Of<ITaskItemService>(),
             Mock.Of<ITaskFlowSearchService>(),
-            Mock.Of<ITaskFlowReadService>());
+            Mock.Of<ITaskFlowReadService>(),
+            Mock.Of<IRequestContext<string, Guid?>>(),
+            new SearchModePolicy(ranksHybrid: false),
+            Mock.Of<IVariantFeatureManager>());
 
         return new TaskAssistantAgentService(
             NullLogger<TaskAssistantAgentService>.Instance,

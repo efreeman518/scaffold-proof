@@ -36,15 +36,6 @@ public class ChecklistItemEndpointTests
     /// <summary>Creates client used by the surrounding test cases.</summary>
     private static HttpClient CreateClient(string style) => _fixture.CreateClient(style);
 
-    /// <summary>Creates parent task item used by the surrounding test cases.</summary>
-    private async Task<Guid> CreateParentTaskItem(HttpClient client)
-    {
-        var dto = new TaskItemDto { Title = "ParentForChecklist", Priority = Priority.Medium };
-        var response = await client.PostAsJsonAsync("/api/v1/task-items", new DefaultRequest<TaskItemDto> { Item = dto }, cancellationToken: TestContext.CancellationToken);
-        var created = (await response.Content.ReadFromJsonAsync<DefaultResponse<TaskItemDto>>(_jsonOptions, TestContext.CancellationToken))!.Item;
-        return created!.Id!.Value;
-    }
-
     // ChecklistItems are internal to the TaskItem aggregate (GR-15): created, updated, and removed
     // only through the nested /task-items/{id}/checklist-items routes on the root. Reads still live
     // on /checklist-items.
@@ -73,7 +64,7 @@ public class ChecklistItemEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = CreateClient(style);
-        var taskId = await CreateParentTaskItem(client);
+        var taskId = await EndpointTasks.CreateAsync(client, "ParentForChecklist", TestContext.CancellationToken, Priority.Medium);
 
         var dto = new ChecklistItemDto { Title = "Nested step", SortOrder = 1, IsCompleted = false, TaskItemId = taskId };
         var addResp = await client.PostAsJsonAsync($"/api/v1/task-items/{taskId}/checklist-items",
@@ -98,7 +89,7 @@ public class ChecklistItemEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = CreateClient(style);
-        var taskId = await CreateParentTaskItem(client);
+        var taskId = await EndpointTasks.CreateAsync(client, "ParentForChecklist", TestContext.CancellationToken, Priority.Medium);
 
         var addResp = await client.PostAsJsonAsync($"/api/v1/task-items/{taskId}/checklist-items",
             new DefaultRequest<ChecklistItemDto> { Item = new ChecklistItemDto { Title = "Step", SortOrder = 1, TaskItemId = taskId } }, cancellationToken: TestContext.CancellationToken);

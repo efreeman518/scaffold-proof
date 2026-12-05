@@ -16,6 +16,9 @@ public static class DomainConstants
     public const int RULE_ATTACHMENT_CONTENTTYPE_LENGTH_MAX = 100;
     public const int RULE_ATTACHMENT_STORAGEURI_LENGTH_MAX = 2000;
 
+    /// <summary>Maximum number of categories or tags a tenant can create in each list.</summary>
+    public const int RULE_METADATA_MAX_PER_TENANT = 500;
+
     // Decimal places of TaskItem.EstimatedEffort/ActualEffort (decimal(10, EFFORT_SCALE)); StoredPrecision rounds to it.
     public const int EFFORT_SCALE = 2;
 

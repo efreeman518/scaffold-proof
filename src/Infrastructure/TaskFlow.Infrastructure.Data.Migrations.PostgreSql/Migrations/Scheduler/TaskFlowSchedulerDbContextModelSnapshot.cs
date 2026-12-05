@@ -16,13 +16,13 @@ partial class TaskFlowSchedulerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261027182952_InitialScheduler";
+    public override string LastMigrationId => "20261205232028_InitialScheduler";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0-rc.2.26504.105")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -91,7 +91,10 @@ partial class TaskFlowSchedulerDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("LeaseToken")
                     .HasDatabaseName("IX_ScheduledJob_LeaseToken");
 
-                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("JobName", "DeadLetteredAtUtc", "AvailableAtUtc", "Id")
+                    .HasDatabaseName("IX_ScheduledJob_Job");
+
+                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount", "JobName")
                     .HasDatabaseName("IX_ScheduledJob_Dispatch");
 
                 b.ToTable("ScheduledJob", "scheduler");
@@ -173,10 +176,10 @@ partial class TaskFlowSchedulerDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("FinishedUtc")
+                b.HasIndex("FinishedUtc", "Id")
                     .HasDatabaseName("IX_ScheduledJobRun_Finished");
 
-                b.HasIndex("JobName", "FinishedUtc")
+                b.HasIndex("JobName", "FinishedUtc", "Id")
                     .HasDatabaseName("IX_ScheduledJobRun_Job");
 
                 b.ToTable("ScheduledJobRun", "scheduler");

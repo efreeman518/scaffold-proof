@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace TaskFlow.Infrastructure.Data.Migrations.PostgreSql.Migrations.FlowEngine;
 
 /// <inheritdoc />
-public partial class _20261106212028_InitialFlowEngine : Migration
+public partial class _20261205232024_InitialFlowEngine : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -57,14 +57,17 @@ public partial class _20261106212028_InitialFlowEngine : Migration
                 Status = table.Column<int>(type: "integer", nullable: false),
                 ParentInstanceId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 CorrelationId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                TenantId = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
+                TenantId = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true, collation: "C"),
                 WorkflowVersion = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                EventName = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
-                CorrelationKey = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                EventKey = table.Column<string>(type: "character varying(257)", maxLength: 257, nullable: true, collation: "C"),
+                PairKey = table.Column<string>(type: "character varying(257)", maxLength: 257, nullable: true, collation: "C"),
+                TenantKey = table.Column<string>(type: "character varying(129)", maxLength: 129, nullable: true, collation: "C"),
                 TimeoutAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                ResumeAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 Deadline = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                StartKey = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                 Version = table.Column<long>(type: "bigint", nullable: false),
                 Data = table.Column<string>(type: "text", nullable: false)
             },
@@ -80,8 +83,12 @@ public partial class _20261106212028_InitialFlowEngine : Migration
             {
                 Id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                 InstanceId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                InstanceKey = table.Column<string>(type: "character varying(65)", maxLength: 65, nullable: true, collation: "C"),
                 AssignedTo = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
                 Status = table.Column<int>(type: "integer", nullable: false),
+                AssignmentKey = table.Column<string>(type: "character varying(257)", maxLength: 257, nullable: true, collation: "C"),
+                TenantKey = table.Column<string>(type: "character varying(129)", maxLength: 129, nullable: true, collation: "C"),
+                CreatedKey = table.Column<string>(type: "character varying(275)", maxLength: 275, nullable: true, collation: "C"),
                 DueAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 Data = table.Column<string>(type: "text", nullable: false),
                 Version = table.Column<long>(type: "bigint", nullable: false)
@@ -97,7 +104,7 @@ public partial class _20261106212028_InitialFlowEngine : Migration
             columns: table => new
             {
                 EntryId = table.Column<Guid>(type: "uuid", nullable: false),
-                InstanceId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                InstanceId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false, collation: "C"),
                 NodeId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                 Type = table.Column<int>(type: "integer", nullable: false),
                 ClientRef = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
@@ -111,7 +118,7 @@ public partial class _20261106212028_InitialFlowEngine : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_Outbox", x => x.EntryId);
+                table.PrimaryKey("PK_Outbox", x => new { x.InstanceId, x.EntryId });
             });
 
         migrationBuilder.CreateTable(
@@ -164,10 +171,23 @@ public partial class _20261106212028_InitialFlowEngine : Migration
             column: "OpenUntil");
 
         migrationBuilder.CreateIndex(
-            name: "IX_Executions_EventName_CorrelationKey",
+            name: "IX_Executions_CorrelationId",
             schema: "flowengine",
             table: "Executions",
-            columns: new[] { "EventName", "CorrelationKey" });
+            column: "CorrelationId");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Executions_EventKey_PairKey_Status",
+            schema: "flowengine",
+            table: "Executions",
+            columns: new[] { "EventKey", "PairKey", "Status" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Executions_EventKey_Status_Id",
+            schema: "flowengine",
+            table: "Executions",
+            columns: new[] { "EventKey", "Status", "Id" })
+            .Annotation("Relational:Collation", new[] { null, null, "C" });
 
         migrationBuilder.CreateIndex(
             name: "IX_Executions_ParentInstanceId",
@@ -176,16 +196,51 @@ public partial class _20261106212028_InitialFlowEngine : Migration
             column: "ParentInstanceId");
 
         migrationBuilder.CreateIndex(
-            name: "IX_Executions_Status",
+            name: "IX_Executions_StartKey",
             schema: "flowengine",
             table: "Executions",
-            column: "Status");
+            column: "StartKey",
+            unique: true);
 
         migrationBuilder.CreateIndex(
-            name: "IX_Executions_TenantId",
+            name: "IX_Executions_Status_ResumeAt_Id",
             schema: "flowengine",
             table: "Executions",
-            column: "TenantId");
+            columns: new[] { "Status", "ResumeAt", "Id" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Executions_Status_UpdatedAt_Id",
+            schema: "flowengine",
+            table: "Executions",
+            columns: new[] { "Status", "UpdatedAt", "Id" },
+            descending: new[] { false, true, false });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Executions_TenantId_Status_UpdatedAt_Id",
+            schema: "flowengine",
+            table: "Executions",
+            columns: new[] { "TenantId", "Status", "UpdatedAt", "Id" },
+            descending: new[] { false, false, true, false });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Executions_TenantId_UpdatedAt_Id",
+            schema: "flowengine",
+            table: "Executions",
+            columns: new[] { "TenantId", "UpdatedAt", "Id" },
+            descending: new[] { false, true, false });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Executions_TenantKey_EventKey_PairKey_Status",
+            schema: "flowengine",
+            table: "Executions",
+            columns: new[] { "TenantKey", "EventKey", "PairKey", "Status" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_Executions_UpdatedAt_Id",
+            schema: "flowengine",
+            table: "Executions",
+            columns: new[] { "UpdatedAt", "Id" },
+            descending: new[] { true, false });
 
         migrationBuilder.CreateIndex(
             name: "IX_Executions_WorkflowId",
@@ -200,16 +255,54 @@ public partial class _20261106212028_InitialFlowEngine : Migration
             columns: new[] { "Key", "Value" });
 
         migrationBuilder.CreateIndex(
-            name: "IX_HumanTasks_AssignedTo_Status",
+            name: "IX_HumanTasks_AssignmentKey_Status_CreatedKey",
             schema: "flowengine",
             table: "HumanTasks",
-            columns: new[] { "AssignedTo", "Status" });
+            columns: new[] { "AssignmentKey", "Status", "CreatedKey" });
 
         migrationBuilder.CreateIndex(
-            name: "IX_HumanTasks_InstanceId",
+            name: "IX_HumanTasks_DueAt",
             schema: "flowengine",
             table: "HumanTasks",
-            column: "InstanceId");
+            column: "DueAt",
+            filter: "\"DueAt\" IS NOT NULL AND \"Status\" IN (0, 1)");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_HumanTasks_InstanceKey_AssignmentKey_Status_CreatedKey",
+            schema: "flowengine",
+            table: "HumanTasks",
+            columns: new[] { "InstanceKey", "AssignmentKey", "Status", "CreatedKey" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_HumanTasks_InstanceKey_Status_CreatedKey",
+            schema: "flowengine",
+            table: "HumanTasks",
+            columns: new[] { "InstanceKey", "Status", "CreatedKey" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_HumanTasks_TenantKey_AssignmentKey_Status_CreatedKey",
+            schema: "flowengine",
+            table: "HumanTasks",
+            columns: new[] { "TenantKey", "AssignmentKey", "Status", "CreatedKey" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_HumanTasks_TenantKey_DueAt",
+            schema: "flowengine",
+            table: "HumanTasks",
+            columns: new[] { "TenantKey", "DueAt" },
+            filter: "\"DueAt\" IS NOT NULL AND \"Status\" IN (0, 1)");
+
+        migrationBuilder.CreateIndex(
+            name: "IX_HumanTasks_TenantKey_InstanceKey_AssignmentKey_Status_Creat~",
+            schema: "flowengine",
+            table: "HumanTasks",
+            columns: new[] { "TenantKey", "InstanceKey", "AssignmentKey", "Status", "CreatedKey" });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_HumanTasks_TenantKey_InstanceKey_Status_CreatedKey",
+            schema: "flowengine",
+            table: "HumanTasks",
+            columns: new[] { "TenantKey", "InstanceKey", "Status", "CreatedKey" });
 
         migrationBuilder.CreateIndex(
             name: "IX_Outbox_InstanceId_NodeId",
@@ -218,16 +311,10 @@ public partial class _20261106212028_InitialFlowEngine : Migration
             columns: new[] { "InstanceId", "NodeId" });
 
         migrationBuilder.CreateIndex(
-            name: "IX_Outbox_NextRetryAt",
+            name: "IX_Outbox_PublishedAt_EnqueuedAt_NextRetryAt_AttemptCount",
             schema: "flowengine",
             table: "Outbox",
-            column: "NextRetryAt");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_Outbox_PublishedAt",
-            schema: "flowengine",
-            table: "Outbox",
-            column: "PublishedAt");
+            columns: new[] { "PublishedAt", "EnqueuedAt", "NextRetryAt", "AttemptCount" });
     }
 
     /// <inheritdoc />

@@ -65,7 +65,7 @@ else
                     <MudItem xs="12" sm="6">
                         <MudSelect T="Guid?" Value="_model.CategoryId" ValueChanged="OnCategoryChanged"
                                    Label="Category" Clearable="true" Variant="Variant.Outlined">
-                            @foreach (var c in _categories)
+                            @foreach (var c in _categories.Where(c => c.IsActive || c.Id == _model.CategoryId || c.Id == _baseline?.CategoryId))
                             {
                                 <MudSelectItem Value="@((Guid?)c.Id)">@c.Name</MudSelectItem>
                             }
@@ -221,7 +221,7 @@ else
                 ? GrpcReads.GetTaskMetadataDtoAsync(ReadSettings, Clock)
                 : Api.GetTaskMetadataAsync(),
             "Failed to load categories.");
-        _categories = result?.Categories?.Where(c => c.IsActive).ToList() ?? [];
+        _categories = result?.Categories?.ToList() ?? [];
     }
 
     private async Task LoadTaskAsync(Guid id)

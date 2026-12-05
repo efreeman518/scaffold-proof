@@ -1,6 +1,8 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using EF.Common.Contracts;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Models;
 using TaskFlow.Application.Models.Paging;
@@ -63,14 +65,22 @@ public class NoOpSearchServiceTests
                 It.IsAny<TaskItemCursorSearchRequest>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CursorPage<TaskItemDto>([], null, false));
 
-        await _service.SearchTaskItemsAsync("x", SearchMode.Semantic, null, maxResults: 0, ct: TestContext.CancellationToken);
+        var tenantId = Guid.NewGuid();
+        await _service.SearchTaskItemsAsync("x", SearchMode.Semantic, tenantId, maxResults: 0, ct: TestContext.CancellationToken);
 
-        // No tenant on the request means Guid.Empty as the cursor scope: the codec still binds one, and an
-        // unscoped search is a caller mistake, not a licence to page across tenants.
         _repoMock.Verify(r => r.SearchTaskItemsAsync(
             It.Is<TaskItemCursorSearchRequest>(q => q.PageSize == PageSizeLimits.Min),
-            Guid.Empty,
+            tenantId,
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task SearchTaskItemsAsync_WithoutTenantDoesNotQueryTheRepository()
+    {
+        var results = await _service.SearchTaskItemsAsync("report", SearchMode.Keyword, null, ct: TestContext.CancellationToken);
+
+        Assert.IsEmpty(results);
+        _repoMock.VerifyNoOtherCalls();
     }
 
     /// <summary>Verifies index task item completes without error behavior and protects the expected test contract.</summary>
@@ -95,9 +105,40 @@ public class NoOpSearchServiceTests
     [TestMethod]
     public async Task RemoveTaskItemAsync_CompletesWithoutError()
     {
-        await _service.RemoveTaskItemAsync(Guid.NewGuid().ToString(), TestContext.CancellationToken);
+        await _service.RemoveTaskItemAsync(Guid.NewGuid(), Guid.NewGuid().ToString(), TestContext.CancellationToken);
         // No exception = success
     }
 
+    /// <summary>The query is user content, so the fallback log records its length and never its text.</summary>
+    [TestMethod]
+    public async Task SearchTaskItemsAsync_LogsTheQueryLengthNotItsText()
+    {
+        _repoMock.Setup(r => r.SearchTaskItemsAsync(
+                It.IsAny<TaskItemCursorSearchRequest>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CursorPage<TaskItemDto>([], null, false));
+        var logger = new RecordingLogger();
+        var service = new NoOpSearchService(_repoMock.Object, logger);
+        const string query = "salary review for Dana";
+
+        await service.SearchTaskItemsAsync(query, SearchMode.Keyword, Guid.NewGuid(), ct: TestContext.CancellationToken);
+
+        Assert.HasCount(1, logger.Entries);
+        Assert.DoesNotContain(query, logger.Entries[0].Message);
+        Assert.Contains($"length {query.Length}", logger.Entries[0].Message);
+        Assert.IsFalse(logger.Entries[0].State.Any(kv => Equals(kv.Value, query)));
+    }
+
     public TestContext TestContext { get; set; } = null!;
+
+    private sealed class RecordingLogger : ILogger<NoOpSearchService>
+    {
+        public List<(string Message, IReadOnlyList<KeyValuePair<string, object?>> State)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Entries.Add((formatter(state, exception), state as IReadOnlyList<KeyValuePair<string, object?>> ?? []));
+    }
 }

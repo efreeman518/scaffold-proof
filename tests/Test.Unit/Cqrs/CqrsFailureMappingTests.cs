@@ -131,7 +131,8 @@ public sealed class CqrsFailureMappingTests
         _categoryTrxn.Object,
         _categoryQuery.Object,
         _tenantBoundary.Object,
-        Mock.Of<ITypedCache>());
+        Mock.Of<ITypedCache>(),
+        Mock.Of<ITaskMetadataCapacityRepository>());
 
     public TestContext TestContext { get; set; } = null!;
 }

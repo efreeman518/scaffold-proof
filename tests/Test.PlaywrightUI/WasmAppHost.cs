@@ -80,7 +80,7 @@ internal static class WasmAppHost
             [
                 "restore",
                 unoProject,
-                "-p:BuildAllUnoTargets=true",
+                $"-p:TargetFrameworkOverride={TargetFramework}",
                 "-p:EnableUnoWasm=true",
                 $"-p:Configuration={configuration}"
             ],

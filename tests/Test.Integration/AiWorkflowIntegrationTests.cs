@@ -698,7 +698,7 @@ public sealed partial class AiWorkflowIntegrationTests
         var taskId = FindStringProperty(JsonDocument.Parse(tasksBody).RootElement, "taskId");
         var responded = System.Diagnostics.Stopwatch.StartNew();
         using (var respond = await client.PostAsJsonAsync($"/api/flowengine/human-tasks/{taskId}/respond",
-                   new { formValues = new { decision = "approve" }, respondedBy = "scaffold-user" }, ct))
+                   new { formValues = new { decision = "approve" } }, ct))
         {
             Assert.IsTrue(respond.IsSuccessStatusCode, $"Respond failed: {(int)respond.StatusCode} {Truncate(await respond.Content.ReadAsStringAsync(ct))}");
         }
@@ -758,7 +758,7 @@ public sealed partial class AiWorkflowIntegrationTests
             "n-approve": {
               "id": "n-approve", "type": "human",
               "config": {
-                "title": "Approve the probe", "assignedTo": "role:probe", "channel": "Internal", "quorum": 1,
+                "title": "Approve the probe", "assignedTo": "role:task-owner", "channel": "Internal", "quorum": 1,
                 "formSchema": "{\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"]}"
               },
               "edges": [ { "on": ["Match"], "nextNodeId": "n-wait" } ]

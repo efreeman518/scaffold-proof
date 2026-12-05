@@ -73,7 +73,9 @@ public partial record TaskItemPageModel
 
     // -- Lookup lists ---------------------------------------------
     public IListFeed<CategoryModel> Categories => ListFeed.Async(async ct =>
-        (IImmutableList<CategoryModel>)(await CategoryService.SearchAsync(isActive: true, ct: ct)).ToImmutableList());
+        (await CategoryService.SearchAsync(ct: ct))
+            .Where(category => category.IsActive || category.Id == Entity?.CategoryId)
+            .ToImmutableList());
 
     public IListFeed<TagModel> AvailableTags => ListFeed.Async(async ct =>
         (IImmutableList<TagModel>)(await TagService.SearchAsync(ct: ct)).ToImmutableList());

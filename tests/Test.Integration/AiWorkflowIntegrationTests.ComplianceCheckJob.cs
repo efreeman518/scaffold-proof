@@ -108,7 +108,7 @@ public sealed partial class AiWorkflowIntegrationTests
     };
 
     private static async Task<List<ExecutionInstance>> ComplianceCheckInstancesAsync(IExecutionStateStore store, CancellationToken ct) =>
-        (await store.QueryAsync(new ExecutionQuery { WorkflowId = "compliance-check", Take = 50 }, ct)).Items.ToList();
+        (await store.QueryAsync(new ExecutionQuery(TenantScope.All) { WorkflowId = "compliance-check", Take = 50 }, ct)).Items.ToList();
 
     // The task count n-query-due stored as context.dueTasks: what the instance scanned (compliance.swept scannedCount).
     private static int DueTasksScanned(string instanceBody)

@@ -62,7 +62,8 @@ internal sealed class CreateCategoryHandler(
     ICategoryRepositoryTrxn repoTrxn,
     ICategoryRepositoryQuery repoQuery,
     ITenantBoundaryValidator tenantBoundaryValidator,
-    ITypedCache cache)
+    ITypedCache cache,
+    ITaskMetadataCapacityRepository metadataCapacity)
     : IRequestHandler<CreateCategoryCommand, Result<DefaultResponse<CategoryDto>>>
 {
     /// <summary>Handles create category requests and returns the application result.</summary>
@@ -92,6 +93,8 @@ internal sealed class CreateCategoryHandler(
 
         var entityResult = dto.ToEntity(dto.TenantId);
         if (entityResult.TryGetValue(out Error? entityResultError)) return entityResultError;
+
+        await metadataCapacity.EnsureCategoryCapacityAsync(dto.TenantId, ct);
 
         var entity = entityResult.GetValueOrThrow();
         repoTrxn.Create(ref entity);
@@ -165,7 +168,8 @@ internal sealed class UpdateCategoryHandler(
             DomainId.FromNullable<CategoryId>(dto.ParentCategoryId));
         if (updateResult.TryGetValue(out Error? updateResultError)) return updateResultError;
 
-        var save = await CqrsHandlerSupport.TrySaveAsync(repoTrxn, logger, "Error updating Category {Id}", ct, dto.Id);
+        var save = await CqrsHandlerSupport.TryWriteAsync(
+            token => repoTrxn.SaveCategoryUpdateAsync(entity, token), logger, "Error updating Category {Id}", ct, dto.Id);
         if (save.TryGetValue(out Error? saveError)) return saveError;
 
         return HandlerHelpers.Success(entity.ToDto());
@@ -209,7 +213,7 @@ internal sealed class DeleteCategoryHandler(
         ConcurrencyGuard.Require(command.ExpectedVersion, entity.Version, nameof(Category), entity.Id.Value);
 
         // Composite FK (TenantId, CategoryId) cannot cascade to SetNull: the repository detaches the tenant's tasks
-        // and deletes the row in one unit with one Throw save (D-022), so a failed save detaches nothing.
+        // and deletes the row in one transaction (D-022), so a failed save detaches nothing.
         markSaveSent();
         var save = await CqrsHandlerSupport.TryWriteAsync(
             t => repoTrxn.DeleteCategoryAsync(entity, t), logger, "Error deleting Category {Id}", ct, command.Id);

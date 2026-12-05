@@ -1,3 +1,4 @@
+using EF.Common.Contracts;
 using EF.Data;
 using EF.IntegrationTesting.AspNetCore;
 using Microsoft.AspNetCore.Hosting;
@@ -32,9 +33,8 @@ public abstract class WebApplicationFactoryBase<TProgram, TTrxnContext, TQueryCo
     }
 
     /// <summary>
-    /// The harness contexts carry no tenant, and EF.Data's tenant query filter reads nothing for a tenant-less
-    /// context unless it is marked all-tenants. Marking them keeps harness reads unfiltered, as a null tenant
-    /// read before EF.Data 2.0; tenant isolation is proven by the container-backed tests, not here.
+    /// The scoped contexts carry the request tenant for repository predicates and defaults.
+    /// Seeding and explicit all-tenant fixture cases disable the global query filter with AllTenants.
     /// </summary>
     protected override void ConfigureAdditionalTestServices(IServiceCollection services)
     {
@@ -42,14 +42,18 @@ public abstract class WebApplicationFactoryBase<TProgram, TTrxnContext, TQueryCo
         AllTenants<TQueryContext>(services);
     }
 
-    private static void AllTenants<TContext>(IServiceCollection services)
+    /// <summary>Lets a fixture exercise explicit repository predicates with the global query filter disabled.</summary>
+    protected virtual bool AllTenantRequests => false;
+
+    private void AllTenants<TContext>(IServiceCollection services)
         where TContext : DbContextBase<string, Guid?>
     {
         var scoped = services.Last(d => d.ServiceType == typeof(TContext)).ImplementationFactory!;
         services.AddScoped(sp =>
         {
             var context = (TContext)scoped(sp);
-            context.AllTenants = true;
+            context.TenantId = AllTenantRequests ? null : sp.GetRequiredService<IRequestContext<string, Guid?>>().TenantId;
+            context.AllTenants = context.TenantId is null;
             return context;
         });
 

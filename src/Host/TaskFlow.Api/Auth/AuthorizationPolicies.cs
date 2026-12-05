@@ -12,6 +12,7 @@ public static class AuthorizationPolicies
     public const string StatusTransition = "StatusTransition";
     private const string FlowEngineAdmin = "FlowEngine.Admin";
     private const string FlowEngineHumanTask = "FlowEngine.HumanTask";
+    private const string FlowEnginePlatform = "FlowEngine.Platform";
 
     /// <summary>Registers task flow authorization dependencies in the service container.</summary>
     public static IServiceCollection AddTaskFlowAuthorization(this IServiceCollection services)
@@ -26,6 +27,8 @@ public static class AuthorizationPolicies
             .AddPolicy(GlobalAdmin, policy =>
                 policy.RequireRole(AppConstants.ROLE_GLOBAL_ADMIN))
             .AddPolicy(FlowEngineAdmin, policy =>
+                policy.RequireRole(AppConstants.ROLE_GLOBAL_ADMIN))
+            .AddPolicy(FlowEnginePlatform, policy =>
                 policy.RequireRole(AppConstants.ROLE_GLOBAL_ADMIN))
             .AddPolicy(FlowEngineHumanTask, policy =>
                 policy.RequireAssertion(context =>

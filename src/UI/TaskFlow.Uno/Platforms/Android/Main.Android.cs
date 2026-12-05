@@ -1,6 +1,5 @@
 using Android.Runtime;
 using Uno.UI.Hosting;
-using Uno.UI.Runtime.Android;
 
 namespace TaskFlow.Uno.Droid;
 
@@ -11,7 +10,7 @@ namespace TaskFlow.Uno.Droid;
     HardwareAccelerated = true,
     Theme = "@style/AppTheme"
 )]
-public class Application : NativeApplication
+public class Application : global::Uno.UI.Runtime.Android.NativeApplication
 {
     /// <summary>Initializes application with required dependencies and default state.</summary>
     public Application(IntPtr javaReference, JniHandleOwnership transfer)
@@ -19,7 +18,7 @@ public class Application : NativeApplication
     {
     }
 
-    /// <summary>Builds the Android host for the shared app, as the iOS entry point does for UIKit.</summary>
+    /// <summary>Builds the Uno host that runs the application on Android.</summary>
     protected override UnoPlatformHost CreateHost() =>
         UnoPlatformHostBuilder.Create()
             .App(() => new App())

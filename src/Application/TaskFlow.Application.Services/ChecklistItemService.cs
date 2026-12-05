@@ -33,6 +33,7 @@ internal class ChecklistItemService(
     public async Task<PagedResponse<ChecklistItemDto>> SearchAsync(
         SearchRequest<ChecklistItemSearchFilter> request, bool includeTotal = false, CancellationToken ct = default)
     {
+        SearchScope.RequireTaskOwner(request.Filter?.TaskItemId);
         request.Filter = tenantBoundaryValidator.EnforceTenantFilter(request.Filter, RequestTenantId, RequestRoles, "ChecklistItemSearch");
         return await repoQuery.SearchChecklistItemsAsync(request, includeTotal, ct);
     }

@@ -134,7 +134,9 @@ export async function confirmDeleteDialog(page: Page) {
 // ---------------------------------------------------------------------------
 
 export async function expectSnackbar(page: Page, textFragment: string, timeout = 5_000) {
-  await expect(page.getByRole("alert").filter({ hasText: textFragment }).last()).toBeVisible({ timeout });
+  // MudBlazor shows a snackbar as an alert or as a status message.
+  const snackbar = page.getByRole("alert").or(page.getByRole("status"));
+  await expect(snackbar.filter({ hasText: textFragment }).last()).toBeVisible({ timeout });
 }
 
 // ---------------------------------------------------------------------------

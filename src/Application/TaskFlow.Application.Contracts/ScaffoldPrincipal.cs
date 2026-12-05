@@ -20,7 +20,10 @@ public static class ScaffoldPrincipal
     /// </summary>
     public static IReadOnlyList<string> AllowedEnvironments { get; } = ["Development", "Testing", "Production"];
 
-    /// <summary>The claims of the fixed identity, as (type, value) pairs.</summary>
+    /// <summary>
+    /// The claims of the fixed identity, as (type, value) pairs. These include the assignee roles required to respond
+    /// to human tasks in the shipped workflows.
+    /// </summary>
     public static IReadOnlyList<(string Type, string Value)> Claims { get; } =
     [
         ("oid", UserId),
@@ -29,6 +32,9 @@ public static class ScaffoldPrincipal
         ("tenant_id", TenantId),
         (ClaimTypes.Role, AppConstants.ROLE_GLOBAL_ADMIN),
         (ClaimTypes.Role, AppConstants.ROLE_TENANT_ADMIN),
-        (ClaimTypes.Role, AppConstants.ROLE_TENANT_MEMBER)
+        (ClaimTypes.Role, AppConstants.ROLE_TENANT_MEMBER),
+        (ClaimTypes.Role, "triage-reviewer"),
+        (ClaimTypes.Role, "task-owner"),
+        (ClaimTypes.Role, "compliance-officer")
     ];
 }

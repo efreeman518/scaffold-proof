@@ -1,6 +1,7 @@
 using EF.Common.Contracts;
 using EF.Data;
 using EF.Data.Contracts;
+using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Mappers;
 using TaskFlow.Application.Models;
@@ -27,7 +28,11 @@ public class CommentRepositoryQuery(TaskFlowDbContextQuery db)
     /// <summary>Searches search comments and returns filtered results for callers.</summary>
     public async Task<PagedResponse<CommentDto>> SearchCommentsAsync(SearchRequest<CommentSearchFilter> request, bool includeTotal = false, CancellationToken ct = default)
     {
-        var q = DB.Set<Comment>().ComposeIQueryable(false);
+        var filter = request.Filter!;
+        var tenantId = TenantId.From(SearchScope.RequireTenant(filter.TenantId, DB.TenantId));
+        var q = DB.Set<Comment>().ComposeIQueryable(false).Where(e => e.TenantId == tenantId);
+        var taskItemId = TaskItemId.From(filter.TaskItemId!.Value);
+        q = q.Where(e => e.TaskItemId == taskItemId);
 
         // ordering
         if (request.Sorts?.Any() ?? false)
@@ -36,29 +41,12 @@ public class CommentRepositoryQuery(TaskFlowDbContextQuery db)
         }
         else
         {
-            q = q.OrderBy(e => e.Body).ThenBy(e => e.Id);
+            q = q.OrderBy(e => e.Id);
         }
 
-        // filtering
-        var filter = request.Filter;
-        if (filter is not null)
-        {
-            var searchTerm = filter.SearchTerm?.Trim();
-            if (!string.IsNullOrWhiteSpace(searchTerm))
-                q = q.Where(e => e.Body.Contains(searchTerm));
-
-            if (filter.TaskItemId.HasValue)
-            {
-                var taskItemId = TaskItemId.From(filter.TaskItemId.Value);
-                q = q.Where(e => e.TaskItemId == taskItemId);
-            }
-
-            if (filter.TenantId.HasValue)
-            {
-                var tenantId = TenantId.From(filter.TenantId.Value);
-                q = q.Where(e => e.TenantId == tenantId);
-            }
-        }
+        var searchTerm = filter.SearchTerm?.Trim();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            q = q.Where(e => e.Body.Contains(searchTerm));
 
         (var data, var total) = await q.QueryPageProjectionAsync(CommentMapper.Projection,
             pageSize: request.PageSize, pageIndex: Math.Max(1, request.PageIndex),

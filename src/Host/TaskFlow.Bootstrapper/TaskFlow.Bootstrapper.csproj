@@ -11,6 +11,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Test.Unit" />
     <InternalsVisibleTo Include="Test.Integration" />
+    <InternalsVisibleTo Include="Test.Aspire" />
   </ItemGroup>
 
   <ItemGroup>
