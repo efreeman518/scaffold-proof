@@ -1,5 +1,6 @@
 ﻿using AppHost;
 using Aspire.Hosting.Azure;
+using Microsoft.Extensions.Configuration;
 using System.Data.Common;
 using TaskFlow.Hosting;
 
