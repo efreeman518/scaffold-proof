@@ -10,6 +10,10 @@ namespace TaskFlow.Application.Contracts.Repositories;
 /// <summary>Persists and queries i task item data through infrastructure storage contracts.</summary>
 public interface ITaskItemRepositoryTrxn : IRepositoryTrxn<TaskItem, TaskItemId>
 {
+    /// <summary>Marks a tracked task for deletion and stages its removal signal on the next save.</summary>
+    /// <param name="task">The authorized task to remove.</param>
+    void DeleteTaskItem(TaskItem task);
+
     /// <summary>Loads requested data and maps missing records to the expected response.</summary>
     Task<TaskItem?> GetTaskItemAsync(TaskItemId id, bool inclChildren = true, CancellationToken ct = default);
     /// <summary>Updates existing data after validation and preserves domain invariants.</summary>

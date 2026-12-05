@@ -182,15 +182,7 @@ public class TaskItem : TaskFlowEntityBase<DomainTaskItemId>, ITenantEntity<Doma
     /// </summary>
     public DomainResult<TaskItem> TransitionStatus(TaskItemStatus newStatus)
     {
-        if (newStatus == TaskItemStatus.None)
-        {
-            Status = TaskItemStatus.None;
-            CompletedDate = null;
-            TerminalAtUtc = null;
-            return DomainResult<TaskItem>.Success(this);
-        }
-
-        if (!IsValidTransition(Status, newStatus))
+        if (newStatus != TaskItemStatus.None && !IsValidTransition(Status, newStatus))
             return DomainResult<TaskItem>.Failure($"Cannot transition from {Status} to {newStatus}.");
 
         var previousStatus = Status;
@@ -199,13 +191,14 @@ public class TaskItem : TaskFlowEntityBase<DomainTaskItemId>, ITenantEntity<Doma
 
         if (newStatus == TaskItemStatus.Completed)
             CompletedDate = now;
-        else if (previousStatus == TaskItemStatus.Completed)
+        else if (previousStatus == TaskItemStatus.Completed || newStatus == TaskItemStatus.None)
             CompletedDate = null;
 
         // Terminal statuses stamp TerminalAtUtc (stale cleanup key); reopening clears it.
         TerminalAtUtc = newStatus is TaskItemStatus.Completed or TaskItemStatus.Cancelled ? now : null;
 
-        _domainEvents.Raise(new TaskItemStatusChangedEvent(Id.Value, TenantId.Value, previousStatus, newStatus));
+        if (previousStatus != newStatus)
+            _domainEvents.Raise(new TaskItemStatusChangedEvent(Id.Value, TenantId.Value, previousStatus, newStatus));
         if (newStatus == TaskItemStatus.Completed)
             _domainEvents.Raise(new TaskItemCompletedEvent(Id.Value, TenantId.Value, CompletedDate!.Value));
 

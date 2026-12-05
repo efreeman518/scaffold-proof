@@ -77,6 +77,8 @@ public sealed class TaskEmbeddingConsumer(
     ILogger<TaskEmbeddingConsumer> logger,
     IOptions<InboxClaimOptions>? claimOptions = null) : IntegrationEventConsumerBase(inbox, metrics, logger, claimOptions)
 {
+    private const int MaxRefreshAttempts = 3;
+
     /// <summary>Subscription and queue name for this consumer.</summary>
     public const string Name = "embedding";
 
@@ -96,15 +98,23 @@ public sealed class TaskEmbeddingConsumer(
 
         // Rebuild from authoritative state even on a delayed delivery.
         var document = await tasks.GetSearchDocumentAsync(tenantId, taskItemId, ct).ConfigureAwait(false);
-        if (document is null)
-            await search.RemoveTaskItemAsync(tenantId, taskItemId.ToString(), ct).ConfigureAwait(false);
-        else
-            await search.IndexTaskItemAsync(document, ct).ConfigureAwait(false);
+        for (var attempt = 0; attempt < MaxRefreshAttempts; attempt++)
+        {
+            if (document is null)
+                await search.RemoveTaskItemAsync(tenantId, taskItemId.ToString(), ct).ConfigureAwait(false);
+            else
+                await search.IndexTaskItemAsync(document, ct).ConfigureAwait(false);
 
-        // A slower delivery may finish its write after a newer one. Let the broker redeliver from current
-        // state if that happened, so the last successful write reflects the source.
-        if (document != await tasks.GetSearchDocumentAsync(tenantId, taskItemId, ct).ConfigureAwait(false))
-            throw new InvalidOperationException($"Task {taskItemId} changed while its search document was being refreshed.");
+            // A slower delivery can overwrite a newer write. Repair from the primary in this delivery.
+            // Changes to the audit timestamp alone do not change the searchable fields.
+            var current = await tasks.GetSearchDocumentAsync(tenantId, taskItemId, ct).ConfigureAwait(false);
+            if (document is null ? current is null : current is not null && document == (current with { LastUpdated = document.LastUpdated }))
+                return;
+
+            document = current;
+        }
+
+        throw new InvalidOperationException($"Task {taskItemId} kept changing while its search document was being refreshed.");
     }
 }
 

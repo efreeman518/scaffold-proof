@@ -21,6 +21,13 @@ namespace TaskFlow.Infrastructure.Repositories;
 public class TaskItemRepositoryTrxn(TaskFlowDbContextTrxn db)
     : TaskFlowRepositoryTrxn<TaskItem, TaskItemId>(db), ITaskItemRepositoryTrxn
 {
+    /// <inheritdoc />
+    public void DeleteTaskItem(TaskItem task)
+    {
+        task.RecordDeletion();
+        Delete(task);
+    }
+
     /// <summary>Loads requested data and maps missing records to the expected response.</summary>
     public async Task<TaskItem?> GetTaskItemAsync(TaskItemId id, bool inclChildren = true, CancellationToken ct = default)
     {
@@ -55,19 +62,7 @@ public class TaskItemRepositoryTrxn(TaskFlowDbContextTrxn db)
         // An event can reach the consumer before the replica has seen the write.
         return DB.Set<TaskItem>().AsNoTracking()
             .Where(task => task.Id == id && task.TenantId == tenant)
-            .Select(task => new TaskItemSearchDocument
-            {
-                Id = taskItemId.ToString(),
-                TenantId = tenantId.ToString(),
-                Title = task.Title,
-                Description = task.Description,
-                Status = task.Status.ToString(),
-                Priority = task.Priority.ToString(),
-                CategoryName = task.Category != null ? task.Category.Name : null,
-                DueDate = task.DueDate,
-                CompletedDate = task.CompletedDate,
-                LastUpdated = task.ModifiedAtUtc
-            })
+            .Select(TaskItemSearchProjection.Document)
             .FirstOrDefaultAsync(ct);
     }
 
