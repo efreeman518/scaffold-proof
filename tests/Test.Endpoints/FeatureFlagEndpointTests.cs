@@ -60,7 +60,9 @@ public sealed class FeatureFlagEndpointTests
 
     [TestCategory("Endpoint")]
     [TestMethod]
-    public async Task Given_TaskViewsFlagOff_When_ListTaskViews_Then_NotFound()
+    [DataRow("/api/v1/task-views")]
+    [DataRow("/api/v1/task-views/view")]
+    public async Task Given_TaskViewsFlagOff_When_ReadTaskViews_Then_NotFound(string path)
     {
         using var factory = new CustomApiFactory().WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) =>
@@ -70,7 +72,7 @@ public sealed class FeatureFlagEndpointTests
                 })));
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/api/v1/task-views", TestContext.CancellationToken);
+        using var response = await client.GetAsync(path, TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }

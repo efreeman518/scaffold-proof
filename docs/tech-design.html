@@ -606,12 +606,12 @@
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/v1/task-views</code></td>
-<td>Denormalized views for the caller&#39;s tenant (<code>?pageSize=20</code>). Global administrators can select another tenant with <code>tenantId</code>. Each read-model provider returns an opaque continuation token (D-038, <a href="#55-dual-provider-data-layer">Section 5.5</a>).</td>
+<td>Denormalized views for the caller&#39;s tenant. <code>pageSize</code> defaults to 20 and accepts 1 through 100. Global administrators can select another tenant with <code>tenantId</code> and must supply it when they have no tenant claim. The continuation token is opaque and is <code>null</code> at the end of results (D-038, <a href="#55-dual-provider-data-layer">Section 5.5</a>).</td>
 </tr>
 <tr>
 <td><code>GET</code></td>
 <td><code>/api/v1/task-views/{id}</code></td>
-<td>Single task view for the caller&#39;s tenant. Global administrators can select another tenant with <code>tenantId</code>.</td>
+<td>Single task view for the caller&#39;s tenant. Global administrators can select another tenant with <code>tenantId</code> and must supply it when they have no tenant claim.</td>
 </tr>
 <tr>
 <td><code>*</code></td>
@@ -730,7 +730,7 @@ Result&lt;T&gt;                                  -&gt; Success | Failure(errors)
 </tr>
 <tr>
 <td><code>TenantMatch</code></td>
-<td>Request tenant must match authenticated user&#39;s tenant</td>
+<td>Requires an authenticated GlobalAdmin or an authenticated TenantAdmin or TenantMember with a <code>tenant_id</code> claim. <code>ITenantBoundaryValidator</code> checks the selected tenant for TaskView reads.</td>
 </tr>
 <tr>
 <td><code>TenantAdmin</code></td>

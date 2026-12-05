@@ -3,6 +3,7 @@ using EF.Common.Contracts;
 using EF.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using TaskFlow.Api.Auth;
+using TaskFlow.Api.Endpoints.Shared;
 using TaskFlow.Api.Filters;
 using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Storage;
@@ -15,6 +16,7 @@ public static class TaskViewEndpoints
     /// <summary>
     /// Registers task view reads scoped to the caller's tenant by default.
     /// Global administrators can select another tenant with the optional tenantId query parameter.
+    /// A global administrator without a tenant claim must supply tenantId.
     /// </summary>
     /// <param name="app">The API route builder.</param>
     /// <returns>The route builder used to register the group.</returns>
@@ -25,7 +27,7 @@ public static class TaskViewEndpoints
             .RequireFeature(TaskFlowFeatures.TaskViews);
 
         group.MapGet("/{id}", async (string id,
-            [FromQuery] Guid? tenantId,
+            [FromQuery] string? tenantId,
             [FromServices] IRequestContext<string, Guid?> requestContext,
             [FromServices] ITenantBoundaryValidator tenantBoundary,
             [FromServices] ITaskViewRepository repo,
@@ -43,7 +45,7 @@ public static class TaskViewEndpoints
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapGet("/", async (
-            [FromQuery] Guid? tenantId,
+            [FromQuery] string? tenantId,
             [FromQuery] int? pageSize,
             [FromQuery] string? continuationToken,
             [FromServices] IRequestContext<string, Guid?> requestContext,
@@ -54,30 +56,48 @@ public static class TaskViewEndpoints
             var failure = ResolveTenant(tenantId, requestContext, tenantBoundary, "TaskView:List", out var tenant);
             if (failure is not null) return failure;
 
-            var page = await repo.QueryByTenantAsync(tenant.ToString(), pageSize ?? 20, continuationToken, ct);
+            var size = pageSize ?? 20;
+            var invalidPageSize = SearchRequestGuard.Validate(size);
+            if (invalidPageSize is not null) return invalidPageSize;
+
+            var page = await repo.QueryByTenantAsync(tenant.ToString(), size, continuationToken, ct);
             return Results.Ok(page);
         }).WithName("GetTaskViews")
             .Produces<TaskViewPage>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
 
         return app;
     }
 
     private static IResult? ResolveTenant(
-        Guid? requestedTenant,
+        string? requestedTenant,
         IRequestContext<string, Guid?> requestContext,
         ITenantBoundaryValidator tenantBoundary,
         string operation,
         out Guid tenant)
     {
+        tenant = default;
         var callerTenant = requestContext.TenantId;
-        // Each store read requires a concrete partition, including reads by GlobalAdmin.
-        if ((requestedTenant ?? callerTenant) is not Guid resolvedTenant)
+        var selectedTenant = callerTenant;
+        if (requestedTenant is not null)
         {
-            tenant = default;
-            return Results.Forbid();
+            if (!Guid.TryParse(requestedTenant, out var parsedTenant))
+                return TypedResults.Problem(ProblemDetailsHelper.Create(
+                    StatusCodes.Status400BadRequest, "tenantId must be a valid GUID."));
+
+            selectedTenant = parsedTenant;
         }
+
+        // Each store read requires a concrete partition, including reads by GlobalAdmin.
+        if (selectedTenant is not Guid resolvedTenant)
+            return TypedResults.Problem(ProblemDetailsHelper.Create(
+                StatusCodes.Status400BadRequest, "tenantId is required when the caller has no tenant claim."));
+
+        if (resolvedTenant == Guid.Empty)
+            return TypedResults.Problem(ProblemDetailsHelper.Create(
+                StatusCodes.Status400BadRequest, "tenantId must be a non-empty GUID."));
 
         var boundary = tenantBoundary.EnsureTenantBoundary(
             callerTenant, requestContext.Roles, resolvedTenant, operation, nameof(TaskViewDto));
