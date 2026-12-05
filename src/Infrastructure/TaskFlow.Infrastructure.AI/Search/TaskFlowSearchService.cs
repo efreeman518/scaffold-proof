@@ -19,6 +19,10 @@ public class TaskFlowSearchService(
     SearchClient searchClient,
     IEmbeddingGenerator<string, Embedding<float>> generator) : ITaskFlowSearchService
 {
+    // Hybrid feeds the semantic ranker up to 50 candidates independently of the response size.
+    // https://learn.microsoft.com/en-us/azure/search/hybrid-search-how-to-query
+    private const int SemanticRankerCandidateCount = 50;
+
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">The configured model returned an incompatible vector dimension.</exception>
     public async Task<IReadOnlyList<TaskItemSearchResult>> SearchTaskItemsAsync(
@@ -51,7 +55,9 @@ public class TaskFlowSearchService(
                 {
                     new VectorizedQuery(vector)
                     {
-                        KNearestNeighborsCount = maxResults,
+                        KNearestNeighborsCount = mode == SearchMode.Hybrid
+                            ? Math.Max(maxResults, SemanticRankerCandidateCount)
+                            : maxResults,
                         Fields = { nameof(AzureTaskItemSearchDocument.ContentVector) }
                     }
                 }

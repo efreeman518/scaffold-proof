@@ -1,6 +1,10 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Models;
 
 namespace Test.Endpoints;
@@ -94,16 +98,17 @@ public sealed class FeatureFlagEndpointTests
     /// </summary>
     [TestCategory("Endpoint")]
     [TestMethod]
-    [DataRow("Semantic")]
-    [DataRow("Hybrid")]
-    public async Task Given_SemanticSearchFlagOff_When_SearchUsesSemanticRanking_Then_NotFound(string mode)
+    [DataRow("Semantic", false)]
+    [DataRow("Hybrid", true)]
+    public async Task Given_SemanticSearchFlagOff_When_SearchUsesSemanticRanking_Then_NotFound(string mode, bool ranksHybrid)
     {
         using var factory = new CustomApiFactory().WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) =>
                 config.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["FeatureManagement:SemanticSearch"] = "false"
-                })));
+                }))
+                .ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton(new SearchModePolicy(ranksHybrid)))));
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(
@@ -118,7 +123,9 @@ public sealed class FeatureFlagEndpointTests
     /// </summary>
     [TestCategory("Endpoint")]
     [TestMethod]
-    public async Task Given_SemanticSearchFlagOff_When_KeywordSearch_Then_StillAnswers()
+    [DataRow("Keyword")]
+    [DataRow("Hybrid")]
+    public async Task Given_SemanticSearchFlagOff_When_SqlSearchModeIsUngated_Then_StillAnswers(string mode)
     {
         using var factory = new CustomApiFactory().WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) =>
@@ -129,7 +136,7 @@ public sealed class FeatureFlagEndpointTests
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(
-            "/api/v1/search/tasks?query=release&mode=Keyword&maxResults=10", TestContext.CancellationToken);
+            $"/api/v1/search/tasks?query=release&mode={mode}&maxResults=10", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }

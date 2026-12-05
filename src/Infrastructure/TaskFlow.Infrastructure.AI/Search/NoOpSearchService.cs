@@ -58,7 +58,7 @@ public class NoOpSearchService(
         return Task.CompletedTask;
     }
 
-    /// <summary>Removes remove task item while keeping aggregate relationship state consistent.</summary>
+    /// <inheritdoc />
     public Task RemoveTaskItemAsync(Guid tenantId, string taskItemId, CancellationToken ct = default)
     {
         logger.SearchNotConfiguredRemovalSkipped(taskItemId);

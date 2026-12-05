@@ -98,7 +98,9 @@ public static class AiServiceCollectionExtensions
 
         var settings = aiSection.Get<TaskFlowAiSettings>() ?? new TaskFlowAiSettings();
 
-        switch (ResolveSearchProvider(config))
+        var searchProvider = ResolveSearchProvider(config);
+        services.AddSingleton(new SearchModePolicy(searchProvider == SearchProvider.AzureAiSearch));
+        switch (searchProvider)
         {
             case SearchProvider.AzureAiSearch:
                 if (string.IsNullOrWhiteSpace(settings.SearchEndpoint))

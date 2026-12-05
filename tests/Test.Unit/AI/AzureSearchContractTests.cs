@@ -44,11 +44,12 @@ public sealed class AzureSearchContractTests
     }
 
     [TestMethod]
-    [DataRow(SearchMode.Keyword, false, false)]
-    [DataRow(SearchMode.Semantic, true, false)]
-    [DataRow(SearchMode.Vector, false, true)]
-    [DataRow(SearchMode.Hybrid, true, true)]
-    public async Task Search_UsesTenantScopeAndRankingSupportedByIndex(SearchMode mode, bool semantic, bool vector)
+    [DataRow(SearchMode.Keyword, false, 10, 0)]
+    [DataRow(SearchMode.Semantic, true, 10, 0)]
+    [DataRow(SearchMode.Vector, false, 10, 10)]
+    [DataRow(SearchMode.Hybrid, true, 10, 50)]
+    [DataRow(SearchMode.Hybrid, true, 60, 60)]
+    public async Task Search_UsesTenantScopeAndRankingSupportedByIndex(SearchMode mode, bool semantic, int size, int candidates)
     {
         const string query = "database migration";
         var ct = TestContext.CancellationToken;
@@ -67,11 +68,12 @@ public sealed class AzureSearchContractTests
             .Callback<string, SearchOptions, CancellationToken>((_, request, _) =>
             {
                 Assert.AreEqual($"TenantId eq '{tenant}'", request.Filter);
+                Assert.AreEqual(size, request.Size);
                 Assert.IsTrue(index.Fields.Single(field => field.Name == nameof(TaskItemSearchDocument.TenantId)).IsFilterable == true);
                 Assert.AreEqual(semantic, request.QueryType == SearchQueryType.Semantic);
                 Assert.AreEqual(semantic ? index.SemanticSearch.DefaultConfigurationName : null,
                     request.SemanticSearch?.SemanticConfigurationName);
-                if (!vector)
+                if (candidates == 0)
                 {
                     Assert.IsNull(request.VectorSearch);
                     return;
@@ -81,6 +83,7 @@ public sealed class AzureSearchContractTests
                 Assert.AreEqual(VectorFilterMode.PreFilter, request.VectorSearch.FilterMode);
                 var vectorQuery = request.VectorSearch.Queries.Single() as VectorizedQuery;
                 Assert.IsNotNull(vectorQuery);
+                Assert.AreEqual(candidates, vectorQuery.KNearestNeighborsCount);
                 CollectionAssert.AreEqual(expected, vectorQuery.Vector.ToArray());
                 var vectorField = index.Fields.Single(field => field.Name == vectorQuery.Fields.Single());
                 Assert.AreEqual(expected.Length, vectorField.VectorSearchDimensions);
@@ -93,7 +96,7 @@ public sealed class AzureSearchContractTests
                 [], 0, null, null, Mock.Of<Response>()), Mock.Of<Response>()));
 
         var service = new TaskFlowSearchService(NullLogger<TaskFlowSearchService>.Instance, client.Object, generator);
-        await service.SearchTaskItemsAsync(query, mode, tenant, ct: ct);
+        await service.SearchTaskItemsAsync(query, mode, tenant, size, ct);
 
         client.VerifyAll();
     }

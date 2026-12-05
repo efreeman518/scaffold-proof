@@ -1,5 +1,7 @@
 using EF.Common.Contracts;
 using Microsoft.Extensions.Logging;
+using Microsoft.FeatureManagement;
+using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Contracts.Services;
 using TaskFlow.Application.Models;
@@ -17,7 +19,9 @@ public class TaskItemTools(
     ITaskItemService taskItemService,
     ITaskFlowSearchService searchService,
     ITaskFlowReadService readService,
-    IRequestContext<string, Guid?> requestContext)
+    IRequestContext<string, Guid?> requestContext,
+    SearchModePolicy searchModes,
+    IVariantFeatureManager featureManager)
 {
     /// <summary>
     /// Searches via Azure AI Search when configured, or the no-op search service in scaffold mode.
@@ -28,7 +32,12 @@ public class TaskItemTools(
     {
         logger.AgentSearchTasks(query, status, priority);
 
-        var results = await searchService.SearchTaskItemsAsync(query, SearchMode.Hybrid, requestContext.TenantId, maxResults: 10);
+        var mode = SearchMode.Hybrid;
+        if (searchModes.RequiresSemanticSearch(mode)
+            && !await featureManager.IsEnabledAsync(TaskFlowFeatures.SemanticSearch))
+            mode = SearchMode.Keyword;
+
+        var results = await searchService.SearchTaskItemsAsync(query, mode, requestContext.TenantId, maxResults: 10);
 
         if (results.Count == 0)
             return "No tasks found matching your query.";

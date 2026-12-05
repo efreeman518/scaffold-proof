@@ -141,7 +141,7 @@ internalRpc:
 featureFlags:
   - { name: TaskViews, checkPoint: endpoint-filter, description: "Gates the TaskView read-model HTTP surface; disabled answers 404" }
   - { name: Export, checkPoint: endpoint-filter, description: "Gates the NDJSON task export HTTP surface; disabled answers 404" }
-  - { name: SemanticSearch, checkPoint: endpoint-filter, description: "Gates Semantic and Hybrid HTTP search modes; disabled answers 404, see AR-04" }
+  - { name: SemanticSearch, checkPoint: endpoint-filter and agent tool, description: "Gates Semantic and Azure AI Search Hybrid. Disabled answers 404 on gated HTTP requests and selects Keyword in the agent, see AR-04" }
   - { name: AiReview, checkPoint: consumer, description: "Gates AiTaskReviewer's AI-assisted review consumer path via IVariantFeatureManager" }
 
 # ---------------------------------------------------------------------------

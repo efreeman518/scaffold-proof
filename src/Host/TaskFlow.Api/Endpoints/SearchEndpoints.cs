@@ -29,10 +29,10 @@ public static class SearchEndpoints
             var results = await searchService.SearchTaskItemsAsync(query, mode, tenantId, maxResults, ct);
             return Results.Ok(results);
         })
-        // AR-04/AR-05: both Semantic and Hybrid use semantic ranking.
         .RequireFeature(
             TaskFlowFeatures.SemanticSearch,
-            context => context.Arguments.OfType<SearchMode>().Any(mode => mode is SearchMode.Semantic or SearchMode.Hybrid))
+            context => context.Arguments.OfType<SearchMode>().Any(
+                context.HttpContext.RequestServices.GetRequiredService<SearchModePolicy>().RequiresSemanticSearch))
         .WithName("SearchTasks");
 
         return app;
