@@ -31,6 +31,10 @@ public sealed class TaskViewEndpointTests
     [TestMethod]
     [DataRow(ItemPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, null, OwnTenant)]
     [DataRow(ListPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, null, OwnTenant)]
+    [DataRow(ItemPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, "", OwnTenant)]
+    [DataRow(ListPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, "", OwnTenant)]
+    [DataRow(ItemPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, " \t", OwnTenant)]
+    [DataRow(ListPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, " \t", OwnTenant)]
     [DataRow(ItemPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, OwnTenant, OwnTenant)]
     [DataRow(ListPath, AppConstants.ROLE_TENANT_MEMBER, OwnTenant, OwnTenant, OwnTenant)]
     [DataRow(ItemPath, AppConstants.ROLE_TENANT_ADMIN, OwnTenant, CompactOwnTenant, OwnTenant)]
@@ -86,6 +90,10 @@ public sealed class TaskViewEndpointTests
     [DataRow(ListPath, EmptyTenant, "tenantId must be a non-empty GUID.")]
     [DataRow(ItemPath, null, "tenantId is required")]
     [DataRow(ListPath, null, "tenantId is required")]
+    [DataRow(ItemPath, "", "tenantId is required")]
+    [DataRow(ListPath, "", "tenantId is required")]
+    [DataRow(ItemPath, " \t", "tenantId is required")]
+    [DataRow(ListPath, " \t", "tenantId is required")]
     public async Task InvalidTenantSelectionReturnsProblemDetails(string path, string? requestedTenant, string detail)
     {
         var repo = new TaskViewStore();
@@ -99,6 +107,26 @@ public sealed class TaskViewEndpointTests
         var problem = await ReadBadRequestAsync(response, ct);
         Assert.IsNotNull(problem.Detail);
         Assert.Contains(detail, problem.Detail);
+        Assert.AreEqual(0, repo.ReadCount);
+    }
+
+    [TestMethod]
+    [DataRow(ItemPath, null)]
+    [DataRow(ListPath, null)]
+    [DataRow(ItemPath, OtherTenant)]
+    [DataRow(ListPath, OtherTenant)]
+    public async Task InvalidTenantClaimReturnsProblemDetails(string path, string? requestedTenant)
+    {
+        var repo = new TaskViewStore();
+        using var factory = new CustomApiFactory();
+        using var configured = Configure(factory, AppConstants.ROLE_TENANT_MEMBER, "invalid", repo);
+        using var client = configured.CreateClient();
+        var ct = TestContext.CancellationToken;
+
+        using var response = await client.GetAsync(RequestPath(path, requestedTenant), ct);
+
+        var problem = await ReadBadRequestAsync(response, ct);
+        Assert.AreEqual("The caller's tenant claim is invalid.", problem.Detail);
         Assert.AreEqual(0, repo.ReadCount);
     }
 
@@ -176,7 +204,7 @@ public sealed class TaskViewEndpointTests
     }
 
     private static string RequestPath(string path, string? tenant) =>
-        tenant is null ? path : $"{path}?tenantId={tenant}";
+        tenant is null ? path : $"{path}?tenantId={Uri.EscapeDataString(tenant)}";
 
     private static WebApplicationFactory<Program> Configure(
         CustomApiFactory factory, string role, string? tenant, ITaskViewRepository repo) =>
