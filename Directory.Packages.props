@@ -238,9 +238,10 @@
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
     <!-- Held: Microsoft.Extensions.AI.OpenAI 10.11.1 is built against OpenAI 2.14.0.
          Responses streaming throws MissingMethodException with OpenAI 2.15.0.
-         Microsoft.Extensions.AI.OpenAI 11.0.1 depends on OpenAI 2.15.0. It ships a net10.0 build, but it is the
-         dotnet/extensions 11 line (Microsoft.Extensions.AI.Abstractions 11, System.Text.Json 11), which stays on
-         feature/dotnet11-* while main keeps the 10.x line (owner, 2026-12-05). Rechecked 2026-12-05. -->
+         Microsoft.Extensions.AI.OpenAI 11.0.1 depends on OpenAI 2.15.0 and Microsoft.Extensions.AI.Abstractions 11;
+         the matching Microsoft.Extensions.AI 11.0.1 pulls the Microsoft.Extensions.* 11.0.0 abstractions on net10.0, and
+         Microsoft.Agents.AI.OpenAI 1.28.0 still requires the 10.11 family. That line stays on feature/dotnet11-*
+         while main keeps the 10.x line (owner, 2026-12-05). Rechecked 2026-12-05. -->
     <PackageVersion Include="OpenAI" Version="2.14.0" />
     <PackageVersion Include="Aspire.Hosting.Azure.CognitiveServices" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.Azure.Search" Version="17.0.1" />
