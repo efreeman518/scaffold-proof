@@ -49,7 +49,12 @@ public class CosmosTaskViewRepository : ITaskViewRepository
     /// <summary>Reads one page for a tenant and returns the continuation token that resumes the query.</summary>
     public async Task<TaskViewPage> QueryByTenantAsync(
         string tenantId, int pageSize = 20, string? continuationToken = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        (await QueryByTenantAsync(tenantId, pageSize, continuationToken, populateIndexMetrics: false, ct)).Page;
+
+    // Collecting index metrics incurs extra overhead. Only the live query-plan test enables it.
+    internal async Task<(TaskViewPage Page, string? IndexMetrics)> QueryByTenantAsync(
+        string tenantId, int pageSize, string? continuationToken, bool populateIndexMetrics, CancellationToken ct)
     {
         var query = new QueryDefinition("SELECT * FROM c WHERE c.tenantId = @tenantId ORDER BY c.lastModifiedUtc DESC")
             .WithParameter("@tenantId", tenantId);
@@ -57,14 +62,15 @@ public class CosmosTaskViewRepository : ITaskViewRepository
         var options = new QueryRequestOptions
         {
             PartitionKey = new PartitionKey(tenantId),
-            MaxItemCount = pageSize
+            MaxItemCount = pageSize,
+            PopulateIndexMetrics = populateIndexMetrics
         };
 
         var results = new List<TaskViewDto>();
         using var iterator = _container.GetItemQueryIterator<TaskViewDocument>(query, continuationToken, options);
 
         if (!iterator.HasMoreResults)
-            return new TaskViewPage(results, null);
+            return (new TaskViewPage(results, null), null);
 
         var response = await iterator.ReadNextAsync(ct);
         foreach (var doc in response)
@@ -73,7 +79,7 @@ public class CosmosTaskViewRepository : ITaskViewRepository
         }
 
         // A non-null token means more pages exist; the caller passes it back verbatim.
-        return new TaskViewPage(results, response.ContinuationToken);
+        return (new TaskViewPage(results, response.ContinuationToken), populateIndexMetrics ? response.IndexMetrics : null);
     }
 
     /// <summary>

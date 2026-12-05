@@ -488,8 +488,7 @@ aiServices:
         fields:
           - { name: Title, type: searchable, analyzer: standard }
           - { name: Description, type: searchable, analyzer: standard }
-          - { name: TitleVector, type: vector, dimensions: 1536, algorithm: hnsw }
-          - { name: DescriptionVector, type: vector, dimensions: 1536, algorithm: hnsw }
+          - { name: ContentVector, type: vector, dimensions: 1536, algorithm: hnsw }
           - { name: Status, type: filterable }
           - { name: Priority, type: filterable }
           - { name: CategoryName, type: filterable }

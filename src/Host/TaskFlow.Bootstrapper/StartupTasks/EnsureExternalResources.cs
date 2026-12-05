@@ -141,14 +141,16 @@ public sealed class EnsureExternalResources(
 
         var database = await client.CreateDatabaseIfNotExistsAsync(databaseName, cancellationToken: ct)
             .ConfigureAwait(false);
-        // Partitioned by tenant: every read of the view store is already tenant-scoped, so this is the
-        // partition key that keeps a query inside one partition.
         await database.Database
-            .CreateContainerIfNotExistsAsync(new ContainerProperties(containerName, "/tenantId"), cancellationToken: ct)
+            .CreateContainerIfNotExistsAsync(CreateTaskViewContainerProperties(containerName), cancellationToken: ct)
             .ConfigureAwait(false);
 
         logger.ExternalResourceReady("cosmos container", $"{databaseName}/{containerName}");
     }
+
+    // Live Azure provisions this same schema through ARM because Entra credentials cannot create a container through the data plane.
+    internal static ContainerProperties CreateTaskViewContainerProperties(string containerName) =>
+        new(containerName, "/tenantId");
 
     /// <summary>Creates MongoDB TaskView indexes once under the same cross-replica provisioning lock.</summary>
     private async Task EnsureMongoDbAsync(CancellationToken ct)

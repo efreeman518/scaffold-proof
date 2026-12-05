@@ -1,5 +1,6 @@
 using Azure.Search.Documents;
 using Azure.Search.Documents.Models;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
 namespace TaskFlow.Infrastructure.AI.Search;
@@ -8,20 +9,56 @@ namespace TaskFlow.Infrastructure.AI.Search;
 /// Azure AI Search adapter for task search. Tenant filtering is applied as a search filter
 /// before keyword, semantic, vector, or hybrid options are selected.
 /// </summary>
+/// <param name="logger">Search operation logger.</param>
+/// <param name="searchClient">Client for the provisioned task item index.</param>
+/// <param name="generator">The configured model required for document uploads and vector queries.</param>
 public class TaskFlowSearchService(
     ILogger<TaskFlowSearchService> logger,
-    SearchClient searchClient) : ITaskFlowSearchService
+    SearchClient searchClient,
+    IEmbeddingGenerator<string, Embedding<float>>? generator = null) : ITaskFlowSearchService
 {
-    /// <summary>Searches search task items and returns filtered results for callers.</summary>
+    /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">A vector query needs a configured model with the index's embedding dimensions.</exception>
     public async Task<IReadOnlyList<TaskItemSearchResult>> SearchTaskItemsAsync(
         string query, SearchMode mode, Guid? tenantId, int maxResults = 10, CancellationToken ct = default)
     {
-        var options = BuildSearchOptions(mode, tenantId, maxResults, query);
+        if (tenantId is null || string.IsNullOrWhiteSpace(query)) return [];
+
+        var options = new SearchOptions
+        {
+            Size = maxResults,
+            Filter = SearchFilter.Create($"TenantId eq {tenantId.Value.ToString()}")
+        };
+        if (mode is SearchMode.Semantic or SearchMode.Hybrid)
+        {
+            options.QueryType = SearchQueryType.Semantic;
+            options.SemanticSearch = new SemanticSearchOptions
+            {
+                SemanticConfigurationName = TaskItemSearchIndexDefinition.SemanticConfigurationName
+            };
+        }
+        if (mode is SearchMode.Vector or SearchMode.Hybrid)
+        {
+            var vector = await GenerateVectorAsync(query, ct);
+            options.VectorSearch = new VectorSearchOptions
+            {
+                FilterMode = VectorFilterMode.PreFilter,
+                Queries =
+                {
+                    new VectorizedQuery(vector)
+                    {
+                        KNearestNeighborsCount = maxResults,
+                        Fields = { nameof(TaskItemSearchDocument.ContentVector) }
+                    }
+                }
+            };
+        }
+
         var searchText = mode == SearchMode.Vector ? null : query;
         var response = await searchClient.SearchAsync<TaskItemSearchDocument>(searchText, options, ct);
 
         var results = new List<TaskItemSearchResult>();
-        await foreach (var result in response.Value.GetResultsAsync())
+        await foreach (var result in response.Value.GetResultsAsync().WithCancellation(ct))
         {
             results.Add(new TaskItemSearchResult
             {
@@ -40,15 +77,17 @@ public class TaskFlowSearchService(
         return results;
     }
 
-    /// <summary>Provides the index task item operation for task flow search service.</summary>
+    /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">Indexing needs a configured model with the index's embedding dimensions.</exception>
     public async Task IndexTaskItemAsync(TaskItemSearchDocument document, CancellationToken ct = default)
     {
-        var batch = IndexDocumentsBatch.Upload([document]);
-        await searchClient.IndexDocumentsAsync(batch, cancellationToken: ct);
+        var vector = await GenerateVectorAsync($"{document.Title}\n{document.Description}", ct);
+        var batch = IndexDocumentsBatch.Upload([document with { ContentVector = vector.ToArray() }]);
+        await searchClient.IndexDocumentsAsync(batch, new IndexDocumentsOptions { ThrowOnAnyError = true }, ct);
         logger.SearchIndexed(document.Id);
     }
 
-    /// <summary>Removes remove task item while keeping aggregate relationship state consistent.</summary>
+    /// <inheritdoc />
     public async Task RemoveTaskItemAsync(string taskItemId, CancellationToken ct = default)
     {
         var batch = IndexDocumentsBatch.Delete("Id", [taskItemId]);
@@ -56,64 +95,19 @@ public class TaskFlowSearchService(
         logger.SearchRemoved(taskItemId);
     }
 
-    /// <summary>Builds search options from current configuration and inputs.</summary>
-    private static SearchOptions BuildSearchOptions(SearchMode mode, Guid? tenantId, int maxResults, string query)
+    private async Task<ReadOnlyMemory<float>> GenerateVectorAsync(string text, CancellationToken ct)
     {
-        var options = new SearchOptions { Size = maxResults };
+        if (generator is null)
+            throw new InvalidOperationException(
+                "Azure AI Search document uploads and vector queries need an embedding generator. "
+                + "Select AiServices:Provider=AzureInference and configure ConnectionStrings:embeddings.");
 
-        if (tenantId.HasValue)
-        {
-            options.Filter = $"TenantId eq '{tenantId.Value}'";
-        }
+        var embedding = await generator.GenerateAsync(text, cancellationToken: ct);
+        if (embedding.Vector.Length != TaskItemSearchIndexDefinition.VectorDimensions)
+            throw new InvalidOperationException(
+                $"Azure AI Search requires {TaskItemSearchIndexDefinition.VectorDimensions} embedding dimensions. "
+                + $"The configured model returned {embedding.Vector.Length}.");
 
-        switch (mode)
-        {
-            case SearchMode.Keyword:
-                options.QueryType = SearchQueryType.Simple;
-                break;
-
-            case SearchMode.Semantic:
-                options.QueryType = SearchQueryType.Semantic;
-                options.SemanticSearch = new SemanticSearchOptions
-                {
-                    SemanticConfigurationName = "default"
-                };
-                break;
-
-            case SearchMode.Vector:
-                options.VectorSearch = new VectorSearchOptions
-                {
-                    Queries =
-                    {
-                        new VectorizableTextQuery(query)
-                        {
-                            KNearestNeighborsCount = maxResults,
-                            Fields = { "ContentVector" }
-                        }
-                    }
-                };
-                break;
-
-            case SearchMode.Hybrid:
-                options.QueryType = SearchQueryType.Semantic;
-                options.SemanticSearch = new SemanticSearchOptions
-                {
-                    SemanticConfigurationName = "default"
-                };
-                options.VectorSearch = new VectorSearchOptions
-                {
-                    Queries =
-                    {
-                        new VectorizableTextQuery(query)
-                        {
-                            KNearestNeighborsCount = maxResults,
-                            Fields = { "ContentVector" }
-                        }
-                    }
-                };
-                break;
-        }
-
-        return options;
+        return embedding.Vector;
     }
 }

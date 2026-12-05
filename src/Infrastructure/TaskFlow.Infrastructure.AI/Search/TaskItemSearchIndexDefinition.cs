@@ -8,9 +8,16 @@ namespace TaskFlow.Infrastructure.AI.Search;
 /// </summary>
 public static class TaskItemSearchIndexDefinition
 {
+    /// <summary>The default Azure AI Search index name.</summary>
     public const string IndexName = "taskitems-index";
 
-    /// <summary>Creates requested data after validation and maps the result to the caller contract.</summary>
+    /// <summary>The number of values the configured embedding model must produce.</summary>
+    public const int VectorDimensions = 1536;
+
+    internal const string SemanticConfigurationName = "default";
+
+    /// <summary>Defines the fields and ranking configuration for the task item index.</summary>
+    /// <returns>An index definition for provisioning through Azure AI Search.</returns>
     public static SearchIndex Create()
     {
         var index = new SearchIndex(IndexName)
@@ -27,10 +34,11 @@ public static class TaskItemSearchIndexDefinition
                 new SimpleField("DueDate", SearchFieldDataType.DateTimeOffset) { IsFilterable = true, IsSortable = true },
                 new SimpleField("CompletedDate", SearchFieldDataType.DateTimeOffset) { IsFilterable = true, IsSortable = true },
                 new SimpleField("LastUpdated", SearchFieldDataType.DateTimeOffset) { IsSortable = true },
-                new SearchField("ContentVector", SearchFieldDataType.Collection(SearchFieldDataType.Single))
+                new SearchField(nameof(TaskItemSearchDocument.ContentVector), SearchFieldDataType.Collection(SearchFieldDataType.Single))
                 {
                     IsSearchable = true,
-                    VectorSearchDimensions = 1536,
+                    IsHidden = true,
+                    VectorSearchDimensions = VectorDimensions,
                     VectorSearchProfileName = "vector-profile"
                 }
             ],
@@ -43,14 +51,14 @@ public static class TaskItemSearchIndexDefinition
             {
                 Configurations =
                 {
-                    new SemanticConfiguration("default", new SemanticPrioritizedFields
+                    new SemanticConfiguration(SemanticConfigurationName, new SemanticPrioritizedFields
                     {
                         TitleField = new SemanticField("Title"),
                         ContentFields = { new SemanticField("Description") },
-                        KeywordsFields = { new SemanticField("CategoryName"), new SemanticField("Status") }
+                        KeywordsFields = { new SemanticField("CategoryName") }
                     })
                 },
-                DefaultConfigurationName = "default"
+                DefaultConfigurationName = SemanticConfigurationName
             }
         };
 
