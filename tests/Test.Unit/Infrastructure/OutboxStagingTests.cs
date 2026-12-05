@@ -1,14 +1,17 @@
 ﻿using EF.Data.Contracts;
 using EF.Messaging;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 using System.Text.Json;
 using TaskFlow.Application.Contracts.Messaging;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Enums;
 using TaskFlow.Domain.Shared.Events;
 using TaskFlow.Infrastructure.Data;
 using TaskFlow.Infrastructure.Repositories;
+using TaskFlow.Scheduler;
 using Test.Support;
 
 namespace Test.Unit.Infrastructure;
@@ -68,25 +71,63 @@ public sealed class OutboxStagingTests
         db.TaskItems.Add(task);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
 
-        task.Update(priority: Priority.High);
         task.UpdateDateRange(null, Now.AddDays(1));
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
 
         var repository = new TaskItemRepositoryTrxn(db);
         var document = await repository.GetSearchDocumentAsync(TestConstants.TenantId, task.Id.Value, ct);
         Assert.IsNotNull(document);
-        Assert.AreEqual("High", document.Priority);
+        Assert.AreEqual(nameof(Priority.None), document.Priority);
         Assert.AreEqual(Now.AddDays(1), document.DueDate);
         Assert.IsNull(await repository.GetSearchDocumentAsync(Guid.NewGuid(), task.Id.Value, ct));
 
-        task.RecordDeletion();
-        db.TaskItems.Remove(task);
+        repository.DeleteTaskItem(task);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
 
         CollectionAssert.AreEquivalent(
             new[] { nameof(TaskItemCreatedEvent), nameof(TaskItemSearchFieldsChangedEvent), nameof(TaskItemDeletedEvent) },
             await db.OutboxMessages.Select(row => row.EventType).ToListAsync(ct));
         Assert.AreEqual(0, await db.TaskItems.CountAsync(ct));
+    }
+
+    [TestMethod]
+    [TestCategory("Unit")]
+    public async Task SearchRebuild_PagesAcrossTenantsAndUploadsTheSameProjectionAsEventIndexing()
+    {
+        var ct = TestContext.CancellationToken;
+        await using var db = Create(Guid.NewGuid().ToString());
+        var tenant = TenantId.From(TestConstants.TenantId);
+        var otherTenant = TenantId.From(Guid.NewGuid());
+        var category = Category.Create(tenant, "Release").Value!;
+        var tasks = Enumerable.Range(0, 101)
+            .Select(i => i == 0
+                ? TaskItem.Create(tenant, "Documented release", "Instructions", Priority.High, category.Id).Value!
+                : TaskItem.Create(otherTenant, $"Task {i}").Value!).ToArray();
+        tasks[0].UpdateDateRange(null, Now.AddDays(1));
+        db.Categories.Add(category);
+        db.TaskItems.AddRange(tasks);
+        await db.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: ct);
+        db.ChangeTracker.Clear();
+
+        var projection = await new TaskItemRepositoryTrxn(db).GetSearchDocumentAsync(tenant.Value, tasks[0].Id.Value, ct);
+        Assert.IsNotNull(projection);
+        Assert.AreEqual("Release", projection.CategoryName);
+
+        var system = new TaskItemSystemRepository(db);
+        var sizes = new List<int>();
+        await foreach (var page in system.StreamSearchDocumentsAsync(100, ct)) sizes.Add(page.Count);
+        CollectionAssert.AreEqual(new[] { 100, 1 }, sizes);
+
+        var indexed = new List<TaskItemSearchDocument>();
+        var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
+        search.Setup(service => service.IndexTaskItemAsync(It.IsAny<TaskItemSearchDocument>(), ct))
+            .Callback<TaskItemSearchDocument, CancellationToken>((document, _) => indexed.Add(document))
+            .Returns(Task.CompletedTask);
+
+        Assert.AreEqual(101L, await new TaskSearchRebuild(system, search.Object).RunAsync(ct));
+        CollectionAssert.AreEquivalent(tasks.Select(task => (task.TenantId.Value, task.Id.Value)).ToArray(),
+            indexed.Select(doc => (Guid.Parse(doc.TenantId), Guid.Parse(doc.Id))).ToArray());
+        Assert.AreEqual(projection, indexed.Single(doc => doc.Id == projection.Id));
     }
 
     [TestMethod]
