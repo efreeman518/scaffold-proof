@@ -221,7 +221,7 @@ The command reads the primary database across tenants and upserts each bounded p
 
 Development startup applies the TaskView indexing policy in place when an existing Cosmos container lacks the required composite index. Allow the index transformation to finish before running the task-view query. Deployed containers receive the policy through Bicep.
 
-Run one live test run at a time per account.
+Allow only one live test run per account at a time.
 
 Sign in with `az login` and set `AZURE_TOKEN_CREDENTIALS=AzureCliCredential` as shown below. If another developer credential holds the required roles, set the variable to that credential instead.
 

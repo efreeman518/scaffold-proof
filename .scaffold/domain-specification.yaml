@@ -250,7 +250,7 @@ globalRules:
 
   - id: AR-04
     name: SemanticSearchOptInAndScoped
-    condition: "Semantic search is an opt-in search provider (Search:Provider = PgVector); results are tenant-scoped and page-bounded like every other list read (AR-02)"
+    condition: "Semantic search is available with Search:Provider = AzureAiSearch or PgVector. Results are tenant-scoped and page-bounded (AR-02)."
     errorMessage: "Semantic search is not enabled for this deployment."
 
   - id: AR-05
@@ -277,7 +277,7 @@ events:
     raisedBy: TaskItem
     trigger: afterUpdate
     payload: [TenantId, TaskItemId]
-    notes: "Azure AI Search refreshes indexed metadata when the task priority, category link or due date changes."
+    notes: "Azure AI Search refreshes indexed metadata when the task priority, category link, category name or due date changes."
 
   - name: TaskItemDeleted
     raisedBy: TaskItem

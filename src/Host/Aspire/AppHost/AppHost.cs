@@ -170,7 +170,8 @@ else
     // The emulator implements no duplicate detection (the deployed namespace does, see service-bus.bicep), so the
     // D-029 ConsumerInbox is what proves replay safety locally - and it is the only dedup on RabbitMQ (D-034).
     AddEventTypeSubscription(domainEventsTopic, "projection",
-        ["TaskItemCreatedEvent", "TaskItemStatusChangedEvent", "TaskItemCompletedEvent"]);
+        ["TaskItemCreatedEvent", "TaskItemStatusChangedEvent", "TaskItemCompletedEvent",
+         "CommentAddedEvent", "AttachmentUploadedEvent"]);
     AddEventTypeSubscription(domainEventsTopic, "ai-review", ["TaskItemCreatedEvent"]);
     AddEventTypeSubscription(domainEventsTopic, "workflow", ["TaskItemCreatedEvent"]);
     if (useAzureSearch)
@@ -255,12 +256,14 @@ if (nonAzureLane && string.Equals(lane.ReadModel, "MongoDb", StringComparison.Or
 var foundryEndpoint = builder.Configuration["AiServices:FoundryEndpoint"];
 var foundryDeployment = builder.Configuration["AiServices:AgentModelDeployment"];
 var chatConnectionString = builder.Configuration["ConnectionStrings:chat"];
+var embeddingConnection = builder.Configuration.GetConnectionString("embeddings");
 var azureFoundryRequested = string.Equals(lane.AiServices, "AzureInference", StringComparison.Ordinal);
 if (!azureFoundryRequested)
 {
     var strayFoundrySettings = new (string Key, string? Value)[]
         {
             ("ConnectionStrings:chat", chatConnectionString),
+            ("ConnectionStrings:embeddings", embeddingConnection),
             ("AiServices:FoundryEndpoint", foundryEndpoint),
             ("AiServices:AgentModelDeployment", foundryDeployment)
         }
@@ -278,7 +281,6 @@ if (!azureFoundryRequested)
 }
 
 var searchEndpoint = builder.Configuration["AiServices:SearchEndpoint"];
-var embeddingConnection = builder.Configuration.GetConnectionString("embeddings");
 var embeddings = azureFoundryRequested && !string.IsNullOrWhiteSpace(embeddingConnection)
     ? builder.AddConnectionString("embeddings")
     : null;

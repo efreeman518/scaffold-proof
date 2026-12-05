@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "8934555829371524698"
+      "templateHash": "10217114078232103410"
     }
   },
   "parameters": {
@@ -1564,7 +1564,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.48.1.52935",
-              "templateHash": "8693106631113718204"
+              "templateHash": "572537781117938105"
             }
           },
           "parameters": {
@@ -1646,11 +1646,11 @@
             {
               "type": "Microsoft.ServiceBus/namespaces/topics/subscriptions/rules",
               "apiVersion": "2024-01-01",
-              "name": "[format('{0}/{1}/{2}/{3}', format('{0}-sb-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 'DomainEvents', 'projection', 'EventTypeFilter')]",
+              "name": "[format('{0}/{1}/{2}/{3}', format('{0}-sb-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 'DomainEvents', 'projection', '$Default')]",
               "properties": {
                 "filterType": "SqlFilter",
                 "sqlFilter": {
-                  "sqlExpression": "EventType IN ('TaskItemCreatedEvent', 'TaskItemStatusChangedEvent', 'TaskItemCompletedEvent')"
+                  "sqlExpression": "EventType IN ('TaskItemCreatedEvent', 'TaskItemStatusChangedEvent', 'TaskItemCompletedEvent', 'CommentAddedEvent', 'AttachmentUploadedEvent')"
                 }
               },
               "dependsOn": [
@@ -1674,7 +1674,7 @@
             {
               "type": "Microsoft.ServiceBus/namespaces/topics/subscriptions/rules",
               "apiVersion": "2024-01-01",
-              "name": "[format('{0}/{1}/{2}/{3}', format('{0}-sb-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 'DomainEvents', 'ai-review', 'EventTypeFilter')]",
+              "name": "[format('{0}/{1}/{2}/{3}', format('{0}-sb-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 'DomainEvents', 'ai-review', '$Default')]",
               "properties": {
                 "filterType": "SqlFilter",
                 "sqlFilter": {
@@ -1702,7 +1702,7 @@
             {
               "type": "Microsoft.ServiceBus/namespaces/topics/subscriptions/rules",
               "apiVersion": "2024-01-01",
-              "name": "[format('{0}/{1}/{2}/{3}', format('{0}-sb-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 'DomainEvents', 'workflow', 'EventTypeFilter')]",
+              "name": "[format('{0}/{1}/{2}/{3}', format('{0}-sb-{1}', parameters('resourcePrefix'), uniqueString(resourceGroup().id)), 'DomainEvents', 'workflow', '$Default')]",
               "properties": {
                 "filterType": "SqlFilter",
                 "sqlFilter": {

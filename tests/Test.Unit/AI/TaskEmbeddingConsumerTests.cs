@@ -2,9 +2,12 @@ using EF.AI.Testing;
 using EF.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using System.Text.RegularExpressions;
 using TaskFlow.Application.Contracts.Messaging;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Contracts.Search;
+using TaskFlow.Application.Contracts.Services;
+using TaskFlow.Application.MessageHandlers;
 using TaskFlow.Application.MessageHandlers.Consumers;
 using TaskFlow.Domain.Shared;
 using TaskFlow.Domain.Shared.Events;
@@ -71,7 +74,7 @@ public sealed class TaskEmbeddingConsumerTests
     }
 
     [TestMethod]
-    public async Task Consume_WhenDeletionRacesUpload_LeavesTheDeliveryRetryable()
+    public async Task Consume_WhenDeletionRacesUpload_RemovesTheDocumentInTheSameDelivery()
     {
         var ct = TestContext.CancellationToken;
         var id = Guid.CreateVersion7();
@@ -81,7 +84,6 @@ public sealed class TaskEmbeddingConsumerTests
         tasks.SetupSequence(repository => repository.GetSearchDocumentAsync(tenant, id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(document)
             .ReturnsAsync((TaskItemSearchDocument?)null)
-            .ReturnsAsync((TaskItemSearchDocument?)null)
             .ReturnsAsync((TaskItemSearchDocument?)null);
         var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
         search.Setup(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
@@ -89,10 +91,68 @@ public sealed class TaskEmbeddingConsumerTests
         var consumer = NewConsumer(tasks.Object, search.Object);
         var delivery = Envelope(new TaskItemCreatedEvent(id, tenant, "Task"));
 
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => consumer.HandleAsync(delivery, ct));
         await consumer.HandleAsync(delivery, ct);
 
+        search.Verify(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>()), Times.Once);
         search.Verify(service => service.RemoveTaskItemAsync(tenant, id.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task Consume_WhenOnlyAuditTimeChanges_CompletesWithOneUpload()
+    {
+        var ct = TestContext.CancellationToken;
+        var id = Guid.CreateVersion7();
+        var tenant = TestConstants.TenantId;
+        var document = new TaskItemSearchDocument { Id = id.ToString(), TenantId = tenant.ToString(), Title = "Task" };
+        var tasks = new Mock<ITaskItemRepositoryTrxn>(MockBehavior.Strict);
+        tasks.SetupSequence(repository => repository.GetSearchDocumentAsync(tenant, id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(document)
+            .ReturnsAsync(document with { LastUpdated = document.LastUpdated.AddSeconds(1) });
+        var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
+        search.Setup(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        await NewConsumer(tasks.Object, search.Object).HandleAsync(Envelope(new TaskItemCreatedEvent(id, tenant, "Task")), ct);
+
+        search.Verify(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    [DataRow("embedding", "embedding")]
+    [DataRow("projection", "projection")]
+    [DataRow("ai-review", "aiReview")]
+    [DataRow("workflow", "workflow")]
+    public void ServiceBusSubscriptionsMatchTheConsumer(string subscription, string ruleResource)
+    {
+        var inbox = new FakeInboxStore();
+        var metrics = new MessagingMetrics();
+        IntegrationEventConsumerBase consumer = subscription switch
+        {
+            "embedding" => NewConsumer(Mock.Of<ITaskItemRepositoryTrxn>(), Mock.Of<ITaskFlowSearchService>()),
+            "projection" => new TaskProjectionConsumer(inbox, Mock.Of<ITaskViewProjectionService>(), metrics,
+                NullLogger<TaskProjectionConsumer>.Instance),
+            "ai-review" => new TaskAiReviewConsumer(inbox, Mock.Of<IAiTaskReviewer>(), metrics,
+                NullLogger<TaskAiReviewConsumer>.Instance),
+            "workflow" => new TaskWorkflowConsumer(inbox, Mock.Of<IWorkflowTrigger>(), metrics,
+                NullLogger<TaskWorkflowConsumer>.Instance),
+            _ => throw new AssertFailedException($"Unexpected subscription {subscription}")
+        };
+        var handled = typeof(TaskItemCreatedEvent).Assembly.GetTypes()
+            .Where(type => typeof(ITenantDomainEvent).IsAssignableFrom(type) && consumer.Handles(type.Name))
+            .Select(type => type.Name).ToArray();
+        var appHost = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "Host", "Aspire", "AppHost", "AppHost.cs"));
+        var bicep = File.ReadAllText(Path.Combine(RepoRoot.Path, "infra", "modules", "service-bus.bicep"));
+        var localFilter = Regex.Match(appHost,
+            $"AddEventTypeSubscription\\(domainEventsTopic, \"{subscription}\",\\s*\\[(?<events>[^\\]]*)\\]");
+        var deployedRule = Regex.Match(bicep, $@"(?m)^resource {ruleResource}Rule\b[\s\S]*?^\}}");
+        var deployedFilter = Regex.Match(deployedRule.Value,
+            @"name: '\$Default'\s+properties: \{[\s\S]*?sqlExpression: '(?<events>[^\r\n]*)");
+
+        Assert.IsNotEmpty(handled);
+        CollectionAssert.AreEquivalent(handled, EventNames(localFilter));
+        CollectionAssert.AreEquivalent(handled, EventNames(deployedFilter));
+
+        static string[] EventNames(System.Text.RegularExpressions.Match filter) => Regex.Matches(filter.Groups["events"].Value, @"\b\w+Event\b")
+            .Select(match => match.Value).ToArray();
     }
 
     [TestMethod]
