@@ -41,7 +41,6 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership exceptions below is owned.
 
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived; refreshed by its own PR into that branch)
-- Held: `MessagePack`
 - Held: `typescript`
 - Held: `container image mongo`
 - Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.

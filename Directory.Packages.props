@@ -117,9 +117,6 @@
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
@@ -195,9 +192,6 @@
     <PackageVersion Include="Uno.Extensions.Reactive" Version="$(UnoExtensionsVersion)" />
   </ItemGroup>
   <ItemGroup Label="Security transitive overrides">
-    <!-- Held at 3.1.12: Infrastructure.Caching uses MessagePack for the D-048 cache serialization format.
-         Move when the owner releases the serializer hold. -->
-    <PackageVersion Include="MessagePack" Version="3.1.12" />
     <!-- Temporary exception: shared test packages resolve vulnerable SSH.NET transitives.
          Reason: direct reference lifts every affected transitive. Remove when the parents resolve a non-vulnerable release.
          Validate with the transitive vulnerability audit and the Test.Support consumers. -->
