@@ -49,6 +49,25 @@ public class CategoryApiServiceTests
         Assert.IsTrue(results[0].IsActive);
     }
 
+    [TestMethod]
+    public async Task MetadataIncludesInactiveCategoriesAndFiltersPickersBeyondTheFirstPage()
+    {
+        var ct = TestContext.CancellationToken;
+        for (var index = 0; index <= 100; index++)
+            await _service.CreateAsync(new CategoryModel { Name = $"Picker {index}", IsActive = true }, ct);
+        await _service.CreateAsync(new CategoryModel { Name = "Picker inactive", IsActive = false }, ct);
+
+        var all = await _service.SearchAsync(ct: ct);
+        var inactive = await _service.SearchAsync(isActive: false, ct: ct);
+        var results = await _service.SearchAsync(isActive: true, ct: ct);
+
+        Assert.HasCount(102, all.Where(category => category.Name.StartsWith("Picker ")).ToList());
+        Assert.AreEqual("Picker inactive", inactive.Single().Name);
+
+        Assert.HasCount(101, results.Where(category => category.Name.StartsWith("Picker ")).ToList());
+        Assert.IsTrue(results.All(category => category.IsActive));
+    }
+
     /// <summary>Creates returns mapped model used by the surrounding test cases.</summary>
     [TestMethod]
     public async Task CreateAsync_ReturnsMappedModel()

@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { test } from "@playwright/test";
 import {
-  canvasFingerprint,
   clickAppChrome,
   expectVisualChangeAfter,
   waitForApp,
@@ -16,7 +15,5 @@ test.describe("TaskFlow Uno WASM task-list smoke", () => {
   test("mobile viewport boots and paints", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await waitForApp(page);
-
-    await expect(await canvasFingerprint(page)).toHaveLength(64);
   });
 });

@@ -50,7 +50,7 @@ internal sealed class MobileTaskAppDriver
     }
 
     /// <summary>
-    /// Matches an exact exposed value. Uno 6.7 Skia maps AutomationProperties.HelpText to Android's
+    /// Matches an exact exposed value. Uno maps AutomationProperties.HelpText to Android's
     /// hint attribute because TextBox.Text is not projected to the UiAutomator text attribute.
     /// Remove the hint branch when Uno projects editable values through AccessibilityNodeInfo.Text.
     /// </summary>

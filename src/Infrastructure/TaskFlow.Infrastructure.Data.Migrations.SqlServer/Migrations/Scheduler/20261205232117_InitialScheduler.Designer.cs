@@ -12,15 +12,15 @@ using TaskFlow.Infrastructure.Data;
 namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.Scheduler;
 
 [DbContext(typeof(TaskFlowSchedulerDbContext))]
-[Migration("20261027182935_InitialScheduler")]
-partial class _20261027182935_InitialScheduler
+[Migration("20261205232117_InitialScheduler")]
+partial class _20261205232117_InitialScheduler
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0-rc.2.26504.105")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -89,7 +89,10 @@ partial class _20261027182935_InitialScheduler
                 b.HasIndex("LeaseToken")
                     .HasDatabaseName("IX_ScheduledJob_LeaseToken");
 
-                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "LeaseExpiresUtc")
+                b.HasIndex("JobName", "DeadLetteredAtUtc", "AvailableAtUtc", "Id")
+                    .HasDatabaseName("IX_ScheduledJob_Job");
+
+                b.HasIndex("DeadLetteredAtUtc", "AvailableAtUtc", "Id", "LeaseExpiresUtc", "AttemptCount", "JobName")
                     .HasDatabaseName("IX_ScheduledJob_Dispatch");
 
                 b.ToTable("ScheduledJob", "scheduler");
@@ -171,10 +174,10 @@ partial class _20261027182935_InitialScheduler
 
                 b.HasKey("Id");
 
-                b.HasIndex("FinishedUtc")
+                b.HasIndex("FinishedUtc", "Id")
                     .HasDatabaseName("IX_ScheduledJobRun_Finished");
 
-                b.HasIndex("JobName", "FinishedUtc")
+                b.HasIndex("JobName", "FinishedUtc", "Id")
                     .HasDatabaseName("IX_ScheduledJobRun_Job");
 
                 b.ToTable("ScheduledJobRun", "scheduler");

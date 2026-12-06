@@ -138,7 +138,7 @@ public sealed class WasmHostHttpContractTests
     [DataRow("br, gzip")]
     public async Task UnoConfig_RewrittenAfterTheManifest_IsServedFromDisk(string? acceptEncoding)
     {
-        using var response = await GetAsync($"/{PackageFolder}/uno-config.js", acceptEncoding);
+        using var response = await GetAsync("/uno-config.js", acceptEncoding);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual("text/javascript", response.Content.Headers.ContentType?.MediaType);
@@ -200,7 +200,7 @@ public sealed class WasmHostHttpContractTests
             """);
         File.WriteAllText(Path.Combine(package, "require.js"), "// require");
         File.WriteAllText(Path.Combine(package, "uno-bootstrap.css"), "/* bootstrap */");
-        var unoConfig = Path.Combine(package, "uno-config.js");
+        var unoConfig = Path.Combine(wwwroot, "uno-config.js");
         File.WriteAllText(unoConfig, "config.dotnet_js_filename = \"dotnet.build.js\";");
         File.WriteAllText(unoConfig + ".br", "stale-br");
         File.WriteAllText(unoConfig + ".gz", "stale-gzip");
@@ -233,7 +233,7 @@ public sealed class WasmHostHttpContractTests
         AddRoute("index.html", "text/html", fingerprinted: false, compressed: false);
         AddRoute($"{PackageFolder}/require.js", "text/javascript", fingerprinted: false, compressed: false);
         AddRoute($"{PackageFolder}/uno-bootstrap.css", "text/css", fingerprinted: false, compressed: false);
-        AddRoute($"{PackageFolder}/uno-config.js", "text/javascript", fingerprinted: false, compressed: true);
+        AddRoute("uno-config.js", "text/javascript", fingerprinted: false, compressed: true);
 
         File.WriteAllText(
             Path.Combine(dist, "TaskFlow.Uno.staticwebassets.endpoints.json"),

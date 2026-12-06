@@ -99,7 +99,7 @@ public sealed class MobileSmokeTests
         {
             try
             {
-                if (HasRenderedSurface(driver.PageSource, settings.Platform))
+                if (HasRenderedSurface(driver.PageSource))
                 {
                     return;
                 }
@@ -117,28 +117,7 @@ public sealed class MobileSmokeTests
             lastException);
     }
 
-    /// <summary>Verifies has rendered surface behavior and protects the expected test contract.</summary>
-    private static bool HasRenderedSurface(string pageSource, MobileTestPlatform platform)
-    {
-        if (string.IsNullOrWhiteSpace(pageSource))
-        {
-            return false;
-        }
-
-        if (pageSource.Contains("TaskFlow", StringComparison.OrdinalIgnoreCase)
-            || pageSource.Contains("Create new task", StringComparison.OrdinalIgnoreCase)
-            || pageSource.Contains("UnoSK", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return platform switch
-        {
-            MobileTestPlatform.Android => pageSource.Contains("com.taskflow.uno", StringComparison.OrdinalIgnoreCase)
-                || pageSource.Contains("android.widget.FrameLayout", StringComparison.OrdinalIgnoreCase),
-            MobileTestPlatform.Ios => pageSource.Contains("XCUIElementTypeApplication", StringComparison.OrdinalIgnoreCase)
-                || pageSource.Contains("com.taskflow.uno", StringComparison.OrdinalIgnoreCase),
-            _ => false
-        };
-    }
+    /// <summary>The New Task command is on every size of the main page, so its label proves the app drew its UI.</summary>
+    private static bool HasRenderedSurface(string pageSource) =>
+        pageSource.Contains(PageObjects.ShellScreen.NewTaskButtonId, StringComparison.Ordinal);
 }

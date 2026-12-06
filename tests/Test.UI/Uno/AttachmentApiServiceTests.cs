@@ -42,12 +42,14 @@ public class AttachmentApiServiceTests
     [TestMethod]
     public async Task SearchAsync_ReturnsMappedModels()
     {
-        var results = await _service.SearchAsync(ct: TestContext.CancellationToken);
+        var ownerId = Guid.Parse("33333333-3333-3333-3333-111111111111");
+        var results = await _service.SearchAsync(ownerId, "TaskItem", TestContext.CancellationToken);
 
         Assert.IsNotEmpty(results);
         Assert.AreEqual("design.pdf", results[0].FileName);
         Assert.AreEqual("application/pdf", results[0].ContentType);
         Assert.AreEqual(4096, results[0].FileSizeBytes);
+        Assert.AreEqual(ownerId, results[0].OwnerId);
     }
 
     /// <summary>Verifies get returns mapped model behavior and protects the expected test contract.</summary>

@@ -132,7 +132,9 @@ function TaskEditorContent({ initialTask, isCreate, routeId }: TaskEditorContent
     },
   })
 
-  const categories = metadataQuery.data?.categories ?? []
+  const categories = (metadataQuery.data?.categories ?? []).filter(
+    (category) => category.isActive || category.id === form.categoryId || category.id === initialTask.categoryId,
+  )
   const selectedCategory = categories.find((category) => category.id === form.categoryId)
   const checklist = form.checklistItems ?? []
   const comments = form.comments ?? []
@@ -351,18 +353,27 @@ function TaskEditorContent({ initialTask, isCreate, routeId }: TaskEditorContent
                     value={dueDate}
                   />
                   <TextField
+                    disabled={metadataQuery.isPending}
                     label="Category"
                     onChange={(event) => setField('categoryId', event.target.value || null)}
                     select
                     value={form.categoryId ?? ''}
                   >
                     <MenuItem value="">None</MenuItem>
+                    {form.categoryId && !selectedCategory && (
+                      <MenuItem disabled value={form.categoryId}>
+                        {metadataQuery.isPending ? 'Loading category' : 'Category unavailable'}
+                      </MenuItem>
+                    )}
                     {categories.map((category) => (
                       <MenuItem key={category.id ?? category.name} value={category.id ?? ''}>
                         {category.name}
                       </MenuItem>
                     ))}
                   </TextField>
+                  {metadataQuery.isError ? (
+                    <ErrorState error={metadataQuery.error} onRetry={() => void metadataQuery.refetch()} />
+                  ) : null}
                   <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
                     <TextField
                       label="Est. Effort"

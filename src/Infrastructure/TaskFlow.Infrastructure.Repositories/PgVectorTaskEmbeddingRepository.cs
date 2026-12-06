@@ -24,21 +24,6 @@ public sealed class PgVectorTaskEmbeddingRepository(TaskFlowDbContextTrxn write,
     : RepositoryBase<TaskFlowDbContextTrxn, string, Guid?>(write), ITaskEmbeddingRepository
 {
     /// <inheritdoc />
-    public async Task<TaskEmbeddingSource?> GetSourceAsync(
-        Guid tenantId, Guid taskItemId, CancellationToken ct = default)
-    {
-        var id = TaskItemId.From(taskItemId);
-        var tenant = TenantId.From(tenantId);
-
-        // Two scalar columns, no aggregate graph: the embedding only ever sees the text.
-        return await read.Set<TaskItem>().AsNoTracking()
-            .Where(t => t.Id == id && t.TenantId == tenant)
-            .Select(t => new TaskEmbeddingSource(t.Title, t.Description))
-            .FirstOrDefaultAsync(ct)
-            .ConfigureAwait(ConfigureAwaitOptions.None);
-    }
-
-    /// <inheritdoc />
     public Task UpsertAsync(
         Guid tenantId,
         Guid taskItemId,

@@ -1,9 +1,13 @@
 using EF.Common.Contracts;
+using EF.Data.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using TaskFlow.Application.Models;
 using TaskFlow.Application.Models.Paging;
+using TaskFlow.Infrastructure.Data;
+using Test.Support.Builders;
 
 namespace Test.Endpoints;
 
@@ -62,31 +66,37 @@ public class TaskFlowReadEndpointTests
     [DataRow(EndpointStyles.Service)]
     [DataRow(EndpointStyles.Cqrs)]
     [TestMethod]
-    public async Task Given_SeededMetadata_When_GetTaskMetadata_Then_ReturnsCategoriesAndTags(string style)
+    public async Task Given_SeededMetadata_When_GetTaskMetadata_Then_ReturnsOwnCategoriesIncludingInactiveAndOwnTags(string style)
     {
         EndpointStyles.SkipWhenStyleForced();
-        using var client = _fixture.CreateClient(style);
+        await using var factory = new CustomApiFactory(style, allTenantRequests: true);
+        using var client = factory.CreateClient();
 
-        var categoryName = $"MetaCat-{Guid.NewGuid():N}";
-        using var category = await client.PostAsJsonAsync("/api/v1/categories",
-            new DefaultRequest<CategoryDto> { Item = new CategoryDto { Name = categoryName, IsActive = true } },
-            cancellationToken: TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.Created, category.StatusCode);
-
-        var tagName = $"metatag-{Guid.NewGuid():N}";
-        using var tag = await client.PostAsJsonAsync("/api/v1/tags",
-            new DefaultRequest<TagDto> { Item = new TagDto { Name = tagName } },
-            cancellationToken: TestContext.CancellationToken);
-        Assert.AreEqual(HttpStatusCode.Created, tag.StatusCode);
+        const string categoryName = "Inactive category";
+        const string tagName = "Own tag";
+        const string foreignName = "Foreign metadata";
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var foreignTenant = Guid.CreateVersion7();
+            var db = scope.ServiceProvider.GetRequiredService<TaskFlowDbContextTrxn>();
+            var inactive = new CategoryBuilder().WithName(categoryName).Build();
+            Assert.IsTrue(inactive.Update(isActive: false).IsSuccess);
+            db.Categories.Add(inactive);
+            db.Categories.Add(new CategoryBuilder().WithTenantId(foreignTenant).WithName(foreignName).Build());
+            db.Tags.Add(new TagBuilder().WithName(tagName).Build());
+            db.Tags.Add(new TagBuilder().WithTenantId(foreignTenant).WithName(foreignName).Build());
+            await db.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: TestContext.CancellationToken);
+        }
 
         using var response = await client.GetAsync("/api/v1/task-metadata", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
-        Assert.Contains(e => e.GetProperty("name").GetString() == categoryName,
-            doc.RootElement.GetProperty("categories").EnumerateArray());
-        Assert.Contains(e => e.GetProperty("name").GetString() == tagName,
-            doc.RootElement.GetProperty("tags").EnumerateArray());
+        var categoryRow = doc.RootElement.GetProperty("categories").EnumerateArray().Single();
+        Assert.AreEqual(categoryName, categoryRow.GetProperty("name").GetString());
+        Assert.IsFalse(categoryRow.GetProperty("isActive").GetBoolean());
+        var tagRow = doc.RootElement.GetProperty("tags").EnumerateArray().Single();
+        Assert.AreEqual(tagName, tagRow.GetProperty("name").GetString());
     }
 
     /// <summary>Verifies the export streams one JSON object per line and covers rows past the first batch.</summary>

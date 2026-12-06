@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Test.Unit.Infrastructure;
 
 /// <summary>
@@ -165,32 +167,32 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(workflow, "Remove COMPOSE_PROFILES from .env.base; it is derived from provider settings.");
         Assert.AreEqual(
             2,
-            System.Text.RegularExpressions.Regex.Matches(workflow, @"^\s+compose_profiles=mongo\r?$", System.Text.RegularExpressions.RegexOptions.Multiline).Count,
+            Regex.Matches(workflow, @"^\s+compose_profiles=mongo\r?$", RegexOptions.Multiline).Count,
             "deploy and rollback must derive the Mongo profile");
         Assert.AreEqual(
             2,
-            System.Text.RegularExpressions.Regex.Matches(workflow, @"^\s+compose_profiles=pooler\r?$", System.Text.RegularExpressions.RegexOptions.Multiline).Count,
+            Regex.Matches(workflow, @"^\s+compose_profiles=pooler\r?$", RegexOptions.Multiline).Count,
             "deploy and rollback must derive the PgBouncer profile");
         Assert.AreEqual(
             2,
-            System.Text.RegularExpressions.Regex.Matches(
+            Regex.Matches(
                 workflow,
-                System.Text.RegularExpressions.Regex.Escape("compose_profiles=\\\"\\${compose_profiles},pooler\\\"")).Count,
+                Regex.Escape("compose_profiles=\\\"\\${compose_profiles},pooler\\\"")).Count,
             "deploy and rollback must combine Mongo and PgBouncer profiles");
         Assert.AreEqual(
             2,
-            System.Text.RegularExpressions.Regex.Matches(
+            Regex.Matches(
                 workflow,
-                System.Text.RegularExpressions.Regex.Escape("grep -qx 'ReadModel__Provider=PostgreSqlJsonb' .env.base")).Count,
+                Regex.Escape("grep -qx 'ReadModel__Provider=PostgreSqlJsonb' .env.base")).Count,
             "deploy and rollback must leave JSONB profile-free");
         Assert.IsFalse(
-            System.Text.RegularExpressions.Regex.IsMatch(workflow, @"ReadModel__Provider[^\r\n]*Relational"),
+            Regex.IsMatch(workflow, @"ReadModel__Provider[^\r\n]*Relational"),
             "Relational is not a read-model provider");
         Assert.AreEqual(
             2,
-            System.Text.RegularExpressions.Regex.Matches(
+            Regex.Matches(
                 workflow,
-                System.Text.RegularExpressions.Regex.Escape("ReadModel__Provider must be PostgreSqlJsonb or MongoDb.")).Count,
+                Regex.Escape("ReadModel__Provider must be PostgreSqlJsonb or MongoDb.")).Count,
             "deploy and rollback must reject every other read-model value");
         StringAssert.Contains(workflow, "Database__PostgreSql__PoolerMode must be empty, None, or Transaction.");
         StringAssert.Contains(workflow, "${COMPOSE} config -q");
@@ -325,7 +327,7 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(fullJob, "docker info | Out-Null");
         StringAssert.Contains(fullJob, "Docker runtime is required for complete lane acceptance.");
         Assert.IsTrue(
-            System.Text.RegularExpressions.Regex.IsMatch(
+            Regex.IsMatch(
                 fullJob,
                 @"docker info \| Out-Null\r?\n\s+if \(\$LASTEXITCODE -ne 0\)"),
             "Docker failure must be checked before any later command can replace LASTEXITCODE.");
@@ -335,19 +337,19 @@ public sealed class DeploymentWorkflowContractTests
         Assert.IsFalse(fullJob.Contains("dotnet workload install wasm-tools aspire", StringComparison.Ordinal),
             ".NET 10 Aspire is package-based and has no workload ID.");
         Assert.IsTrue(
-            System.Text.RegularExpressions.Regex.IsMatch(
+            Regex.IsMatch(
                 fullJob,
                 "^\\s+dotnet workload install wasm-tools\\s*$",
-                System.Text.RegularExpressions.RegexOptions.Multiline),
+                RegexOptions.Multiline),
             "The hosted runner starts without wasm-tools, so the job installs it (this public repo has no self-hosted runner).");
         StringAssert.Contains(fullJob, "$azureSelected = \"${{ inputs.lane }}\" -in @(\"both\", \"Azure\")");
         StringAssert.Contains(fullJob, "if ($azureSelected -and -not (Get-Command func");
 
         Assert.IsFalse(
-            System.Text.RegularExpressions.Regex.IsMatch(
+            Regex.IsMatch(
                 workflow,
                 @"dotnet workload install[^\r\n]*\baspire\b",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+                RegexOptions.IgnoreCase),
             ".NET 10 Aspire is package-based; no CI job may try to install an Aspire workload.");
         StringAssert.Contains(workflow, "run: dotnet workload install wasm-tools");
 
@@ -384,17 +386,17 @@ public sealed class DeploymentWorkflowContractTests
         // PR runs are the merge gate and both deploy workflows are workflow_dispatch only, so a main-push
         // run of ci.yml would only re-test the identical tree the PR run already verified. Anchored at line
         // start (not a fixed-indentation substring) so a reflowed "on:" block still gets checked correctly.
-        const System.Text.RegularExpressions.RegexOptions Multiline = System.Text.RegularExpressions.RegexOptions.Multiline;
+        const RegexOptions Multiline = RegexOptions.Multiline;
         Assert.IsFalse(
-            System.Text.RegularExpressions.Regex.IsMatch(workflow, @"^\s*push:\s*$", Multiline),
+            Regex.IsMatch(workflow, @"^\s*push:\s*$", Multiline),
             "ci.yml must not run on push");
         Assert.IsTrue(
-            System.Text.RegularExpressions.Regex.IsMatch(workflow, @"^\s*pull_request:\s*$", Multiline));
+            Regex.IsMatch(workflow, @"^\s*pull_request:\s*$", Multiline));
         Assert.IsFalse(
-            System.Text.RegularExpressions.Regex.IsMatch(workflow, @"^\s*schedule:\s*$", Multiline),
+            Regex.IsMatch(workflow, @"^\s*schedule:\s*$", Multiline),
             "ci.yml must not spend Actions minutes on scheduled runs.");
         Assert.IsTrue(
-            System.Text.RegularExpressions.Regex.IsMatch(workflow, @"^\s*workflow_dispatch:\s*$", Multiline));
+            Regex.IsMatch(workflow, @"^\s*workflow_dispatch:\s*$", Multiline));
 
         // Uno.Sdk conditions implicit package references (DevServer, HotDesign, MCP) on Optimize: a Debug restore
         // followed by a Release --no-restore build fails with UNOB0019, so every restore names the Release configuration.
@@ -574,10 +576,10 @@ public sealed class DeploymentWorkflowContractTests
         foreach (var internalNetwork in new[] { "app", "data", "cache", "telemetry" })
         {
             Assert.IsTrue(
-                System.Text.RegularExpressions.Regex.IsMatch(
+                Regex.IsMatch(
                     compose,
                     $"^  {internalNetwork}:\\r?$\\n    driver: bridge\\r?$\\n    internal: true\\r?$",
-                    System.Text.RegularExpressions.RegexOptions.Multiline),
+                    RegexOptions.Multiline),
                 internalNetwork);
         }
         var caddy = ServiceBlock(compose, "caddy").Text;
@@ -604,8 +606,8 @@ public sealed class DeploymentWorkflowContractTests
         Assert.IsFalse(scheduler.Contains("      - edge", StringComparison.Ordinal));
 
         // Only caddy publishes to the outside world; the one other mapping is OpenObserve on loopback.
-        var published = System.Text.RegularExpressions.Regex
-            .Matches(compose, "^\\s+- \"(?<map>[0-9.:]+)\"\\s*$", System.Text.RegularExpressions.RegexOptions.Multiline)
+        var published = Regex
+            .Matches(compose, "^\\s+- \"(?<map>[0-9.:]+)\"\\s*$", RegexOptions.Multiline)
             .Select(match => match.Groups["map"].Value)
             .ToArray();
         CollectionAssert.AreEquivalent(new[] { "80:80", "443:443", "127.0.0.1:5080:5080" }, published);
@@ -663,7 +665,7 @@ public sealed class DeploymentWorkflowContractTests
             ("PostgreSqlRepository", "pgvector/pgvector", "PostgreSqlTag", "0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a", "PostgreSql", "image: pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a"),
             ("RabbitMqRepository", "rabbitmq", "RabbitMqTag", "4.3.6-management@sha256:5935b8b172f3351664b7f1610a109b3c883cec000bebeeca894d1719d18ffc76", "RabbitMq", "image: rabbitmq:4.3.6-management@sha256:5935b8b172f3351664b7f1610a109b3c883cec000bebeeca894d1719d18ffc76"),
             ("SeaweedFsRepository", "chrislusf/seaweedfs", "SeaweedFsTag", "4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882", "SeaweedFs", "image: chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882"),
-            ("MongoDbRepository", "mongo", "MongoDbTag", "8.3.11@sha256:2609aaf7a1abbff404101af896e05f243d22be742471ed857b50b9ce0270fdbd", "MongoDb", "image: mongo:8.3.11@sha256:2609aaf7a1abbff404101af896e05f243d22be742471ed857b50b9ce0270fdbd"),
+            ("MongoDbRepository", "mongo", "MongoDbTag", "8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa", "MongoDb", "image: mongo:8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa"),
             ("RedisRepository", "redis", "RedisTag", "8.8.2@sha256:37227fff5638322f4ebea25d6d0dc3ee50848604e82b81426f11507b3ec7d2cc", "Redis", "image: redis:8.8.2@sha256:37227fff5638322f4ebea25d6d0dc3ee50848604e82b81426f11507b3ec7d2cc")
         })
         {
@@ -800,10 +802,10 @@ public sealed class DeploymentWorkflowContractTests
             StringAssert.Contains(s3Site, "health_port 9333", name);
             StringAssert.Contains(s3Site, "health_uri /cluster/healthz", name);
             Assert.IsFalse(
-                System.Text.RegularExpressions.Regex.IsMatch(
+                Regex.IsMatch(
                     s3Site,
                     @"^\s*health_uri\s+/$",
-                    System.Text.RegularExpressions.RegexOptions.Multiline),
+                    RegexOptions.Multiline),
                 $"{name} must not probe authenticated S3 root without SigV4.");
         }
     }
@@ -920,11 +922,13 @@ public sealed class DeploymentWorkflowContractTests
         var nginxConfig = File.ReadAllText(RepoRoot.Combine("deploy", "compose", "static", "default.conf"));
         StringAssert.Contains(nginxConfig, "alias /var/cache/nginx/app-config/app-config.json;");
         // Same contract the dev WasmHost enforces: a missing asset is a 404 (not index.html as 200 text/html),
-        // and the shell is revalidated so a redeploy is not masked by a stale cached index.
+        // and the files that keep their address across deploys are revalidated, so a redeploy is not masked by a stale copy.
         StringAssert.Contains(nginxConfig, @"location ~ \.[^/]+$ {");
         StringAssert.Contains(nginxConfig, "try_files $uri =404;");
-        StringAssert.Contains(nginxConfig, "location = /index.html {");
-        StringAssert.Contains(nginxConfig, "add_header Cache-Control \"no-cache\" always;");
+        foreach (var path in new[] { "/index.html", "/uno-config.js" })
+        {
+            StringAssert.Matches(nginxConfig, new Regex($$"""location = {{Regex.Escape(path)}} \{[^}]*add_header Cache-Control "no-cache" always;"""));
+        }
 
         var bootstrap = File.ReadAllText(RepoRoot.Combine("infra", "scripts", "bootstrap.ps1"));
         Assert.IsFalse(bootstrap.Contains("--template-file \"$PSScriptRoot/../main.bicep\"", StringComparison.Ordinal));
@@ -1036,10 +1040,10 @@ public sealed class DeploymentWorkflowContractTests
             // An export counts only when the restore runs in the same RUN instruction after it.
             var exportAt = content.IndexOf($"export {setter}", StringComparison.Ordinal);
             var restoreAt = exportAt < 0 ? -1 : content.IndexOf("dotnet restore", exportAt, StringComparison.Ordinal);
-            var exported = restoreAt > 0 && !System.Text.RegularExpressions.Regex.IsMatch(
+            var exported = restoreAt > 0 && !Regex.IsMatch(
                 content[exportAt..restoreAt], @"\n\s*RUN\s");
-            var envOnRestore = System.Text.RegularExpressions.Regex.IsMatch(
-                content, $@"env {System.Text.RegularExpressions.Regex.Escape(setter)} \\\r?\n\s+dotnet restore [^\r\n]*[^\\\r\n]\r?\n");
+            var envOnRestore = Regex.IsMatch(
+                content, $@"env {Regex.Escape(setter)} \\\r?\n\s+dotnet restore [^\r\n]*[^\\\r\n]\r?\n");
             Assert.IsTrue(exported || envOnRestore, dockerfile);
         }
     }
@@ -1083,17 +1087,17 @@ public sealed class DeploymentWorkflowContractTests
     /// </summary>
     private readonly record struct ComposeService(string Text)
     {
-        public IEnumerable<string> Ports() => System.Text.RegularExpressions.Regex
-            .Matches(Text, "^\\s+- \"(?<map>[0-9.:]+)\"\\s*$", System.Text.RegularExpressions.RegexOptions.Multiline)
+        public IEnumerable<string> Ports() => Regex
+            .Matches(Text, "^\\s+- \"(?<map>[0-9.:]+)\"\\s*$", RegexOptions.Multiline)
             .Select(match => match.Groups["map"].Value);
     }
 
     private static ComposeService ServiceBlock(string compose, string name)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(
+        var match = Regex.Match(
             compose,
             $"^  {name}:\\r?$\\n(?<body>(?:^(?:    .*|\\s*)\\r?$\\n?)*)",
-            System.Text.RegularExpressions.RegexOptions.Multiline);
+            RegexOptions.Multiline);
         Assert.IsTrue(match.Success, $"Service '{name}' not found as a top-level compose service.");
         return new ComposeService(match.Groups["body"].Value);
     }

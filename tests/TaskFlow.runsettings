@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <TestRunParameters>
+    <Parameter name="TASKFLOW_MOBILE_TESTS_ENABLED" value="false" />
+  </TestRunParameters>
+</RunSettings>

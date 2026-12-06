@@ -24,6 +24,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Test.Unit" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     <EmbeddedResource Include="Agents\Prompts\TaskAssistant.system-prompt.txt" />
   </ItemGroup>
 

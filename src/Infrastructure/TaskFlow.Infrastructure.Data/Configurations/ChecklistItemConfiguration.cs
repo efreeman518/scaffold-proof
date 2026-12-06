@@ -17,7 +17,7 @@ public class ChecklistItemConfiguration : TenantEntityTypeConfiguration<Checklis
 
         builder.Property(e => e.Title).HasMaxLength(200).IsRequired();
 
-        builder.HasIndex(e => new { e.TenantId, e.TaskItemId, e.Id })
-            .HasDatabaseName("IX_ChecklistItem_TenantId_TaskItemId_Id");
+        builder.HasIndex(e => new { e.TenantId, e.TaskItemId, e.SortOrder, e.Id })
+            .HasDatabaseName("IX_ChecklistItem_TenantId_TaskItemId_SortOrder_Id");
     }
 }

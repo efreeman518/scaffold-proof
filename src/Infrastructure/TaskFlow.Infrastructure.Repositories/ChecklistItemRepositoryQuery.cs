@@ -1,6 +1,7 @@
 using EF.Common.Contracts;
 using EF.Data;
 using EF.Data.Contracts;
+using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Mappers;
 using TaskFlow.Application.Models;
@@ -27,7 +28,11 @@ public class ChecklistItemRepositoryQuery(TaskFlowDbContextQuery db)
     /// <summary>Searches search checklist items and returns filtered results for callers.</summary>
     public async Task<PagedResponse<ChecklistItemDto>> SearchChecklistItemsAsync(SearchRequest<ChecklistItemSearchFilter> request, bool includeTotal = false, CancellationToken ct = default)
     {
-        var q = DB.Set<ChecklistItem>().ComposeIQueryable(false);
+        var filter = request.Filter!;
+        var tenantId = TenantId.From(SearchScope.RequireTenant(filter.TenantId, DB.TenantId));
+        var q = DB.Set<ChecklistItem>().ComposeIQueryable(false).Where(e => e.TenantId == tenantId);
+        var taskItemId = TaskItemId.From(filter.TaskItemId!.Value);
+        q = q.Where(e => e.TaskItemId == taskItemId);
 
         // ordering
         if (request.Sorts?.Any() ?? false)
@@ -39,32 +44,12 @@ public class ChecklistItemRepositoryQuery(TaskFlowDbContextQuery db)
             q = q.OrderBy(e => e.SortOrder).ThenBy(e => e.Id);
         }
 
-        // filtering
-        var filter = request.Filter;
-        if (filter is not null)
-        {
-            var searchTerm = filter.SearchTerm?.Trim();
-            if (!string.IsNullOrWhiteSpace(searchTerm))
-                q = q.Where(e => e.Title.Contains(searchTerm));
+        var searchTerm = filter.SearchTerm?.Trim();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            q = q.Where(e => e.Title.Contains(searchTerm));
 
-            if (filter.TaskItemId.HasValue)
-            {
-                var taskItemId = TaskItemId.From(filter.TaskItemId.Value);
-                q = q.Where(e => e.TaskItemId == taskItemId);
-            }
-
-            if (filter.IsCompleted.HasValue)
-            {
-                var isCompleted = filter.IsCompleted.Value;
-                q = q.Where(e => e.IsCompleted == isCompleted);
-            }
-
-            if (filter.TenantId.HasValue)
-            {
-                var tenantId = TenantId.From(filter.TenantId.Value);
-                q = q.Where(e => e.TenantId == tenantId);
-            }
-        }
+        if (filter.IsCompleted is bool isCompleted)
+            q = q.Where(e => e.IsCompleted == isCompleted);
 
         (var data, var total) = await q.QueryPageProjectionAsync(ChecklistItemMapper.Projection,
             pageSize: request.PageSize, pageIndex: Math.Max(1, request.PageIndex),

@@ -6,10 +6,12 @@
 
   <ItemGroup>
     <PackageReference Include="MSTest" />
+    <PackageReference Include="EF.AI.Testing" />
     <PackageReference Include="Aspire.Hosting.Testing" />
     <PackageReference Include="Aspire.Hosting.Azure.Storage" />
     <PackageReference Include="Azure.Data.Tables" />
     <PackageReference Include="Azure.Messaging.ServiceBus" />
+    <PackageReference Include="Azure.ResourceManager" />
     <PackageReference Include="OpenAI" PrivateAssets="all" />
     <PackageReference Include="EF.IntegrationTesting" />
     <PackageReference Include="EF.IntegrationTesting.Aspire" />

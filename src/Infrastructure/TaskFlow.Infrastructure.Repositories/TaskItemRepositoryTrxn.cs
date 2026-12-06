@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using System.Linq.Expressions;
 using TaskFlow.Application.Contracts.Repositories;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Application.Models;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
@@ -20,6 +21,13 @@ namespace TaskFlow.Infrastructure.Repositories;
 public class TaskItemRepositoryTrxn(TaskFlowDbContextTrxn db)
     : TaskFlowRepositoryTrxn<TaskItem, TaskItemId>(db), ITaskItemRepositoryTrxn
 {
+    /// <inheritdoc />
+    public void DeleteTaskItem(TaskItem task)
+    {
+        task.RecordDeletion();
+        Delete(task);
+    }
+
     /// <summary>Loads requested data and maps missing records to the expected response.</summary>
     public async Task<TaskItem?> GetTaskItemAsync(TaskItemId id, bool inclChildren = true, CancellationToken ct = default)
     {
@@ -43,6 +51,19 @@ public class TaskItemRepositoryTrxn(TaskFlowDbContextTrxn db)
             includes: [.. includesList],
             cancellationToken: ct
         ).ConfigureAwait(ConfigureAwaitOptions.None);
+    }
+
+    /// <inheritdoc />
+    public Task<TaskItemSearchDocument?> GetSearchDocumentAsync(Guid tenantId, Guid taskItemId, CancellationToken ct = default)
+    {
+        var id = TaskItemId.From(taskItemId);
+        var tenant = TenantId.From(tenantId);
+
+        // An event can reach the consumer before the replica has seen the write.
+        return DB.Set<TaskItem>().AsNoTracking()
+            .Where(task => task.Id == id && task.TenantId == tenant)
+            .Select(TaskItemSearchProjection.Document)
+            .FirstOrDefaultAsync(ct);
     }
 
     // Single-child tracked loads for the lean child-mutation path. Each filters on the owning

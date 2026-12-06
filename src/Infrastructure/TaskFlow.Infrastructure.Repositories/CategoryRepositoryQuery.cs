@@ -4,6 +4,7 @@ using EF.Data.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using System.Linq.Expressions;
+using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Mappers;
 using TaskFlow.Application.Models;
@@ -35,12 +36,10 @@ public class CategoryRepositoryQuery(TaskFlowDbContextQuery db)
     }
 
     /// <inheritdoc />
-    // Metadata list for pickers: active categories only, hard-capped so a tenant with a runaway
-    // category tree cannot turn /task-metadata into an unbounded read.
-    public async Task<IReadOnlyList<CategoryDto>> GetActiveCategoriesAsync(int max, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(Guid tenantId, int max, CancellationToken ct = default) =>
         await DB.Set<Category>()
             .AsNoTracking()
-            .Where(c => c.IsActive)
+            .Where(c => c.TenantId == TenantId.From(tenantId))
             .OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ThenBy(c => c.Id)
             .Take(max)
             .Select(CategoryMapper.Projection)
@@ -50,7 +49,9 @@ public class CategoryRepositoryQuery(TaskFlowDbContextQuery db)
     /// <summary>Searches search categories and returns filtered results for callers.</summary>
     public async Task<PagedResponse<CategoryDto>> SearchCategoriesAsync(SearchRequest<CategorySearchFilter> request, bool includeTotal = false, CancellationToken ct = default)
     {
-        var q = DB.Set<Category>().ComposeIQueryable(false);
+        var filter = request.Filter;
+        var tenantId = TenantId.From(SearchScope.RequireTenant(filter?.TenantId, DB.TenantId));
+        var q = DB.Set<Category>().ComposeIQueryable(false).Where(e => e.TenantId == tenantId);
 
         // ordering
         if (request.Sorts?.Any() ?? false)
@@ -62,31 +63,17 @@ public class CategoryRepositoryQuery(TaskFlowDbContextQuery db)
             q = q.OrderBy(e => e.SortOrder).ThenBy(e => e.Name).ThenBy(e => e.Id);
         }
 
-        // filtering
-        var filter = request.Filter;
-        if (filter is not null)
+        var searchTerm = filter?.SearchTerm?.Trim();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            q = q.Where(e => e.Name.Contains(searchTerm));
+
+        if (filter?.IsActive is bool isActive)
+            q = q.Where(e => e.IsActive == isActive);
+
+        if (filter?.ParentCategoryId is Guid parentId)
         {
-            var searchTerm = filter.SearchTerm?.Trim();
-            if (!string.IsNullOrWhiteSpace(searchTerm))
-                q = q.Where(e => e.Name.Contains(searchTerm));
-
-            if (filter.IsActive.HasValue)
-            {
-                var isActive = filter.IsActive.Value;
-                q = q.Where(e => e.IsActive == isActive);
-            }
-
-            if (filter.ParentCategoryId.HasValue)
-            {
-                var parentCategoryId = CategoryId.From(filter.ParentCategoryId.Value);
-                q = q.Where(e => e.ParentCategoryId == parentCategoryId);
-            }
-
-            if (filter.TenantId.HasValue)
-            {
-                var tenantId = TenantId.From(filter.TenantId.Value);
-                q = q.Where(e => e.TenantId == tenantId);
-            }
+            var parentCategoryId = CategoryId.From(parentId);
+            q = q.Where(e => e.ParentCategoryId == parentCategoryId);
         }
 
         (var data, var total) = await q.QueryPageProjectionAsync(CategoryMapper.Projection,

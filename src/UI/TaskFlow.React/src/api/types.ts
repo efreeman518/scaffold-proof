@@ -261,7 +261,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Search Comments with paging, filters, and sorts */
+        /**
+         * Search Comments with paging, filters, and sorts
+         * @description Requires filter.taskItemId. The default order is ascending by ID.
+         */
         post: {
             parameters: {
                 query?: {
@@ -381,7 +384,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Search ChecklistItems with paging, filters, and sorts */
+        /**
+         * Search ChecklistItems with paging, filters, and sorts
+         * @description Requires filter.taskItemId. The default order is ascending by sort order and ID.
+         */
         post: {
             parameters: {
                 query?: {
@@ -501,7 +507,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Search Attachments with paging, filters, and sorts */
+        /**
+         * Search Attachments with paging, filters, and sorts
+         * @description Requires filter.ownerType and filter.ownerId. The default order is ascending by ID.
+         */
         post: operations["SearchAttachments"];
         delete?: never;
         options?: never;
@@ -821,9 +830,9 @@ export interface components {
         /** @enum {unknown} */
         AttachmentOwnerType: "TaskItem" | "Comment";
         AttachmentSearchFilter: {
-            ownerType?: null | components["schemas"]["AttachmentOwnerType"];
+            ownerType: null | components["schemas"]["AttachmentOwnerType"];
             /** Format: uuid */
-            ownerId?: null | string;
+            ownerId: null | string;
             contentTypes?: null | string[];
             searchTerm?: null | string;
             /** Format: uuid */
@@ -870,7 +879,7 @@ export interface components {
         };
         ChecklistItemSearchFilter: {
             /** Format: uuid */
-            taskItemId?: null | string;
+            taskItemId: null | string;
             isCompleted?: null | boolean;
             searchTerm?: null | string;
             /** Format: uuid */
@@ -890,7 +899,7 @@ export interface components {
         };
         CommentSearchFilter: {
             /** Format: uuid */
-            taskItemId?: null | string;
+            taskItemId: null | string;
             searchTerm?: null | string;
             /** Format: uuid */
             tenantId?: null | string;
@@ -990,9 +999,17 @@ export interface components {
             pageIndex?: number | string;
             /**
              * Format: int32
-             * @description Total number of items across all pages (used to calculate page count).
+             * @description Total number of items across all pages (used to calculate page count), in one of three states: exact (the
+             *     default); `-1` when the query did not count (`includeTotal: false`); or, when
+             *     bool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.
              */
             total?: number | string;
+            /**
+             * @description True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the
+             *     cap, a lower bound ("1,000+"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total
+             *     is exact or `-1` (not counted).
+             */
+            totalIsLowerBound?: boolean;
             /** @description Items on the current page. */
             data?: components["schemas"]["AttachmentDto"][];
         };
@@ -1013,9 +1030,17 @@ export interface components {
             pageIndex?: number | string;
             /**
              * Format: int32
-             * @description Total number of items across all pages (used to calculate page count).
+             * @description Total number of items across all pages (used to calculate page count), in one of three states: exact (the
+             *     default); `-1` when the query did not count (`includeTotal: false`); or, when
+             *     bool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.
              */
             total?: number | string;
+            /**
+             * @description True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the
+             *     cap, a lower bound ("1,000+"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total
+             *     is exact or `-1` (not counted).
+             */
+            totalIsLowerBound?: boolean;
             /** @description Items on the current page. */
             data?: components["schemas"]["CategoryDto"][];
         };
@@ -1036,9 +1061,17 @@ export interface components {
             pageIndex?: number | string;
             /**
              * Format: int32
-             * @description Total number of items across all pages (used to calculate page count).
+             * @description Total number of items across all pages (used to calculate page count), in one of three states: exact (the
+             *     default); `-1` when the query did not count (`includeTotal: false`); or, when
+             *     bool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.
              */
             total?: number | string;
+            /**
+             * @description True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the
+             *     cap, a lower bound ("1,000+"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total
+             *     is exact or `-1` (not counted).
+             */
+            totalIsLowerBound?: boolean;
             /** @description Items on the current page. */
             data?: components["schemas"]["ChecklistItemDto"][];
         };
@@ -1059,9 +1092,17 @@ export interface components {
             pageIndex?: number | string;
             /**
              * Format: int32
-             * @description Total number of items across all pages (used to calculate page count).
+             * @description Total number of items across all pages (used to calculate page count), in one of three states: exact (the
+             *     default); `-1` when the query did not count (`includeTotal: false`); or, when
+             *     bool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.
              */
             total?: number | string;
+            /**
+             * @description True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the
+             *     cap, a lower bound ("1,000+"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total
+             *     is exact or `-1` (not counted).
+             */
+            totalIsLowerBound?: boolean;
             /** @description Items on the current page. */
             data?: components["schemas"]["CommentDto"][];
         };
@@ -1082,9 +1123,17 @@ export interface components {
             pageIndex?: number | string;
             /**
              * Format: int32
-             * @description Total number of items across all pages (used to calculate page count).
+             * @description Total number of items across all pages (used to calculate page count), in one of three states: exact (the
+             *     default); `-1` when the query did not count (`includeTotal: false`); or, when
+             *     bool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.
              */
             total?: number | string;
+            /**
+             * @description True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the
+             *     cap, a lower bound ("1,000+"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total
+             *     is exact or `-1` (not counted).
+             */
+            totalIsLowerBound?: boolean;
             /** @description Items on the current page. */
             data?: components["schemas"]["TagDto"][];
         };
@@ -1376,6 +1425,41 @@ export interface components {
             tags?: components["schemas"]["TagDto"][];
             /** Format: date-time */
             generatedAtUtc?: string;
+        };
+        TaskViewDto: {
+            id?: string;
+            tenantId?: string;
+            title?: string;
+            description?: null | string;
+            status?: string;
+            priority?: string;
+            categoryName?: null | string;
+            /** Format: date-time */
+            startDate?: null | string;
+            /** Format: date-time */
+            dueDate?: null | string;
+            /** Format: date-time */
+            completedDate?: null | string;
+            isOverdue?: boolean;
+            tags?: string[];
+            /** Format: int32 */
+            commentCount?: number | string;
+            /** Format: int32 */
+            checklistTotal?: number | string;
+            /** Format: int32 */
+            checklistCompleted?: number | string;
+            /** Format: int32 */
+            attachmentCount?: number | string;
+            /** Format: int32 */
+            subTaskCount?: number | string;
+            /** Format: date-time */
+            lastModifiedUtc?: string;
+            /** Format: date-time */
+            createdUtc?: string;
+        };
+        TaskViewPage: {
+            items: components["schemas"]["TaskViewDto"][];
+            continuationToken: null | string;
         };
         TenantInfoDto: {
             /** Format: uuid */
@@ -3523,8 +3607,8 @@ export interface operations {
     };
     GetTaskView: {
         parameters: {
-            query: {
-                tenantId: string;
+            query?: {
+                tenantId?: string;
             };
             header?: never;
             path: {
@@ -3539,14 +3623,39 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["TaskViewDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
         };
     };
     GetTaskViews: {
         parameters: {
-            query: {
-                tenantId: string;
+            query?: {
+                tenantId?: string;
                 pageSize?: number | string;
                 continuationToken?: string;
             };
@@ -3558,6 +3667,31 @@ export interface operations {
         responses: {
             /** @description OK */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskViewPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -34,7 +34,7 @@ public sealed partial class TaskItemPage : Page
 
     private void EnsureBindableDataContext()
     {
-        // Uno Navigation 7.3 can assign the raw model to a data-bearing route on Android,
+        // Uno Navigation can assign the raw model to a data-bearing route on Android,
         // which makes XAML render IState<T>.ToString(). Remove this boundary adapter when
         // the navigation mapping consistently supplies the generated proxy on all targets.
         if (DataContext is TaskItemPageModel model)

@@ -9,6 +9,7 @@ using TaskFlow.Domain.Shared;
 using TaskFlow.Infrastructure.Data.Configurations;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using TaskFlow.Infrastructure.Data.Operational;
+using TaskFlow.Application.Contracts.Search;
 using TaskFlow.Infrastructure.Data.ReadModel;
 
 namespace TaskFlow.Infrastructure.Data;
@@ -85,7 +86,7 @@ public abstract class TaskFlowDbContextBase(DbContextOptions options) : DbContex
         modelBuilder.Entity<TaskViewRecord>().Property(e => e.Document).HasColumnType("jsonb");
 
         modelBuilder.HasPostgresExtension("vector");
-        modelBuilder.ApplyConfiguration(new TaskItemEmbeddingConfiguration(TaskItemEmbedding.DefaultDimensions));
+        modelBuilder.ApplyConfiguration(new TaskItemEmbeddingConfiguration(TaskSearchEmbedding.Dimensions));
     }
 
     /// <summary>Assembly-qualified-free provider name Npgsql reports through <see cref="DatabaseFacade.ProviderName"/>.</summary>

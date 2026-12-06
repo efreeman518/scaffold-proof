@@ -300,8 +300,10 @@ public class MockHttpMessageHandler(TimeProvider? timeProvider = null) : HttpMes
 
     private HttpResponseMessage TaskMetadata() => JsonResponse(new TaskMetadataDto
     {
-        Categories = [.. _categories],
-        Tags = [.. _tags],
+        Categories = _categories
+            .OrderBy(category => category.SortOrder).ThenBy(category => category.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(category => category.Id).ToList(),
+        Tags = _tags.OrderBy(tag => tag.Name, StringComparer.OrdinalIgnoreCase).ToList(),
         GeneratedAtUtc = _clock.GetUtcNow()
     });
 
@@ -388,16 +390,20 @@ public class MockHttpMessageHandler(TimeProvider? timeProvider = null) : HttpMes
     /// <summary>Searches search attachments and returns filtered results for callers.</summary>
     private HttpResponseMessage SearchAttachments(HttpRequestMessage request)
     {
-        var searchRequest = ReadBody<SearchRequest<AttachmentSearchFilter>>(request) ?? new SearchRequest<AttachmentSearchFilter>();
-        var filter = searchRequest.Filter ?? new AttachmentSearchFilter();
+        var searchRequest = ReadBody<SearchRequest<AttachmentSearchFilter>>(request);
+        var filter = searchRequest?.Filter;
+        if (filter?.OwnerId is not Guid ownerId || ownerId == Guid.Empty
+            || (!string.Equals(filter.OwnerType, "TaskItem", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(filter.OwnerType, "Comment", StringComparison.OrdinalIgnoreCase)))
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
 
         var filtered = _attachments
-            .Where(attachment => filter.OwnerId is null || attachment.OwnerId == filter.OwnerId)
-            .Where(attachment => string.IsNullOrWhiteSpace(filter.OwnerType)
-                || string.Equals(attachment.OwnerType, filter.OwnerType, StringComparison.OrdinalIgnoreCase))
+            .Where(attachment => attachment.OwnerId == ownerId
+                && string.Equals(attachment.OwnerType, filter.OwnerType, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(attachment => attachment.Id)
             .ToList();
 
-        return PagedResult(filtered, searchRequest.PageIndex, searchRequest.PageSize);
+        return PagedResult(filtered, searchRequest!.PageIndex, searchRequest.PageSize);
     }
 
     /// <summary>Provides the paged result operation for mock HTTP message handler.</summary>

@@ -124,8 +124,10 @@ This file records the shared domain language used by the TaskFlow reference app.
 | Event | Raised By | Meaning | Consumers |
 |---|---|---|---|
 | `TaskItemCreated` | `TaskItem` | A new task item exists. | Service Bus, Functions, Cosmos projection, AI search. |
-| `TaskItemContentChanged` | `TaskItem` | The task's embeddable text (title or description) actually changed value. | pgvector embedding consumer (D-040). |
-| `TaskItemStatusChanged` | `TaskItem` | Task lifecycle state changed. | Service Bus, Functions, Cosmos projection, notifications. |
+| `TaskItemContentChanged` | `TaskItem` | The task's embeddable text (title or description) actually changed value. | Search projection (D-040). |
+| `TaskItemSearchFieldsChanged` | `TaskItem` | An indexed priority, category link, category name or due date changed. | Azure AI Search projection (D-040). |
+| `TaskItemDeleted` | `TaskItem` | A task is removed. | Search projection (D-040). |
+| `TaskItemStatusChanged` | `TaskItem` | Task lifecycle state changed. | Service Bus, Functions, Cosmos projection, Azure AI Search projection, notifications. |
 | `TaskItemCompleted` | `TaskItem` | Task reached completed state. | Notifications. |
 | `TaskItemRescheduled` | `TaskItem` | Task date range changed. | None today - no aggregate method raises it; the record and its wire registration are kept for the schema, not for a live path. |
 | `TaskItemOverdueSuspected` | Scheduler | Scheduled job found a likely overdue task. | Notifications, escalation. |
@@ -171,7 +173,7 @@ Terms used by the workflow orchestration layer. These are FlowEngine-runtime con
 | `Edge` | concept | A typed transition from one node to another, optionally guarded by a `when` expression and labeled with an outcome (`Match`, `Error`, custom). | Multiple edges from one node = branching; first satisfied `when` wins. |
 | `IFlowClient` / `clientRef` | service | A typed external integration target referenced by a node's `config.clientRef`. | TaskFlow registers three: `taskflow-api` (HTTP), `integration-events` (ServiceBus), `ai-agent` (Azure OpenAI). |
 | `HumanTask` | entity | A pending human approval/review produced by a `human` node. Holds `AssignedTo` (role string), `Status`, `FormData`, `DueAt`, `EscalationAt`. | Persisted in `flowengine.HumanTasks`. Surfaced in the dashboard's `/human-tasks` page. |
-| `Quorum` | pattern | Human-task config requiring N-of-M approvers before the node completes. | Used by `ai-task-triage`'s critical-priority branch (2-of-3). |
+| `Quorum` | pattern | Human-task config requiring N-of-M approvers before the node completes. | Each signed-in identity counts once, so the shipped workflows use 1: the Scaffold host has one identity. |
 | `Compensation` | pattern | An inverse node executed when a later node in the same instance faults. | Declared as `compensationNodeId` on a side-effect node (e.g. revert PATCH on saga failure). |
 | `Outbox` (FlowEngine) | concern | Staging rows for `message` / `integration` / `agent` side effects, persisted by the same `SaveChangesAsync` that advances workflow state. | `flowengine.Outbox`. Distinct from app-side `AuditInterceptor` (see tech-design Section 11.4). |
 | `CircuitBreaker` (FlowEngine) | concern | Per-key durable breaker state for connector calls; shared across replicas. | `flowengine.CircuitBreakers`. |

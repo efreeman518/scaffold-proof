@@ -1,6 +1,6 @@
 {
   "id": "compliance-check-item",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "label": "Compliance Check Item",
   "status": "Active",
   "intent": "Child of compliance-check for one task (params.currentItem, a tenant-scoped task search result set by the parent loop): find the task's latest text attachment through the public API, read it as evidence text, classify it via agent, route to human review when expired and post a reminder when expiring soon. A task without an attachment has no finding and gets no action.",
@@ -90,7 +90,7 @@
       "id": "n-escalate",
       "type": "human",
       "label": "Human review of expired evidence",
-      "intent": "Compliance officer reviews and signs off; 48h SLA with escalation.",
+      "intent": "Compliance officer reviews and signs off within 48h.",
       "config": {
         "title": "Expired compliance evidence: {{$.params.currentItem.title}}",
         "assignedTo": "role:compliance-officer",
@@ -98,8 +98,7 @@
         "quorum": 1,
         "formSchema": "{\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"resolved\",\"escalate\"]},\"notes\":{\"type\":\"string\"}},\"required\":[\"decision\"]}",
         "visibleContext": ["$.params.currentItem", "$.context.complianceFinding"],
-        "dueIn": "P2D",
-        "escalation": { "after": "P1D", "reassignTo": "role:compliance-lead" }
+        "dueIn": "P2D"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-mark-resolved" }

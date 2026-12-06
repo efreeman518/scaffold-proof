@@ -9,9 +9,9 @@ public class AttachmentApiService(
     TaskFlowApiClient client,
     INotificationService notifications) : IAttachmentApiService
 {
-    /// <summary>Searches search and returns filtered results for callers.</summary>
-    public async Task<IReadOnlyList<AttachmentModel>> SearchAsync(Guid? ownerId = null,
-        string? ownerType = null, CancellationToken ct = default)
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AttachmentModel>> SearchAsync(Guid ownerId,
+        string ownerType, CancellationToken ct = default)
     {
         var response = await client.Api.Attachments.Search.PostAsync(new()
         {

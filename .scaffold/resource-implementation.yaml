@@ -141,7 +141,7 @@ internalRpc:
 featureFlags:
   - { name: TaskViews, checkPoint: endpoint-filter, description: "Gates the TaskView read-model HTTP surface; disabled answers 404" }
   - { name: Export, checkPoint: endpoint-filter, description: "Gates the NDJSON task export HTTP surface; disabled answers 404" }
-  - { name: SemanticSearch, checkPoint: endpoint-filter, description: "Gates the PgVector semantic search HTTP surface; disabled answers 404, see AR-04" }
+  - { name: SemanticSearch, checkPoint: endpoint-filter, description: "Gates Semantic and Azure AI Search Hybrid at the endpoint filter; the agent tool reads the same flag. Disabled answers 404 on gated HTTP requests and selects Keyword in the agent, see AR-04" }
   - { name: AiReview, checkPoint: consumer, description: "Gates AiTaskReviewer's AI-assisted review consumer path via IVariantFeatureManager" }
 
 # ---------------------------------------------------------------------------
@@ -340,7 +340,7 @@ entities:
       - { name: Dimensions, type: "int", required: true }
       - { name: ModelId, type: "nvarchar", maxLength: 128, required: true }
       - { name: UpdatedUtc, type: "DateTimeOffset", required: true }
-    note: "HNSW cosine index (vector_cosine_ops); mapped in OnModelCreating only when Database.ProviderName is Npgsql (the one new forced provider branch, D-030) - no DbSet, because a DbSet would pull the type into the SQL Server model too; migration lives in the PostgreSql migration assembly only. The vector dimension is the TaskItemEmbedding.DefaultDimensions constant (1536) because it is also the deployed column type; Search:PgVector:Dimensions is validated against it at startup rather than driving the model. Search projection, not domain state - no TaskItem attribute changes. See D-040, domain-specification AR-04/AR-05."
+    note: "HNSW cosine index (vector_cosine_ops); mapped in OnModelCreating only when Database.ProviderName is Npgsql (the one new forced provider branch, D-030) - no DbSet, because a DbSet would pull the type into the SQL Server model too; migration lives in the PostgreSql migration assembly only. The vector dimension is the TaskSearchEmbedding.Dimensions constant (1536) because it is also the deployed column type; Search:PgVector:Dimensions is validated against it at startup rather than driving the model. Search projection, not domain state - no TaskItem attribute changes. See D-040, domain-specification AR-04/AR-05."
 
 # ---------------------------------------------------------------------------
 # Messaging
@@ -356,8 +356,8 @@ messagingChannels:
 messagingSemantics:
   - { channel: DomainEvents, deliveryMode: at-least-once, outboxEnabled: true, idempotencyKey: MessageId, deduplicationWindow: "PT1H", subscriptions: [projection, ai-review, workflow, embedding], inboxTable: ConsumerInbox }
   - { channel: TaskCommands, deliveryMode: at-least-once, outboxEnabled: false, idempotencyKey: CorrelationId, deduplicationWindow: "PT30M" }
-  # "embedding" subscription: RabbitMQ queue taskflow.embedding (own queue beside taskflow.projection/ai-review/workflow);
-  # bound to TaskItemCreatedEvent, TaskItemStatusChangedEvent, TaskItemRescheduledEvent, TaskItemCompletedEvent; inbox-guarded. See D-040.
+  # The inbox-guarded embedding consumer uses the Service Bus subscription for Azure AI Search
+  # and the RabbitMQ taskflow.embedding queue for PgVector. See D-040.
 
 # ---------------------------------------------------------------------------
 # Scheduled Jobs
@@ -434,8 +434,8 @@ functionDefinitions:
     trigger: serviceBusTopic
     channel: DomainEvents
     subscription: embedding
-    description: "Generate or refresh the pgvector TaskItemEmbedding row from TaskItemCreatedEvent and TaskItemContentChangedEvent; RabbitMQ queue taskflow.embedding on the RabbitMq lane; declared and consumed only when Search:Provider resolves to PgVector, so nothing accumulates on the other arms; Postgres+PgVector only, see D-040"
-    note: "Bound to the two events that change embeddable text. Status-class events are not bound: TaskItemStatusChangedEvent and TaskItemCompletedEvent never alter Title or Description, and TaskItemRescheduledEvent is dead code - no aggregate method raises it - so binding it would have been a subscription on an event that never arrives."
+    description: "The shared search consumer maintains the Azure AI Search index through Service Bus or the pgvector projection through RabbitMQ, according to Search:Provider. See D-040."
+    note: "Both transports bind task create, content change and deletion. The Azure AI Search subscription also binds status and indexed metadata changes."
 
   - name: ProcessAttachment
     trigger: blobTrigger
@@ -486,20 +486,22 @@ aiServices:
       - name: taskitems-index
         sourceEntity: TaskItem
         fields:
-          - { name: Title, type: searchable, analyzer: standard }
-          - { name: Description, type: searchable, analyzer: standard }
-          - { name: TitleVector, type: vector, dimensions: 1536, algorithm: hnsw }
-          - { name: DescriptionVector, type: vector, dimensions: 1536, algorithm: hnsw }
-          - { name: Status, type: filterable }
-          - { name: Priority, type: filterable }
-          - { name: CategoryName, type: filterable }
-          - { name: Tags, type: filterable }
+          - { name: Title, type: searchable, analyzer: standard, filterable: true, sortable: true, semanticRole: title }
+          - { name: Description, type: searchable, analyzer: standard, semanticRole: content }
+          - { name: ContentVector, type: vector, dimensions: 1536, algorithm: hnsw }
+          - { name: Status, type: filterable, facetable: true }
+          - { name: Priority, type: filterable, facetable: true }
+          - { name: CategoryName, type: searchable, filterable: true, semanticRole: keyword }
+          - { name: Id, type: filterable }
+          - { name: Key, type: key, source: "TenantId + task Id" }
           - { name: TenantId, type: filterable }
-          - { name: DueDate, type: sortable }
+          - { name: DueDate, type: sortable, filterable: true }
+          - { name: CompletedDate, type: sortable, filterable: true }
+          - { name: LastUpdated, type: sortable }
         searchMode: hybrid
         semanticConfig: true
     embeddingModel: <latest-stable>
-    embeddingDimensions: 1536 # dimension of the resolved embedding model; TaskItemEmbedding.DefaultDimensions and vector fields must match
+    embeddingDimensions: 1536 # dimension of the resolved embedding model; TaskSearchEmbedding.Dimensions and vector fields must match
     vectorizationStrategy: on-write
 
   agents:

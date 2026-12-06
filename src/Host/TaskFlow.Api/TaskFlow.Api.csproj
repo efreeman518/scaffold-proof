@@ -12,8 +12,8 @@
          "OpenApi/" C# source folder, and Windows' case-insensitive filesystem would merge the two,
          mixing generated JSON into hand-authored source (and diverging from a case-sensitive Linux CI
          checkout).
-         OnBuild is deliberately false: this host's Program.cs runs real startup (EF migrations,
-         FlowEngine workflow seeding, column-encryption key validation) to build the OpenAPI document,
+         OnBuild is deliberately false because Program.cs runs startup tasks and seeds FlowEngine
+         workflows against the migrated database to build the OpenAPI document,
          so generating it on every ordinary build/test run would make every build of every project that
          references TaskFlow.Api require a reachable database and encryption keys. Regeneration is an
          explicit step (dotnet build ... /t:GenerateOpenApiDocuments) run only when the HTTP contract

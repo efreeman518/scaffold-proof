@@ -380,7 +380,7 @@ public class RepositorySearchTranslationTests
         {
             PageIndex = 1,
             PageSize = 10,
-            Filter = new AttachmentSearchFilter { TenantId = TenantId, OwnerId = ownerId, ContentTypes = ["Text/Plain", "text/markdown; charset=utf-8"] }
+            Filter = new AttachmentSearchFilter { TenantId = TenantId, OwnerType = AttachmentOwnerType.TaskItem, OwnerId = ownerId, ContentTypes = ["Text/Plain", "text/markdown; charset=utf-8"] }
         }, includeTotal: true, TestContext.CancellationToken);
 
         Assert.AreEqual(2, page.Total);
@@ -414,14 +414,14 @@ public class RepositorySearchTranslationTests
             PageIndex = 1,
             PageSize = 1,
             Sorts = [new Sort("CreatedAtUtc", SortOrder.Descending)],
-            Filter = new AttachmentSearchFilter { TenantId = TenantId, OwnerId = ownerId }
+            Filter = new AttachmentSearchFilter { TenantId = TenantId, OwnerType = AttachmentOwnerType.TaskItem, OwnerId = ownerId }
         }, includeTotal: false, TestContext.CancellationToken);
         var ascending = await new AttachmentRepositoryQuery(queryDb).SearchAttachmentsAsync(new SearchRequest<AttachmentSearchFilter>
         {
             PageIndex = 1,
             PageSize = 1,
             Sorts = [new Sort("CreatedAtUtc", SortOrder.Ascending)],
-            Filter = new AttachmentSearchFilter { TenantId = TenantId, OwnerId = ownerId }
+            Filter = new AttachmentSearchFilter { TenantId = TenantId, OwnerType = AttachmentOwnerType.TaskItem, OwnerId = ownerId }
         }, includeTotal: false, TestContext.CancellationToken);
 
         Assert.AreEqual(greatestId, page.Data.Single().FileName, "a descending sort breaks the tie by descending id");

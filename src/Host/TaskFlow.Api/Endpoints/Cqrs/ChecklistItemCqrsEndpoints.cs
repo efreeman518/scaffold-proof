@@ -25,7 +25,8 @@ public static class ChecklistItemCqrsEndpoints
         g.MapPost("/search", Search)
             .Produces<PagedResponse<ChecklistItemDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .WithSummary("Search ChecklistItems with paging, filters, and sorts");
+            .WithSummary("Search ChecklistItems with paging, filters, and sorts")
+            .WithDescription("Requires filter.taskItemId. The default order is ascending by sort order and ID.");
 
         g.MapGet("/{id:guid}", GetById)
             .Produces<DefaultResponse<ChecklistItemDto>>(StatusCodes.Status200OK)

@@ -5,6 +5,7 @@ using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Net;
+using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Services;
 using TaskFlow.Application.Models;
 
@@ -50,6 +51,13 @@ public class FunctionCategoryTrigger(
             var conflict = req.CreateResponse(HttpStatusCode.Conflict);
             await conflict.WriteAsJsonAsync(new { message = "A category with this id already exists with different data." }, ct);
             return conflict;
+        }
+        catch (InvalidRequestException exception)
+        {
+            // The service refused the request, such as at the category limit.
+            var refused = req.CreateResponse(HttpStatusCode.BadRequest);
+            await refused.WriteAsJsonAsync(new { message = exception.Message }, ct);
+            return refused;
         }
 
         if (!result.TryGetValue(out DefaultResponse<CategoryDto>? created) || created.Item is null)

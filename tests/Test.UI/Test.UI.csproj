@@ -6,6 +6,9 @@
          on the Uno reference assemblies (no Uno runtime host). Declaring the Reference variant states that
          intent to Uno.WinUI 7 instead of leaving it to infer a missing runtime host (UNOB0025). -->
     <UnoRuntimeVariant>Reference</UnoRuntimeVariant>
+    <!-- Linked markup is test input. Uno's library layout puts Content under the assembly name,
+         which is also the extensionless Microsoft.Testing.Platform apphost path on Linux. -->
+    <UnoSkipLibraryLayout>true</UnoSkipLibraryLayout>
   </PropertyGroup>
 
   <ItemGroup>

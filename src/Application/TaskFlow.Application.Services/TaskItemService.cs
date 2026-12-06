@@ -330,7 +330,7 @@ internal class TaskItemService(
 
         ConcurrencyGuard.Require(expectedVersion, entity.Version, nameof(TaskItem), entity.Id.Value);
 
-        repoTrxn.Delete(entity);
+        repoTrxn.DeleteTaskItem(entity);
         markSaveSent();
 
         try

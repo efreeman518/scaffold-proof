@@ -59,7 +59,8 @@ public class CategoryServiceTests
         _repoTrxnMock.Object,
         _repoQueryMock.Object,
         _tenantBoundaryValidatorMock.Object,
-        _cacheMock.Object);
+        _cacheMock.Object,
+        Mock.Of<ITaskMetadataCapacityRepository>());
 
     /// <summary>Verifies that given valid DTO, when create, then returns success.</summary>
     [TestMethod]
@@ -120,7 +121,7 @@ public class CategoryServiceTests
     {
         var entity = new CategoryBuilder().Build();
         _repoTrxnMock.Setup(r => r.GetCategoryAsync(entity.Id, It.IsAny<CancellationToken>())).ReturnsAsync(entity);
-        _repoTrxnMock.Setup(r => r.SaveChangesAsync(It.IsAny<OptimisticConcurrencyWinner>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        _repoTrxnMock.Setup(r => r.SaveCategoryUpdateAsync(entity, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
         var dto = new CategoryDto { Id = entity.Id, Name = "Updated Name" };
         var result = await CreateService().UpdateAsync(new DefaultRequest<CategoryDto> { Item = dto }, null, TestContext.CancellationToken);

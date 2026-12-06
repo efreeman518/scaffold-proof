@@ -25,7 +25,8 @@ public static class CommentCqrsEndpoints
         g.MapPost("/search", Search)
             .Produces<PagedResponse<CommentDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .WithSummary("Search Comments with paging, filters, and sorts");
+            .WithSummary("Search Comments with paging, filters, and sorts")
+            .WithDescription("Requires filter.taskItemId. The default order is ascending by ID.");
 
         g.MapGet("/{id:guid}", GetById)
             .Produces<DefaultResponse<CommentDto>>(StatusCodes.Status200OK)

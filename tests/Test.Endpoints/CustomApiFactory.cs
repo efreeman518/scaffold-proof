@@ -21,12 +21,15 @@ public sealed class CustomApiFactory : WebApplicationFactoryBase<Program, TaskFl
     private readonly string _dbName = $"TestDb_{Guid.NewGuid()}";
 
     /// <summary>Initializes custom API factory with required dependencies and default state.</summary>
-    public CustomApiFactory(string? applicationStyle = null)
+    public CustomApiFactory(string? applicationStyle = null, bool allTenantRequests = false)
     {
+        AllTenantRequests = allTenantRequests;
         _applicationStyle = applicationStyle
             ?? Environment.GetEnvironmentVariable(ApplicationStyleResolver.EnvironmentVariable)
             ?? ApplicationStyle.Service.ToString();
     }
+
+    protected override bool AllTenantRequests { get; }
 
     /// <summary>
     /// The application style must be visible while Program.cs registers services, not only after the

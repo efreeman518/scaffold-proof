@@ -2,6 +2,7 @@ using EF.Common.Contracts;
 using EF.Data;
 using EF.Data.Contracts;
 using Microsoft.EntityFrameworkCore;
+using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Contracts.Storage;
 using TaskFlow.Application.Mappers;
@@ -30,7 +31,12 @@ public class AttachmentRepositoryQuery(TaskFlowDbContextQuery db)
     /// <summary>Searches search attachments and returns filtered results for callers.</summary>
     public async Task<PagedResponse<AttachmentDto>> SearchAttachmentsAsync(SearchRequest<AttachmentSearchFilter> request, bool includeTotal = false, CancellationToken ct = default)
     {
-        var q = DB.Set<Attachment>().ComposeIQueryable(false);
+        var filter = request.Filter!;
+        var tenantId = TenantId.From(SearchScope.RequireTenant(filter.TenantId, DB.TenantId));
+        var q = DB.Set<Attachment>().ComposeIQueryable(false).Where(e => e.TenantId == tenantId);
+        var ownerType = filter.OwnerType!.Value;
+        var ownerId = filter.OwnerId!.Value;
+        q = q.Where(e => e.OwnerType == ownerType && e.OwnerId == ownerId);
 
         // ordering
         if (request.Sorts?.Any() ?? false)
@@ -39,44 +45,21 @@ public class AttachmentRepositoryQuery(TaskFlowDbContextQuery db)
         }
         else
         {
-            q = q.OrderBy(e => e.FileName).ThenBy(e => e.Id);
+            q = q.OrderBy(e => e.Id);
         }
 
-        // filtering
-        var filter = request.Filter;
-        if (filter is not null)
+        var searchTerm = filter.SearchTerm?.Trim();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            q = q.Where(e => e.FileName.Contains(searchTerm));
+
+        if (filter.ContentTypes is { Count: > 0 })
         {
-            var searchTerm = filter.SearchTerm?.Trim();
-            if (!string.IsNullOrWhiteSpace(searchTerm))
-                q = q.Where(e => e.FileName.Contains(searchTerm));
-
-            if (filter.OwnerType.HasValue)
-            {
-                var ownerType = filter.OwnerType.Value;
-                q = q.Where(e => e.OwnerType == ownerType);
-            }
-
-            if (filter.OwnerId.HasValue)
-            {
-                var ownerId = filter.OwnerId.Value;
-                q = q.Where(e => e.OwnerId == ownerId);
-            }
-
-            if (filter.ContentTypes is { Count: > 0 })
-            {
-                // AttachmentMediaType.Normalize on both sides: the column keeps the uploader's raw value, so its
-                // parameters are cut at the first ';' and it is trimmed and lower-cased in SQL as well.
-                var mediaTypes = filter.ContentTypes.Select(AttachmentMediaType.Normalize).Distinct().ToList();
-                q = q.Where(e => mediaTypes.Contains(
-                    (e.ContentType.Contains(";") ? e.ContentType.Substring(0, e.ContentType.IndexOf(";")) : e.ContentType)
-                        .Trim().ToLower()));
-            }
-
-            if (filter.TenantId.HasValue)
-            {
-                var tenantId = TenantId.From(filter.TenantId.Value);
-                q = q.Where(e => e.TenantId == tenantId);
-            }
+            // AttachmentMediaType.Normalize on both sides: the column keeps the uploader's raw value, so its
+            // parameters are cut at the first ';' and it is trimmed and lower-cased in SQL as well.
+            var mediaTypes = filter.ContentTypes.Select(AttachmentMediaType.Normalize).Distinct().ToList();
+            q = q.Where(e => mediaTypes.Contains(
+                (e.ContentType.Contains(";") ? e.ContentType.Substring(0, e.ContentType.IndexOf(";")) : e.ContentType)
+                    .Trim().ToLower()));
         }
 
         (var data, var total) = await q.QueryPageProjectionAsync(AttachmentMapper.Projection,

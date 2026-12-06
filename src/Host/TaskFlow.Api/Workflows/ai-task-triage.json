@@ -1,9 +1,9 @@
 {
   "id": "ai-task-triage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "label": "AI Task Triage + Critical Approval Saga",
   "status": "Active",
-  "intent": "Classify a newly created TaskItem via AI; route Critical priority through a 2-of-3 human quorum with saga compensation on reject.",
+  "intent": "Classify a newly created TaskItem via AI; route Critical priority through a human approval; a rejection posts a comment and leaves the priority unchanged.",
   "enableCompensation": true,
   "globalOnFailureNodeId": "n-faulted",
   "entryNodeId": "n-classify",
@@ -31,31 +31,48 @@
       "id": "n-priority-switch",
       "type": "decision",
       "label": "Route by suggested priority",
-      "intent": "Critical suggestions require quorum approval; everything else applies directly.",
+      "intent": "Critical suggestions require human approval; everything else applies directly.",
       "config": { "target": "$.context.triage.suggestedPriority" },
       "edges": [
-        { "label": "Critical", "on": ["Match"], "when": "Context[\"triage\"][\"suggestedPriority\"].ToString() == \"Critical\"", "nextNodeId": "n-quorum-approval" },
-        { "label": "Default",  "on": ["Match"], "nextNodeId": "n-apply-priority" }
+        { "label": "Critical", "on": ["Match"], "when": "Context[\"triage\"][\"suggestedPriority\"].ToString() == \"Critical\"", "nextNodeId": "n-critical-approval" },
+        { "label": "Default",  "on": ["Match"], "nextNodeId": "n-read-priority" }
       ]
     },
-    "n-quorum-approval": {
-      "id": "n-quorum-approval",
+    "n-critical-approval": {
+      "id": "n-critical-approval",
       "type": "human",
-      "label": "Critical priority quorum",
-      "intent": "Require approval from 2 of 3 reviewers within 24h; escalate to finance-team on timeout.",
+      "label": "Critical priority approval",
+      "intent": "Require approval from a reviewer within 24h.",
       "config": {
         "title": "Approve Critical priority for task {{$.params.taskId}}",
         "assignedTo": "role:triage-reviewer",
         "channel": "Internal",
-        "quorum": 2,
+        "quorum": 1,
         "formSchema": "{\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"approved\",\"rejected\"]},\"notes\":{\"type\":\"string\"}},\"required\":[\"decision\"]}",
         "visibleContext": ["$.params", "$.context.triage"],
-        "dueIn": "P1D",
-        "escalation": { "after": "PT12H", "reassignTo": "role:triage-escalation" }
+        "dueIn": "P1D"
       },
       "edges": [
-        { "label": "Approved", "on": ["Match"], "when": "Context[\"_humanTaskResponse\"][\"decision\"].ToString() == \"approved\"", "nextNodeId": "n-apply-priority" },
+        { "label": "Approved", "on": ["Match"], "when": "Context[\"_humanTaskResponse\"][\"decision\"].ToString() == \"approved\"", "nextNodeId": "n-read-priority" },
         { "label": "Rejected", "on": ["Match"], "when": "Context[\"_humanTaskResponse\"][\"decision\"].ToString() == \"rejected\"", "nextNodeId": "n-compensate-reject" }
+      ]
+    },
+    "n-read-priority": {
+      "id": "n-read-priority",
+      "type": "integration",
+      "label": "Read task priority",
+      "intent": "Capture the current priority for compensation immediately before applying the suggested priority.",
+      "retryPolicy": { "maxAttempts": 3, "backoff": "Exponential" },
+      "config": {
+        "clientRef": "taskflow-api",
+        "method": "GET",
+        "path": "/api/v1/task-items/{{$.params.taskId}}",
+        "responseMapping": { "originalPriority": "$.item.priority" },
+        "idempotencyKey": "$.engine.instanceId + '-read-priority'"
+      },
+      "edges": [
+        { "on": ["Match"], "nextNodeId": "n-apply-priority" },
+        { "on": ["Error", "NoMatch", "Unknown"], "nextNodeId": "n-faulted" }
       ]
     },
     "n-apply-priority": {
@@ -64,6 +81,7 @@
       "label": "PATCH task priority",
       "intent": "Apply the suggested priority to the TaskItem via the public API.",
       "compensationNodeId": "n-revert-priority",
+      "contextRequirements": { "originalPriority": "{\"type\":\"string\",\"enum\":[\"None\",\"Low\",\"Medium\",\"High\",\"Critical\"]}" },
       "retryPolicy": { "maxAttempts": 3, "backoff": "Exponential" },
       "config": {
         "clientRef": "taskflow-api",
@@ -71,6 +89,7 @@
         "path": "/api/v1/task-items/{{$.params.taskId}}",
         "body": { "item": { "Priority": "$.context.triage.suggestedPriority" } },
         "headers": { "If-Match": "*" },
+        "responseMapping": { "appliedVersion": "$.item.version" },
         "idempotencyKey": "$.params.taskId + '-apply-priority'"
       },
       "edges": [
@@ -97,14 +116,14 @@
       "id": "n-compensate-reject",
       "type": "integration",
       "label": "Compensation: post rejection comment",
-      "intent": "On quorum rejection, post a comment explaining why the priority was not elevated.",
+      "intent": "On rejection, post a comment explaining why the priority was not elevated.",
       "retryPolicy": { "maxAttempts": 3, "backoff": "Exponential" },
       "config": {
         "clientRef": "taskflow-api",
         "method": "POST",
         "idempotencyKeyHeader": "Idempotency-Key",
         "path": "/api/v1/task-items/{{$.params.taskId}}/comments",
-        "body": { "item": { "Body": "Critical-priority elevation rejected by quorum reviewers." } },
+        "body": { "item": { "Body": "Critical-priority elevation rejected by the reviewer." } },
         "idempotencyKey": "$.params.taskId + '-reject-comment'"
       },
       "edges": [
@@ -116,14 +135,14 @@
       "id": "n-revert-priority",
       "type": "integration",
       "label": "Compensation: revert priority",
-      "intent": "Compensation step invoked by the saga walker when downstream nodes fault after apply-priority succeeded.",
+      "intent": "Compensation step invoked by the saga walker when downstream nodes fault after apply-priority succeeded. A task changed since then keeps its newer values.",
       "retryPolicy": { "maxAttempts": 3, "backoff": "Exponential" },
       "config": {
         "clientRef": "taskflow-api",
         "method": "PATCH",
         "path": "/api/v1/task-items/{{$.params.taskId}}",
-        "body": { "item": { "Priority": "Medium" } },
-        "headers": { "If-Match": "*" },
+        "body": { "item": { "Priority": "$.context.originalPriority" } },
+        "headers": { "If-Match": "\"{{$.context.appliedVersion}}\"" },
         "idempotencyKey": "$.params.taskId + '-revert-priority'"
       }
     },

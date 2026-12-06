@@ -35,15 +35,6 @@ public class CommentEndpointTests
     /// <summary>Creates client used by the surrounding test cases.</summary>
     private static HttpClient CreateClient(string style) => _fixture.CreateClient(style);
 
-    /// <summary>Creates parent task item used by the surrounding test cases.</summary>
-    private async Task<Guid> CreateParentTaskItem(HttpClient client)
-    {
-        var dto = new TaskItemDto { Title = "ParentForComment", Priority = Priority.Medium };
-        var response = await client.PostAsJsonAsync("/api/v1/task-items", new DefaultRequest<TaskItemDto> { Item = dto }, cancellationToken: TestContext.CancellationToken);
-        var created = (await response.Content.ReadFromJsonAsync<DefaultResponse<TaskItemDto>>(_jsonOptions, TestContext.CancellationToken))!.Item;
-        return created!.Id!.Value;
-    }
-
     // Comments are internal to the TaskItem aggregate (GR-15): they are created, updated, and removed
     // only through the nested /task-items/{id}/comments routes on the root, never a standalone
     // /comments write route. Reads still live on /comments.
@@ -72,7 +63,7 @@ public class CommentEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = CreateClient(style);
-        var taskId = await CreateParentTaskItem(client);
+        var taskId = await EndpointTasks.CreateAsync(client, "ParentForComment", TestContext.CancellationToken, Priority.Medium);
 
         var dto = new CommentDto { Body = "Nested add", TaskItemId = taskId };
         var addResp = await client.PostAsJsonAsync($"/api/v1/task-items/{taskId}/comments",
@@ -97,7 +88,7 @@ public class CommentEndpointTests
     {
         EndpointStyles.SkipWhenStyleForced();
         using var client = CreateClient(style);
-        var taskId = await CreateParentTaskItem(client);
+        var taskId = await EndpointTasks.CreateAsync(client, "ParentForComment", TestContext.CancellationToken, Priority.Medium);
 
         var addResp = await client.PostAsJsonAsync($"/api/v1/task-items/{taskId}/comments",
             new DefaultRequest<CommentDto> { Item = new CommentDto { Body = "Original", TaskItemId = taskId } }, cancellationToken: TestContext.CancellationToken);

@@ -139,9 +139,8 @@ public static partial class RegisterServices
     /// client with the package pipeline: one send per node attempt for every method, with the timeouts and circuit
     /// breaker kept. The adapter creates the named client from the factory per request, so a workflow can call the
     /// host that runs it. <see cref="SelfCallRelayHandler"/> runs inside that pipeline, once per attempt, and relays the
-    /// instance tenant when <c>FlowEngine:SelfCall:TokenScope</c> is set (D-068). The If-Match: * trusted-automation
-    /// override (D-032) travels in each PATCH node's own "headers" config (FlowEngine forwards
-    /// IntegrationNodeConfig.Headers). The client follows no redirect: the transport would send the relay token and
+    /// instance tenant when <c>FlowEngine:SelfCall:TokenScope</c> is set (D-068). Each PATCH node's own "headers" config
+    /// carries its If-Match (D-032; FlowEngine forwards IntegrationNodeConfig.Headers). The client follows no redirect: the transport would send the relay token and
     /// header to the redirect target below the handler's base-address check, and no self-call address redirects.
     /// </summary>
     internal static IHttpClientBuilder AddTaskFlowApiHttpClient(FlowEngineBuilder fe, IServiceCollection services, IConfiguration config)

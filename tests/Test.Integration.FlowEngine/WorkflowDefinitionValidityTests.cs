@@ -3,7 +3,9 @@ using EF.FlowEngine.Definition.NodeConfigs;
 using EF.FlowEngine.Impl;
 using EF.FlowEngine.Model;
 using System.Reflection;
+using System.Security.Claims;
 using System.Text.Json;
+using TaskFlow.Application.Contracts;
 
 namespace Test.Integration.FlowEngine;
 
@@ -28,10 +30,10 @@ public class WorkflowDefinitionValidityTests
     /// <summary>Verifies all workflows behavior and protects the expected test contract.</summary>
     public static IEnumerable<object[]> AllWorkflows() =>
     [
-        ["ai-task-triage.json",      TriageId,      "1.0.0"],
+        ["ai-task-triage.json",      TriageId,      "1.0.1"],
         ["ai-task-decomposer.json",  DecomposerId,  "1.0.0"],
         ["compliance-check.json",    ComplianceId,  "1.0.0"],
-        ["compliance-check-item.json", "compliance-check-item", "1.0.0"],
+        ["compliance-check-item.json", "compliance-check-item", "1.0.1"],
     ];
 
     // Canonical options for FlowEngine workflow JSON - camelCase, string-named enums with
@@ -67,6 +69,27 @@ public class WorkflowDefinitionValidityTests
     }
 
     /// <summary>
+    /// Verifies the fixed Scaffold identity holds every role a human task is assigned to, and that one response completes
+    /// the task: that identity is the only responder, so any other role or a higher quorum leaves the workflow waiting.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(AllWorkflows))]
+    [TestCategory("Integration")]
+    public void Each_Human_Task_Can_Be_Completed_By_The_Scaffold_Principal(string fileName, string _id, string _version)
+    {
+        using var json = JsonDocument.Parse(ReadWorkflowFile(fileName));
+        var held = ScaffoldPrincipal.Claims.Where(claim => claim.Type == ClaimTypes.Role).Select(claim => "role:" + claim.Value).ToHashSet();
+
+        foreach (var node in json.RootElement.GetProperty("nodes").EnumerateObject().Where(n => n.Value.GetProperty("type").GetString() == "human"))
+        {
+            var config = node.Value.GetProperty("config");
+            Assert.Contains(config.GetProperty("assignedTo").GetString()!, held, node.Name);
+            Assert.AreEqual(1, config.GetProperty("quorum").GetInt32(), node.Name);
+            Assert.IsFalse(config.TryGetProperty("escalation", out _), node.Name);
+        }
+    }
+
+    /// <summary>
     /// Verifies the shipped definitions raise no advisory warning under the FlowEngine retry validation
     /// (for example an unsafe node listing an ambiguous status without an idempotency header).
     /// </summary>
@@ -88,7 +111,7 @@ public class WorkflowDefinitionValidityTests
     /// included: FlowEngine applies a body node's own policy (else the nearest enclosing loop's, else the workflow
     /// default) and keys each iteration separately. Every create or child-add POST sends the engine-generated key in
     /// the <c>Idempotency-Key</c> header the API deduplicates (D-074), which opts it into the full inherited status
-    /// list (408, 409, 429, 500, 502, 503, 504) and transport retries. The If-Match: * PATCH nodes and the search POSTs
+    /// list (408, 409, 429, 500, 502, 503, 504) and transport retries. The PATCH nodes and the search POSTs
     /// send no key and keep the engine's 409/429/503 unsafe-method default. No node overrides the inherited list, and
     /// no list carries 412 (D-032: a stale precondition is never resent).
     /// </summary>
@@ -157,6 +180,17 @@ public class WorkflowDefinitionValidityTests
             Assert.Contains(key, searchKeys,
                 $"{fileName}:{id} contentKey '{contentKey}' must come from an attachments/search responseMapping in the same definition (D-075)");
         }
+    }
+
+    [TestMethod]
+    [TestCategory("Integration")]
+    public void ComplianceCheckItem_SearchesForEvidenceOnTheCurrentTask()
+    {
+        using var document = JsonDocument.Parse(ReadWorkflowFile("compliance-check-item.json"));
+        var filter = document.RootElement.GetProperty("nodes").GetProperty("n-find-evidence")
+            .GetProperty("config").GetProperty("body").GetProperty("filter");
+        Assert.AreEqual("TaskItem", filter.GetProperty("ownerType").GetString());
+        Assert.AreEqual("$.params.currentItem.id", filter.GetProperty("ownerId").GetString());
     }
 
     /// <summary>The D-075 rule above has a subject: compliance-check-item reads its evidence through a document node.</summary>
@@ -284,12 +318,43 @@ public class WorkflowDefinitionValidityTests
         using var document = JsonDocument.Parse(ReadWorkflowFile("ai-task-triage.json"));
         var nodes = document.RootElement.GetProperty("nodes");
 
-        foreach (var nodeId in new[] { "n-apply-priority", "n-revert-priority" })
+        // The revert names the version the apply wrote, so it never overwrites a later edit.
+        foreach (var (nodeId, ifMatch) in new[] { ("n-apply-priority", "*"), ("n-revert-priority", "\"{{$.context.appliedVersion}}\"") })
         {
             var config = nodes.GetProperty(nodeId).GetProperty("config");
             Assert.IsTrue(config.TryGetProperty("headers", out var headers), $"{nodeId} is missing the headers config key.");
-            Assert.AreEqual("*", headers.GetProperty("If-Match").GetString());
+            Assert.AreEqual(ifMatch, headers.GetProperty("If-Match").GetString());
         }
+    }
+
+    [TestMethod]
+    [TestCategory("Integration")]
+    public void AiTaskTriage_ReadsTheTaskBeforeEveryApplyAndRevertsToItsPriority()
+    {
+        var def = JsonSerializer.Deserialize<WorkflowDefinition>(ReadWorkflowFile("ai-task-triage.json"), JsonOpts)!;
+        const string readId = "n-read-priority";
+        const string applyId = "n-apply-priority";
+        var read = def.Nodes[readId];
+        var apply = def.Nodes[applyId];
+        var revert = def.Nodes[apply.CompensationNodeId!];
+        Assert.AreEqual("n-revert-priority", revert.Id);
+        Assert.AreEqual(readId, def.Nodes["n-priority-switch"].Edges.Single(e => e.Label == "Default").NextNodeId);
+        Assert.AreEqual(readId, def.Nodes["n-critical-approval"].Edges.Single(e => e.Label == "Approved").NextNodeId);
+
+        using var document = JsonDocument.Parse(ReadWorkflowFile("ai-task-triage.json"));
+        var nodes = document.RootElement.GetProperty("nodes");
+        var readConfig = nodes.GetProperty(readId).GetProperty("config");
+        var applyConfig = nodes.GetProperty(applyId).GetProperty("config");
+        var revertConfig = nodes.GetProperty(revert.Id).GetProperty("config");
+        Assert.IsTrue(read.Edges.Any(e => e.NextNodeId == applyId));
+        Assert.AreEqual("GET", readConfig.GetProperty("method").GetString());
+        Assert.AreEqual(applyConfig.GetProperty("path").GetString(), readConfig.GetProperty("path").GetString());
+        Assert.AreEqual(applyConfig.GetProperty("path").GetString(), revertConfig.GetProperty("path").GetString());
+        Assert.AreEqual("$.item.priority", readConfig.GetProperty("responseMapping").GetProperty("originalPriority").GetString());
+        Assert.IsTrue(nodes.GetProperty(applyId).GetProperty("contextRequirements").TryGetProperty("originalPriority", out _));
+        Assert.AreEqual("$.item.version", applyConfig.GetProperty("responseMapping").GetProperty("appliedVersion").GetString());
+        Assert.AreEqual("$.context.originalPriority",
+            revertConfig.GetProperty("body").GetProperty("item").GetProperty("Priority").GetString());
     }
 
     /// <summary>

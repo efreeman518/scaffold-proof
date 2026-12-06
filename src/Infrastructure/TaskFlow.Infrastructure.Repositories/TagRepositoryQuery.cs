@@ -2,6 +2,7 @@ using EF.Common.Contracts;
 using EF.Data;
 using EF.Data.Contracts;
 using Microsoft.EntityFrameworkCore;
+using TaskFlow.Application.Contracts;
 using TaskFlow.Application.Contracts.Repositories;
 using TaskFlow.Application.Mappers;
 using TaskFlow.Application.Models;
@@ -26,11 +27,11 @@ public class TagRepositoryQuery(TaskFlowDbContextQuery db)
     }
 
     /// <inheritdoc />
-    // Metadata list for pickers, hard-capped for the same reason as the category list.
-    public async Task<IReadOnlyList<TagDto>> GetTagsAsync(int max, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<TagDto>> GetTagsAsync(Guid tenantId, int max, CancellationToken ct = default) =>
         await DB.Set<Tag>()
             .AsNoTracking()
-            .OrderBy(t => t.Name).ThenBy(t => t.Id)
+            .Where(t => t.TenantId == TenantId.From(tenantId))
+            .OrderBy(t => t.Name)
             .Take(max)
             .Select(TagMapper.Projection)
             .ToListAsync(ct)
@@ -39,7 +40,9 @@ public class TagRepositoryQuery(TaskFlowDbContextQuery db)
     /// <summary>Searches search tags and returns filtered results for callers.</summary>
     public async Task<PagedResponse<TagDto>> SearchTagsAsync(SearchRequest<TagSearchFilter> request, bool includeTotal = false, CancellationToken ct = default)
     {
-        var q = DB.Set<Tag>().ComposeIQueryable(false);
+        var filter = request.Filter;
+        var tenantId = TenantId.From(SearchScope.RequireTenant(filter?.TenantId, DB.TenantId));
+        var q = DB.Set<Tag>().ComposeIQueryable(false).Where(e => e.TenantId == tenantId);
 
         // ordering
         if (request.Sorts?.Any() ?? false)
@@ -48,23 +51,12 @@ public class TagRepositoryQuery(TaskFlowDbContextQuery db)
         }
         else
         {
-            q = q.OrderBy(e => e.Name).ThenBy(e => e.Id);
+            q = q.OrderBy(e => e.Name);
         }
 
-        // filtering
-        var filter = request.Filter;
-        if (filter is not null)
-        {
-            var searchTerm = filter.SearchTerm?.Trim();
-            if (!string.IsNullOrWhiteSpace(searchTerm))
-                q = q.Where(e => e.Name.Contains(searchTerm));
-
-            if (filter.TenantId.HasValue)
-            {
-                var tenantId = TenantId.From(filter.TenantId.Value);
-                q = q.Where(e => e.TenantId == tenantId);
-            }
-        }
+        var searchTerm = filter?.SearchTerm?.Trim();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            q = q.Where(e => e.Name.Contains(searchTerm));
 
         (var data, var total) = await q.QueryPageProjectionAsync(TagMapper.Projection,
             pageSize: request.PageSize, pageIndex: Math.Max(1, request.PageIndex),

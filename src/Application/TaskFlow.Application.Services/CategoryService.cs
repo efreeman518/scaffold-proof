@@ -24,7 +24,8 @@ internal class CategoryService(
     ICategoryRepositoryTrxn repoTrxn,
     ICategoryRepositoryQuery repoQuery,
     ITenantBoundaryValidator tenantBoundaryValidator,
-    ITypedCache cache) : ICategoryService
+    ITypedCache cache,
+    ITaskMetadataCapacityRepository metadataCapacity) : ICategoryService
 {
     private Guid? RequestTenantId => requestContext.TenantId;
     private IReadOnlyCollection<string> RequestRoles => requestContext.Roles;
@@ -95,6 +96,8 @@ internal class CategoryService(
         var entityResult = dto.ToEntity(dto.TenantId);
         if (entityResult.TryGetValue(out Error? entityResultError)) return entityResultError;
 
+        await metadataCapacity.EnsureCategoryCapacityAsync(dto.TenantId, ct);
+
         var entity = entityResult.GetValueOrThrow();
         repoTrxn.Create(ref entity);
 
@@ -164,7 +167,7 @@ internal class CategoryService(
 
         try
         {
-            await repoTrxn.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, ct);
+            await repoTrxn.SaveCategoryUpdateAsync(entity, ct);
         }
         catch (Exception ex) when (SaveFailure.MapsToFailureResult(ex))
         {
@@ -205,7 +208,7 @@ internal class CategoryService(
         try
         {
             // Composite FK (TenantId, CategoryId) cannot cascade to SetNull: the repository detaches the tenant's
-            // tasks and deletes the row in one unit with one Throw save (D-022), so a failed save detaches nothing.
+            // tasks and deletes the row in one transaction (D-022), so a failed save detaches nothing.
             markSaveSent();
             await repoTrxn.DeleteCategoryAsync(entity, ct);
         }

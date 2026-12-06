@@ -142,11 +142,15 @@ public class SchedulerJobIntegrationTests
             .CountAsync(t => t.TenantId == typedTenantId, TestContext.CancellationToken));
         Assert.AreEqual(0, await verify.Set<Attachment>().IgnoreQueryFilters()
             .CountAsync(a => a.TenantId == typedTenantId, TestContext.CancellationToken));
+        var removalEvents = verify.OutboxMessages.Where(row => row.EventType == nameof(TaskItemDeletedEvent)
+            && row.Payload.Contains(taskId.ToString()));
+        Assert.AreEqual(1, await removalEvents.CountAsync(TestContext.CancellationToken));
 
         await RunStaleCleanupAsync();
 
         Assert.AreEqual(1, await verify.BlobDeleteWork.CountAsync(w => w.TenantId == tenantId, TestContext.CancellationToken),
             "a second run has nothing to stage");
+        Assert.AreEqual(1, await removalEvents.CountAsync(TestContext.CancellationToken));
     }
 
     /// <summary>
@@ -270,6 +274,7 @@ public class SchedulerJobIntegrationTests
         await using var db = DbContainerFixture.CreateTrxnContext();
         var handler = new StaleTaskCleanupHandler(
             new TaskItemSystemRepository(db),
+            new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options),
             SchedulerTestTelemetry.Create(),
             TimeProvider.System,
             new ConfigurationBuilder().Build(),

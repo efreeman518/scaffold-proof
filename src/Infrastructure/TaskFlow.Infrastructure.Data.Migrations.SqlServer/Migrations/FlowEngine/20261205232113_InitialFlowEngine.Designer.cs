@@ -12,8 +12,8 @@ using TaskFlow.Infrastructure.Data;
 namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngine;
 
 [DbContext(typeof(TaskFlowFlowEngineDbContext))]
-[Migration("20261106212021_InitialFlowEngine")]
-partial class _20261106212021_InitialFlowEngine
+[Migration("20261205232113_InitialFlowEngine")]
+partial class _20261205232113_InitialFlowEngine
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -21,7 +21,7 @@ partial class _20261106212021_InitialFlowEngine
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("flowengine")
-            .HasAnnotation("ProductVersion", "11.0.0-rc.3.26522.148")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -58,11 +58,16 @@ partial class _20261106212021_InitialFlowEngine
 
         modelBuilder.Entity("EF.FlowEngine.Outbox.Sql.FlowEngineOutboxRow", b =>
             {
+                b.Property<string>("InstanceId")
+                    .HasMaxLength(65)
+                    .HasColumnType("nvarchar(65)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
                 b.Property<Guid>("EntryId")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<int>("AttemptCount")
+                    .IsConcurrencyToken()
                     .HasColumnType("int");
 
                 b.Property<string>("ClientRef")
@@ -76,11 +81,6 @@ partial class _20261106212021_InitialFlowEngine
                 b.Property<string>("IdempotencyKey")
                     .HasMaxLength(512)
                     .HasColumnType("nvarchar(512)");
-
-                b.Property<string>("InstanceId")
-                    .IsRequired()
-                    .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("LastError")
                     .HasMaxLength(2000)
@@ -99,18 +99,17 @@ partial class _20261106212021_InitialFlowEngine
                     .HasColumnType("nvarchar(max)");
 
                 b.Property<DateTimeOffset?>("PublishedAt")
+                    .IsConcurrencyToken()
                     .HasColumnType("datetimeoffset");
 
                 b.Property<int>("Type")
                     .HasColumnType("int");
 
-                b.HasKey("EntryId");
-
-                b.HasIndex("NextRetryAt");
-
-                b.HasIndex("PublishedAt");
+                b.HasKey("InstanceId", "EntryId");
 
                 b.HasIndex("InstanceId", "NodeId");
+
+                b.HasIndex("PublishedAt", "EnqueuedAt", "NextRetryAt", "AttemptCount");
 
                 b.ToTable("Outbox", "flowengine");
             });
@@ -149,10 +148,6 @@ partial class _20261106212021_InitialFlowEngine
                     .HasMaxLength(64)
                     .HasColumnType("nvarchar(64)");
 
-                b.Property<string>("CorrelationKey")
-                    .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
-
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("datetimeoffset");
 
@@ -163,20 +158,38 @@ partial class _20261106212021_InitialFlowEngine
                 b.Property<DateTimeOffset?>("Deadline")
                     .HasColumnType("datetimeoffset");
 
-                b.Property<string>("EventName")
-                    .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
+                b.Property<string>("EventKey")
+                    .HasMaxLength(257)
+                    .HasColumnType("nvarchar(257)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("PairKey")
+                    .HasMaxLength(257)
+                    .HasColumnType("nvarchar(257)")
+                    .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<string>("ParentInstanceId")
                     .HasMaxLength(64)
                     .HasColumnType("nvarchar(64)");
 
+                b.Property<DateTimeOffset>("ResumeAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("StartKey")
+                    .HasMaxLength(32)
+                    .HasColumnType("nvarchar(32)");
+
                 b.Property<int>("Status")
                     .HasColumnType("int");
 
                 b.Property<string>("TenantId")
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)")
+                    .HasMaxLength(129)
+                    .HasColumnType("nvarchar(129)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("TenantKey")
+                    .HasMaxLength(129)
+                    .HasColumnType("nvarchar(129)")
                     .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<DateTimeOffset?>("TimeoutAt")
@@ -201,15 +214,35 @@ partial class _20261106212021_InitialFlowEngine
 
                 b.HasKey("Id");
 
+                b.HasIndex("CorrelationId");
+
                 b.HasIndex("ParentInstanceId");
 
-                b.HasIndex("Status");
-
-                b.HasIndex("TenantId");
+                b.HasIndex("StartKey")
+                    .IsUnique()
+                    .HasFilter("[StartKey] IS NOT NULL");
 
                 b.HasIndex("WorkflowId");
 
-                b.HasIndex("EventName", "CorrelationKey");
+                b.HasIndex("UpdatedAt", "Id")
+                    .IsDescending(true, false);
+
+                b.HasIndex("EventKey", "PairKey", "Status");
+
+                b.HasIndex("EventKey", "Status", "Id");
+
+                b.HasIndex("Status", "ResumeAt", "Id");
+
+                b.HasIndex("Status", "UpdatedAt", "Id")
+                    .IsDescending(false, true, false);
+
+                b.HasIndex("TenantId", "UpdatedAt", "Id")
+                    .IsDescending(false, true, false);
+
+                b.HasIndex("TenantId", "Status", "UpdatedAt", "Id")
+                    .IsDescending(false, false, true, false);
+
+                b.HasIndex("TenantKey", "EventKey", "PairKey", "Status");
 
                 b.ToTable("Executions", "flowengine");
             });
@@ -242,12 +275,23 @@ partial class _20261106212021_InitialFlowEngine
             {
                 b.Property<string>("Id")
                     .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
+                    .HasColumnType("nvarchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<string>("AssignedTo")
                     .IsRequired()
                     .HasMaxLength(256)
                     .HasColumnType("nvarchar(256)");
+
+                b.Property<string>("AssignmentKey")
+                    .HasMaxLength(257)
+                    .HasColumnType("nvarchar(257)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("CreatedKey")
+                    .HasMaxLength(275)
+                    .HasColumnType("nvarchar(275)")
+                    .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<string>("Data")
                     .IsRequired()
@@ -261,8 +305,18 @@ partial class _20261106212021_InitialFlowEngine
                     .HasMaxLength(64)
                     .HasColumnType("nvarchar(64)");
 
+                b.Property<string>("InstanceKey")
+                    .HasMaxLength(65)
+                    .HasColumnType("nvarchar(65)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
                 b.Property<int>("Status")
                     .HasColumnType("int");
+
+                b.Property<string>("TenantKey")
+                    .HasMaxLength(129)
+                    .HasColumnType("nvarchar(129)")
+                    .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -270,9 +324,23 @@ partial class _20261106212021_InitialFlowEngine
 
                 b.HasKey("Id");
 
-                b.HasIndex("InstanceId");
+                b.HasIndex("DueAt")
+                    .HasFilter("[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
 
-                b.HasIndex("AssignedTo", "Status");
+                b.HasIndex("TenantKey", "DueAt")
+                    .HasFilter("[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
+
+                b.HasIndex("AssignmentKey", "Status", "CreatedKey");
+
+                b.HasIndex("InstanceKey", "Status", "CreatedKey");
+
+                b.HasIndex("InstanceKey", "AssignmentKey", "Status", "CreatedKey");
+
+                b.HasIndex("TenantKey", "AssignmentKey", "Status", "CreatedKey");
+
+                b.HasIndex("TenantKey", "InstanceKey", "Status", "CreatedKey");
+
+                b.HasIndex("TenantKey", "InstanceKey", "AssignmentKey", "Status", "CreatedKey");
 
                 b.ToTable("HumanTasks", "flowengine");
             });

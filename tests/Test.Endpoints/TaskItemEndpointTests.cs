@@ -218,8 +218,8 @@ public class TaskItemEndpointTests
             new DefaultRequest<TagDto> { Item = new TagDto { Name = tagName } }, cancellationToken: ct);
         Assert.AreEqual(HttpStatusCode.Created, tagResponse.StatusCode, await tagResponse.Content.ReadAsStringAsync(ct));
         var tagId = (await tagResponse.Content.ReadFromJsonAsync<DefaultResponse<TagDto>>(_jsonOptions, ct))!.Item!.Id!.Value;
-        var tagged = await CreateTaskAsync(client, $"{marker} tagged", ct);
-        await CreateTaskAsync(client, $"{marker} untagged", ct);
+        var tagged = await EndpointTasks.CreateAsync(client, $"{marker} tagged", ct, Priority.Medium);
+        await EndpointTasks.CreateAsync(client, $"{marker} untagged", ct, Priority.Medium);
         var associate = await client.PostAsync($"/api/v1/task-items/{tagged}/tags/{tagId}", null, ct);
         Assert.IsTrue(associate.IsSuccessStatusCode, await associate.Content.ReadAsStringAsync(ct));
 
@@ -257,14 +257,6 @@ public class TaskItemEndpointTests
         }, cancellationToken: TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
-    }
-
-    private static async Task<Guid> CreateTaskAsync(HttpClient client, string title, CancellationToken ct)
-    {
-        var response = await client.PostAsJsonAsync("/api/v1/task-items",
-            new DefaultRequest<TaskItemDto> { Item = new TaskItemDto { Title = title, Priority = Priority.Medium } }, cancellationToken: ct);
-        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode, await response.Content.ReadAsStringAsync(ct));
-        return (await response.Content.ReadFromJsonAsync<DefaultResponse<TaskItemDto>>(_jsonOptions, ct))!.Item!.Id!.Value;
     }
 
     /// <summary>Verifies that given empty database, when search, then returns empty page.</summary>

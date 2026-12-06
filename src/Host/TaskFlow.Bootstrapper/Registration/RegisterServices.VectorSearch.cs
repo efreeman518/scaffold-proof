@@ -8,24 +8,23 @@ using TaskFlow.Infrastructure.Repositories;
 
 namespace TaskFlow.Bootstrapper;
 
-/// <summary>Composition of the pgvector search projection (D-040).</summary>
+/// <summary>Composes the event-driven task search providers (D-040).</summary>
 public static partial class RegisterServices
 {
     /// <summary>
-    /// Registers the embedding storage port and its consumer only on the PgVector arm, and enforces the arm's
-    /// database prerequisite. On every other arm nothing is registered, no queue or subscription is declared
-    /// for it (see the RabbitMQ topology and AppHost/Bicep), and therefore nothing accumulates unread.
-    /// <para>
-    /// The PostgreSQL check lives here, not in <c>AddAiServices</c>, because only the Bootstrapper composes
-    /// both switches: asking <see cref="TaskFlowDbProviderSelector"/> from Infrastructure.AI would make an AI
-    /// adapter depend on the data layer. It runs before <c>AddAiServices</c> (see
-    /// <c>AddApplicationServices</c>), so the clearer of the two failures is the one a misconfigured
-    /// deployment sees first. The remaining prerequisite - an embedding generator - stays beside the arm.
-    /// </para>
+    /// Registers the shared search consumer on indexed arms. The PgVector repository requires PostgreSQL,
+    /// so the database check belongs here where both provider switches are available.
     /// </summary>
     private static void AddVectorSearchServices(IServiceCollection services, IConfiguration config)
     {
-        if (AiServiceCollectionExtensions.ResolveSearchProvider(config) != SearchProvider.PgVector) return;
+        var provider = AiServiceCollectionExtensions.ResolveSearchProvider(config);
+        if (provider == SearchProvider.AzureAiSearch)
+        {
+            services.AddScoped<TaskEmbeddingConsumer>();
+            return;
+        }
+
+        if (provider != SearchProvider.PgVector) return;
 
         var dbProvider = TaskFlowDbProviderSelector.Resolve(config);
         if (dbProvider != TaskFlowDbProvider.PostgreSql)

@@ -24,6 +24,7 @@ internal sealed class SearchChecklistItemsHandler(
     public async Task<PagedResponse<ChecklistItemDto>> HandleAsync(SearchChecklistItemsQuery query, CancellationToken ct = default)
     {
         var request = query.Request;
+        SearchScope.RequireTaskOwner(request.Filter?.TaskItemId);
         request.Filter = tenantBoundaryValidator.EnforceTenantFilter(request.Filter, requestContext.TenantId, requestContext.Roles, "ChecklistItemSearch");
         return await repoQuery.SearchChecklistItemsAsync(request, query.IncludeTotal, ct);
     }

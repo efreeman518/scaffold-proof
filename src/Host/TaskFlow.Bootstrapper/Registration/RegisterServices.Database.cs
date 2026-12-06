@@ -128,6 +128,7 @@ public static partial class RegisterServices
             .ValidateOnStart();
         services.AddScoped<IAttachmentRepositoryQuery, AttachmentRepositoryQuery>();
 
+        services.AddScoped<ITaskMetadataCapacityRepository, TaskMetadataCapacityRepository>();
         services.AddScoped<ITagRepositoryQuery, TagRepositoryQuery>();
         services.AddScoped<ICommentRepositoryQuery, CommentRepositoryQuery>();
         services.AddScoped<IChecklistItemRepositoryQuery, ChecklistItemRepositoryQuery>();

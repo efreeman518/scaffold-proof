@@ -8,9 +8,8 @@ client's type layer (`src/UI/TaskFlow.React/src/api/types.ts`).
 ## 1. Regenerate the OpenAPI document
 
 `TaskFlow.Api.csproj` sets `OpenApiGenerateDocuments=true` but deliberately leaves
-`OpenApiGenerateDocumentsOnBuild=false`: this host's `Program.cs` runs its real startup path (EF
-migrations, FlowEngine workflow-JSON seeding, column-encryption key validation, CORS config
-validation) to build the document, via `Microsoft.Extensions.ApiDescription.Server`'s
+`OpenApiGenerateDocumentsOnBuild=false`: this host's `Program.cs` runs its startup path (FlowEngine
+workflow-JSON seeding, column-encryption key validation, CORS config validation) to build the document, via `Microsoft.Extensions.ApiDescription.Server`'s
 `dotnet-getdocument` tool invoking `HostFactoryResolver` against the compiled app. Generating on
 every ordinary build/test run would make every project that references `TaskFlow.Api` require a
 reachable database and encryption keys just to compile. Regeneration is therefore an explicit step,
@@ -24,9 +23,9 @@ $env:Database__Encryption__BlindIndexKeyBase64 = "VGFza0Zsb3dUZXN0QmxpbmRJbmRleE
 dotnet build src/Host/TaskFlow.Api/TaskFlow.Api.csproj -t:GenerateOpenApiDocuments
 ```
 
-Requires a reachable database (whatever `dotnet run`/the Aspire AppHost normally targets) since
-`RunStartupTasks` runs EF migrations and FlowEngine workflow seeding before the document generator
-reads the mapped endpoints.
+Use the configured development lane with its dependencies running. Its database must already be
+migrated by `TaskFlow.DatabaseMigrator`, either through the Aspire AppHost or by running the migrator
+project directly. The API seeds FlowEngine workflows before the generator reads the mapped endpoints.
 
 `tests/Test.Endpoints/OpenApiEndpointTests.Given_CommittedOpenApiDocument_When_ComparedToRuntimeDocument_Then_Matches`
 is the drift guard: it fetches `/openapi/v1.json` from an in-memory `WebApplicationFactory` and
@@ -36,7 +35,7 @@ endpoint change fails this test, not silently.
 
 ## 2. Regenerate the .NET Refit client
 
-The root `dotnet-tools.json` pins Refitter 2.3.1 so regeneration uses the same generator version locally and in automation.
+The root `dotnet-tools.json` pins Refitter 2.4.5 so regeneration uses the same generator version locally and in automation.
 
 ```powershell
 dotnet tool run refitter -- --settings-file src/UI/TaskFlow.ApiClient/.refitter --no-banner
@@ -98,11 +97,7 @@ flattened `DefaultResponseOfTaskItemDto`-equivalent shape is structurally identi
 
 ## Tool versions
 
-- `refitter` 2.3.1, pinned in `dotnet-tools.json` (repo-local, `dotnet tool restore`).
+- `refitter` 2.4.5, pinned in `dotnet-tools.json` (repo-local, `dotnet tool restore`).
 - `openapi-typescript` 7.13.0, pinned as a `devDependency` in `src/UI/TaskFlow.React/package.json`.
-- `Microsoft.Extensions.ApiDescription.Server` 11.0.0 (the build-time document generator),
-  `PackageVersion` in `Directory.Packages.props`. `Microsoft.AspNetCore.OpenApi` is held on 10.0.14 because
-  EF.AspNetCore 2.0 caps `Microsoft.OpenApi` below 3; on net11.0 that combination fails the document request
-  (`ArgumentException: An item with the same key has already been added. Key: 400` in
-  `OpenApiDocumentService.GetResponsesAsync`), so the committed document is not regenerated until the pin lifts
-  (see the exception comment in `Directory.Packages.props`).
+- `Microsoft.Extensions.ApiDescription.Server` 11.0.0 (matches the `Microsoft.AspNetCore.OpenApi`
+  pin), `PackageVersion` in `Directory.Packages.props`.

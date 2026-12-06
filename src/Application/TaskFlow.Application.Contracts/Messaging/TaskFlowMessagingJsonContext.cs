@@ -29,6 +29,8 @@ namespace TaskFlow.Application.Contracts.Messaging;
 [JsonSerializable(typeof(TenantDomainEvent))]
 [JsonSerializable(typeof(TaskItemCreatedEvent))]
 [JsonSerializable(typeof(TaskItemContentChangedEvent))]
+[JsonSerializable(typeof(TaskItemSearchFieldsChangedEvent))]
+[JsonSerializable(typeof(TaskItemDeletedEvent))]
 [JsonSerializable(typeof(TaskItemStatusChangedEvent))]
 [JsonSerializable(typeof(TaskItemCompletedEvent))]
 [JsonSerializable(typeof(TaskItemOverdueSuspectedEvent))]

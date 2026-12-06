@@ -1,4 +1,5 @@
 using EF.Data.Contracts;
+using EF.Data.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -6,9 +7,12 @@ using TaskFlow.Application.Cqrs.Features.Categories;
 using TaskFlow.Application.Services;
 using TaskFlow.Domain.Model;
 using TaskFlow.Domain.Shared;
+using TaskFlow.Domain.Shared.Events;
+using TaskFlow.Infrastructure.Data;
 using TaskFlow.Infrastructure.Repositories;
 using Test.Integration.Infrastructure;
 using Test.Support.Builders;
+using Test.Support;
 using static Test.Integration.Infrastructure.RaceHarness;
 
 namespace Test.Integration;
@@ -58,23 +62,24 @@ public class CategoryDeleteAtomicityTests
         await using (var db = DbContainerFixture.CreateTrxnContext(connStr, failSave))
         await using (var queryDb = DbContainerFixture.CreateQueryContext(connStr))
         {
-            var repo = new CategoryRepositoryTrxn(db);
+            var repo = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
             var result = style == Service
                 ? await new CategoryService(NullLogger<CategoryService>.Instance, RequestContext(), repo,
-                    new CategoryRepositoryQuery(queryDb), Boundary, Cache).DeleteAsync(categoryId, expectedVersion: null, ct)
+                    new CategoryRepositoryQuery(queryDb), Boundary, Cache, new TaskMetadataCapacityRepository(db)).DeleteAsync(categoryId, expectedVersion: null, ct)
                 : await new DeleteCategoryHandler(NullLogger<DeleteCategoryHandler>.Instance, RequestContext(), repo, Boundary, Cache)
                     .HandleAsync(new DeleteCategoryCommand(categoryId, ExpectedVersion: null), ct);
 
             Assert.IsFalse(result.IsSuccess, "the failed save is reported as a failed delete");
         }
 
-        Assert.AreEqual(1, failSave.Saves, "the delete reached its save once and it failed");
+        Assert.AreEqual(2, failSave.Saves, "the refresh batch saved and the category delete failed");
         await using var verify = DbContainerFixture.CreateTrxnContext();
         Assert.IsTrue(await verify.Categories.IgnoreQueryFilters().AnyAsync(c => c.Id == CategoryId.From(categoryId), ct),
             "the category was not deleted");
         var stored = await verify.TaskItems.IgnoreQueryFilters().AsNoTracking()
             .Where(t => t.Id == TaskItemId.From(taskId)).Select(t => t.CategoryId).SingleAsync(ct);
         Assert.AreEqual(CategoryId.From(categoryId), stored, "the detach rolled back with the failed delete");
+        Assert.AreEqual(0, await CountSearchRefreshesAsync(verify, taskId, ct));
     }
 
     /// <summary>
@@ -100,23 +105,124 @@ public class CategoryDeleteAtomicityTests
         await using (var db = DbContainerFixture.CreateTrxnContext(connStr, race))
         await using (var queryDb = DbContainerFixture.CreateQueryContext(connStr))
         {
-            var repo = new CategoryRepositoryTrxn(db);
+            var repo = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
             var result = style == Service
                 ? await new CategoryService(NullLogger<CategoryService>.Instance, RequestContext(), repo,
-                    new CategoryRepositoryQuery(queryDb), Boundary, Cache).DeleteAsync(categoryId, expectedVersion: null, ct)
+                    new CategoryRepositoryQuery(queryDb), Boundary, Cache, new TaskMetadataCapacityRepository(db)).DeleteAsync(categoryId, expectedVersion: null, ct)
                 : await new DeleteCategoryHandler(NullLogger<DeleteCategoryHandler>.Instance, RequestContext(), repo, Boundary, Cache)
                     .HandleAsync(new DeleteCategoryCommand(categoryId, ExpectedVersion: null), ct);
 
             Assert.IsTrue(result.IsSuccess, result.ToString());
         }
 
-        Assert.AreEqual(2, race.Saves, "one lost save and one retried save");
+        Assert.AreEqual(4, race.Saves, "each attempt saves a refresh page and attempts the category delete");
         await using var verify = DbContainerFixture.CreateTrxnContext();
         Assert.IsFalse(await verify.Categories.IgnoreQueryFilters().AnyAsync(c => c.Id == CategoryId.From(categoryId), ct));
         var stored = await verify.TaskItems.IgnoreQueryFilters().AsNoTracking()
             .Where(t => t.Id == TaskItemId.From(taskId)).Select(t => t.CategoryId).SingleAsync(ct);
         Assert.IsNull(stored, "the retried unit detached the task");
+        Assert.AreEqual(1, await CountSearchRefreshesAsync(verify, taskId, ct));
     }
+
+    [TestMethod]
+    [TestCategory("Integration")]
+    [Timeout(120000, CooperativeCancellation = true)]
+    public async Task CategoryEdit_StagesRefreshOnlyWhenTheLabelChanges()
+    {
+        var ct = TestContext.CancellationToken;
+        var (categoryId, taskId) = await SeedCategoryWithTaskAsync();
+        await using var db = DbContainerFixture.CreateTrxnContext();
+        var repo = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
+        var category = await repo.GetCategoryAsync(CategoryId.From(categoryId), ct);
+        Assert.IsNotNull(category);
+
+        Assert.IsTrue(category.Update(description: "Different description").IsSuccess);
+        await repo.SaveCategoryUpdateAsync(category, ct);
+        Assert.AreEqual(0, await CountSearchRefreshesAsync(db, taskId, ct));
+
+        var newName = $"Renamed-{Guid.NewGuid():N}"[..20];
+        Assert.IsTrue(category.Update(name: newName).IsSuccess);
+        await repo.SaveCategoryUpdateAsync(category, ct);
+
+        await using var verify = DbContainerFixture.CreateTrxnContext();
+        Assert.AreEqual(1, await CountSearchRefreshesAsync(verify, taskId, ct));
+        var projection = await new TaskItemRepositoryTrxn(verify).GetSearchDocumentAsync(TenantGuid, taskId, ct);
+        Assert.AreEqual(newName, projection?.CategoryName);
+        Assert.AreEqual(taskId.ToString(), projection?.Id);
+    }
+
+    [TestMethod]
+    [TestCategory("Integration")]
+    [Timeout(120000, CooperativeCancellation = true)]
+    [DataRow(CommitFault.BeforeCommit)]
+    [DataRow(CommitFault.AfterCommit)]
+    public async Task CategoryRename_WhenCommitReportsTransientFailure_CommitsNameAndOneRefresh(CommitFault mode)
+    {
+        var ct = TestContext.CancellationToken;
+        var (categoryId, taskId) = await SeedCategoryWithTaskAsync();
+        var id = CategoryId.From(categoryId);
+        var newName = $"Renamed-{Guid.NewGuid():N}"[..20];
+        long expectedVersion;
+        var fault = new TransientCommitFault(mode, async token =>
+        {
+            // Observe both writes from another connection, then simulate the dispatcher draining the outbox
+            // before the retry strategy verifies the commit. Verification must use the stored category version.
+            await using var committed = DbContainerFixture.CreateTrxnContext();
+            Assert.AreEqual(newName, await committed.Categories.Where(c => c.Id == id).Select(c => c.Name).SingleAsync(token));
+            var refreshId = await SearchRefreshes(committed, taskId).Select(row => row.Id).SingleAsync(token);
+            Assert.AreEqual(1, await committed.OutboxMessages.Where(row => row.Id == refreshId).ExecuteDeleteAsync(token));
+        });
+
+        await using (var db = DbContainerFixture.CreateTrxnContext(DbContainerFixture.ConnectionString, fault))
+        {
+            var repo = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
+            var category = await repo.GetCategoryAsync(id, ct);
+            Assert.IsNotNull(category);
+            expectedVersion = category.Version + 1;
+            Assert.IsTrue(category.Update(name: newName).IsSuccess);
+
+            await repo.SaveCategoryUpdateAsync(category, ct);
+        }
+
+        Assert.AreEqual(1, fault.Faults);
+        await using var verify = DbContainerFixture.CreateTrxnContext();
+        var stored = await verify.Categories.SingleAsync(c => c.Id == id, ct);
+        Assert.AreEqual(newName, stored.Name);
+        Assert.AreEqual(expectedVersion, stored.Version, "the rename advanced the version exactly once");
+        Assert.AreEqual(mode == CommitFault.BeforeCommit ? 1 : 0, await CountSearchRefreshesAsync(verify, taskId, ct),
+            "the retry committed one refresh, and the verified commit did not replace the drained refresh");
+    }
+
+    [TestMethod]
+    [TestCategory("Integration")]
+    [Timeout(120000, CooperativeCancellation = true)]
+    public async Task CategoryRename_WhenOutboxSaveFails_RollsBackTheName()
+    {
+        var ct = TestContext.CancellationToken;
+        var (categoryId, taskId) = await SeedCategoryWithTaskAsync();
+        var failSave = new FailingSave();
+        await using var db = DbContainerFixture.CreateTrxnContext(DbContainerFixture.ConnectionString, failSave);
+        var repo = new CategoryRepositoryTrxn(db, new OutboxStaging<TaskFlowDbContextTrxn>(db, TestOutbox.Options));
+        var category = await repo.GetCategoryAsync(CategoryId.From(categoryId), ct);
+        Assert.IsNotNull(category);
+        var original = category.Name;
+        Assert.IsTrue(category.Update(name: $"Renamed-{Guid.NewGuid():N}"[..20]).IsSuccess);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => repo.SaveCategoryUpdateAsync(category, ct));
+
+        Assert.AreEqual(2, failSave.Saves, "the category save completed before the refresh batch failed");
+        await using var verify = DbContainerFixture.CreateTrxnContext();
+        var projection = await new TaskItemRepositoryTrxn(verify).GetSearchDocumentAsync(TenantGuid, taskId, ct);
+        Assert.AreEqual(original, projection?.CategoryName);
+        Assert.AreEqual(0, await CountSearchRefreshesAsync(verify, taskId, ct));
+    }
+
+    private static Task<int> CountSearchRefreshesAsync(TaskFlowDbContextTrxn db, Guid taskId, CancellationToken ct) =>
+        SearchRefreshes(db, taskId).CountAsync(ct);
+
+    private static IQueryable<OutboxMessage> SearchRefreshes(TaskFlowDbContextTrxn db, Guid taskId) =>
+        db.OutboxMessages.Where(row => row.EventType == nameof(TaskItemSearchFieldsChangedEvent)
+            && row.Payload.Contains(taskId.ToString()));
 
     private async Task<(Guid CategoryId, Guid TaskId)> SeedCategoryWithTaskAsync()
     {
@@ -132,7 +238,7 @@ public class CategoryDeleteAtomicityTests
         return (category.Id.Value, task.Id.Value);
     }
 
-    /// <summary>Fails every save on the context it is attached to, after any set-based statement already ran.</summary>
+    /// <summary>Fails the second save, after the first write in the transaction has succeeded.</summary>
     private sealed class FailingSave : SaveChangesInterceptor
     {
         public int Saves { get; private set; }
@@ -141,7 +247,8 @@ public class CategoryDeleteAtomicityTests
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
             Saves++;
-            throw new InvalidOperationException("staged save failure");
+            if (Saves == 2) throw new InvalidOperationException("staged save failure");
+            return ValueTask.FromResult(result);
         }
     }
 
