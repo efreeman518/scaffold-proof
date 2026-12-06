@@ -15,7 +15,7 @@ public static class ContainerImages
 
     public const string ServiceBusSqlServerRepository = "mssql/server";
     // MCR publishes CU27-GDR2 only as linux/amd64, not a multi-arch index. Replace this manifest digest when MCR adds arm64.
-    public const string ServiceBusSqlServerTag = "2022-CU27-GDR2-ubuntu-22.04@sha256:ea23d20f3e6130217a2e6228930dab47d061774b116d9ddda4a524d6b6085df1";
+    public const string ServiceBusSqlServerTag = "2022-CU27-GDR2-ubuntu-22.04@sha256:11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd";
     public const string ServiceBusSqlServer = $"{MicrosoftContainerRegistry}/{ServiceBusSqlServerRepository}:{ServiceBusSqlServerTag}";
 
     public const string AzuriteRepository = "azure-storage/azurite";
@@ -43,7 +43,7 @@ public static class ContainerImages
     public const string SeaweedFs = $"{SeaweedFsRepository}:{SeaweedFsTag}";
 
     public const string MongoDbRepository = "mongo";
-    // Hold MongoDB at 8.3.17 until the owner releases the test image hold.
+    // Hold MongoDB at 8.3.17 for all uses of this pin until the owner releases the hold.
     public const string MongoDbTag = "8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa";
     public const string MongoDb = $"{MongoDbRepository}:{MongoDbTag}";
 

@@ -4,7 +4,7 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
-TaskFlow uses EF.Packages 2.0.184 and EF.Packages.Enterprise 1.0.336 on .NET SDK 10.0.404. The current dependency holds are in [AGENTS.md](../AGENTS.md#toolchain). Aspire is on 17.0.1, with `Aspire.Azure.AI.Inference` on its applicable 13.6.5 preview. The runtime images use .NET 10.0.15. The repository has no workload set pin.
+TaskFlow uses EF.Packages 2.0.184 and EF.Packages.Enterprise 1.0.336 on .NET SDK 10.0.404. Direct dependency holds are listed in [AGENTS.md](../AGENTS.md#toolchain). The `EF.*` packages set the transitive versions of SqlClient and its Always Encrypted provider, Microsoft.OpenApi, EntityFrameworkCore.Exceptions.*, FlexLabs.EntityFrameworkCore.Upsert, Microsoft.Extensions.AI.Abstractions, and Microsoft.Extensions.AI.Evaluation. Aspire is on 17.0.1, with `Aspire.Azure.AI.Inference` on its applicable 13.6.5 preview. The runtime images use .NET 10.0.15. The repository has no workload set pin.
 
 Holds rechecked 2026-12-05. `@types/node` 26.6.11 follows Node 26 (Active LTS), which the browser CI lanes, the deploy release build and the React build image now select. Observed 2026-12-05 on Node 26.13.1: `npm ci`, `npm run lint`, `tsc --noEmit` and `npm run build` pass for TaskFlow.React, and `npm ci` plus `tsc --noEmit` for Test.PlaywrightUI.
 

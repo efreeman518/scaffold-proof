@@ -38,27 +38,18 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 
 ## Toolchain
 
-Refreshed by the `repo-refresh` skill. Pins outside the exceptions below and holds documented at their pins are owned.
+Refreshed by the `toolchain-refresh` skill; this block holds only the repository's policy and the pins it does not move. Every other pin is owned.
 
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
-- Held: `Microsoft.Data.SqlClient` at 7.1.2 until the owner releases the SqlClient hold.
-- Held: `Microsoft.Data.SqlClient.AlwaysEncrypted.AzureKeyVaultProvider` at 7.1.2 until the owner releases the SqlClient hold.
-- Held: `OpenAI` at 2.14.0 until the compatibility condition on its pin is met.
-- Held: `Microsoft.OpenApi` at 2.13.1 until the owner approves a transitive move from 2.x.
-- Held: `EntityFrameworkCore.Exceptions.Common` at 10.0.2 until the owner releases the EF provider hold.
-- Held: `EntityFrameworkCore.Exceptions.PostgreSQL` at 10.0.2 until the owner releases the EF provider hold.
-- Held: `EntityFrameworkCore.Exceptions.SqlServer` at 10.0.2 until the owner releases the EF provider hold.
-- Held: `FlexLabs.EntityFrameworkCore.Upsert` at 10.1.0 until the owner releases the EF provider hold.
-- Held: `MessagePack` at 3.1.12 until the owner releases the serializer hold.
-- Held: `Microsoft.Extensions.AI` at 10.11.1 until the owner releases the dotnet/extensions hold.
-- Held: `Microsoft.Extensions.AI.Abstractions` at 10.11.1 until the owner releases the dotnet/extensions hold.
-- Held: `Microsoft.Extensions.AI.Evaluation` at 10.11.0 until the owner releases the dotnet/extensions hold.
-- Held: `Microsoft.Extensions.AI.OpenAI` at 10.11.1 until the owner releases the dotnet/extensions hold.
-- Held: `Microsoft.Extensions.Http.Resilience` at 10.11.1 until the owner releases the dotnet/extensions hold.
-- Held: `Npgsql.EntityFrameworkCore.PostgreSQL` at 10.0.4 until the owner releases the 10.0.x provider hold.
-- Held: `@types/node` at 26.6.11 until the owner releases the Node.js runtime hold.
-- Held: `typescript` at ~6.0.3 until the compatibility condition in the React manifest is met.
-- Held: `dotnet tool dotnet-ef` on the 10.x line (follows the .NET major).
+- Held: `OpenAI`
+- Held: `MessagePack`
+- Held: `Microsoft.Extensions.AI`
+- Held: `Microsoft.Extensions.AI.OpenAI`
+- Held: `Microsoft.Extensions.Http.Resilience`
+- Held: `Npgsql.EntityFrameworkCore.PostgreSQL`
+- Held: `@types/node`
+- Held: `typescript`
+- Held: `dotnet tool dotnet-ef` on the 10.x line
 - Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
 - Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
 - Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.

@@ -461,7 +461,7 @@ externalDependencyModes:
   seaweedfs: emulator             # NonAzure S3-compatible object storage, see D-060
   appConfiguration: lazy-optional # no-op without AppConfig:Endpoint, see D-042
   aspireDashboard: emulator       # local development telemetry UI, see D-061
-  openObserve: deployment-only    # pinned OpenObserve OSS v1.0.0 for deployed NonAzure logs/traces, see D-061
+  openObserve: deployment-only    # pinned OpenObserve OSS v1.2.0@sha256:896361d533cac56ef346d940b1ddd6664e04d5f9606bd80b4a2e28069a33020e for deployed NonAzure logs/traces, see D-061
 
 # ---------------------------------------------------------------------------
 # AI Services

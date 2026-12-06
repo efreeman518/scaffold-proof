@@ -87,6 +87,7 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <!-- Dual-provider dependency (Phase 0 pin, no PackageReference yet) -->
+    <!-- Held at 10.0.4: Keep the PostgreSQL provider on the approved 10.0.x line until the owner releases the provider hold. -->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!-- D-040 pgvector semantic search: Vector type + the EF Core mapping/UseVector extension. Postgres-only
          by construction; the SQL Server arm of the search switch fails fast instead of mapping the entity. -->
@@ -117,6 +118,7 @@
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="10.0.15" />
+    <!-- Held at 10.11.1: Keep the .NET 10 extensions line until the owner releases the dotnet/extensions hold. -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="10.11.1" />
   </ItemGroup>
@@ -189,10 +191,8 @@
     <PackageVersion Include="Uno.Extensions.Reactive" Version="8.0.1" />
   </ItemGroup>
   <ItemGroup Label="Security transitive overrides">
-    <!-- Not a transitive-override exception: first-class direct dependency since D-048, Infrastructure.Caching
-         references MessagePack directly for ContractlessStandardResolver. Pinned here, alongside its former
-         exception neighbors, for centralized version control.
-         Validate with the Infrastructure.Caching consumers and the Test.Support build. -->
+    <!-- Held at 3.1.12: Infrastructure.Caching uses MessagePack for the D-048 cache serialization format.
+         Move when the owner releases the serializer hold. -->
     <PackageVersion Include="MessagePack" Version="3.1.12" />
     <!-- Temporary exception: shared test packages resolve vulnerable SSH.NET transitives.
          Reason: direct reference lifts every affected transitive. Remove when the parents resolve a non-vulnerable release.
@@ -235,7 +235,11 @@
     <PackageVersion Include="Azure.Search.Documents" Version="12.1.0" />
     <PackageVersion Include="Microsoft.Agents.AI" Version="1.28.0" />
     <PackageVersion Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
+    <!-- Held at 10.11.1: Microsoft.Agents.AI.OpenAI 1.28.0 requires the 10.11 family.
+         Move when that dependency supports the new line and the owner releases the dotnet/extensions hold. -->
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />
+    <!-- Held at 10.11.1: Keep the version aligned with Microsoft.Extensions.AI and the OpenAI 2.14.0 streaming contract.
+         Move when the package family supports the upgrade and the owner releases the dotnet/extensions hold. -->
     <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="10.11.1" />
     <!-- Held: Microsoft.Extensions.AI.OpenAI 10.11.1 is built against OpenAI 2.14.0.
          Responses streaming throws MissingMethodException with OpenAI 2.15.0.
