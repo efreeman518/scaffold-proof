@@ -36,6 +36,28 @@ $env:TASKFLOW_READMODEL_PROVIDER = "MongoDb"; dotnet run --project src/Host/Aspi
 
 CI runs the full Test.Unit project under a sub-minute timeout with blame-hang diagnostics. Container, Aspire, browser, and full-stack lanes are `workflow_dispatch`-only.
 
+## Toolchain
+
+Refreshed by the `toolchain-refresh` skill; this block holds only the repository's policy and the pins it does not move. Every other pin is owned.
+
+- .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
+- Held: `OpenAI`
+- Held: `MessagePack`
+- Held: `Microsoft.Extensions.AI`
+- Held: `Microsoft.Extensions.AI.OpenAI`
+- Held: `Microsoft.Extensions.Http.Resilience`
+- Held: `Npgsql.EntityFrameworkCore.PostgreSQL`
+- Held: `@types/node`
+- Held: `typescript`
+- Held: `dotnet tool dotnet-ef` on the 10.x line
+- Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
+- Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
+- Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.
+- Not owned: `SkiaSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
+- Not owned: `SkiaSharp.Skottie` follows the version selected by Uno.Sdk.
+- Not owned: `Uno.Wasm.Bootstrap` follows the version selected by Uno.Sdk.
+- Not owned: `Uno.Wasm.Bootstrap.DevServer` follows the version selected by Uno.Sdk.
+
 ## Provider selection
 
 Providers switch by config only, no code change. `TASKFLOW_LANE=Azure|NonAzure` (default NonAzure, D-060) owns the core topology:

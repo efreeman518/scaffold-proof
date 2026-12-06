@@ -348,7 +348,7 @@ jobs:
             --argjson previous "$previous" \
             '{schemaVersion:2,operation:"deploy",commitSha:$sha,images:{gateway:$gateway,api:$api,scheduler:$scheduler,migrator:$migrator,blazor:$blazor,react:$react,uno:$uno},previousManifestArtifactId:$previous}' > release-manifest.json
           pwsh -File ./infra/scripts/Test-ReleaseManifest.ps1 -Path release-manifest.json -ImagesOnly -ExpectedSchemaVersion 2
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: taskflow-release-manifest-vps
           path: release-manifest.json
@@ -613,7 +613,7 @@ jobs:
             --argjson previous "$PREVIOUS_ID" \
             '{schemaVersion:2,operation:"rollback",commitSha:$sha,images:{gateway:$gateway,api:$api,scheduler:$scheduler,migrator:$migrator,blazor:$blazor,react:$react,uno:$uno},previousManifestArtifactId:$previous}' > release-manifest.json
           pwsh -File ./infra/scripts/Test-ReleaseManifest.ps1 -Path release-manifest.json -ImagesOnly -ExpectedSchemaVersion 2
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: taskflow-release-manifest-vps
           path: release-manifest.json
