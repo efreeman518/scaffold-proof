@@ -320,7 +320,7 @@ Before building the Android package, restore the Uno app with all mobile targets
 
 ```powershell
 dotnet restore src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:BuildAllUnoTargets=true
-dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net11.0-android -p:UseMocks=true --no-restore -m:1
+dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net11.0-android37.2 -p:UseMocks=true --no-restore -m:1
 ```
 
 The explicit `BuildAllUnoTargets=true` restore is required because the Uno project defaults to a fast Wasm-only restore for local web work. Android/Appium runs need the platform Skia runtime packages in the NuGet asset graph.

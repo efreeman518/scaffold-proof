@@ -366,6 +366,7 @@ services:
   # Explicit NonAzure read-model alternative. It is never started unless `--profile mongo` is supplied
   # and ReadModel__Provider is changed to MongoDb with ConnectionStrings__MongoDb1 configured.
   mongo:
+    # Hold at 8.3.17 pending owner approval for the next MongoDB server line.
     image: mongo:8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa
     profiles: ["mongo"]
     restart: unless-stopped

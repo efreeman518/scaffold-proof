@@ -99,10 +99,11 @@ function Wait-Until {
 $repoRoot = Get-SourceRoot
 $testProject = Join-Path $repoRoot "tests\Test.Mobile\Test.Mobile.csproj"
 $unoProject = Join-Path $repoRoot "src\UI\TaskFlow.Uno\TaskFlow.Uno.csproj"
-# The repository target framework (Directory.Build.props) names the Uno Android head.
-$dotnetTfm = (& dotnet msbuild $testProject -getProperty:TargetFramework | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or -not $dotnetTfm) { throw "Could not read TargetFramework from $testProject." }
-$androidTfm = "$dotnetTfm-android"
+$unoTargets = (& dotnet msbuild $unoProject -getProperty:TaskFlowUnoTargetFrameworks | Out-String).Trim()
+if ($LASTEXITCODE -ne 0) { throw "Could not read TaskFlowUnoTargetFrameworks from $unoProject." }
+$androidTargets = @($unoTargets -split ';' | Where-Object { $_ -match '-android(\d+(\.\d+)*)?$' })
+if ($androidTargets.Count -ne 1) { throw "Expected one Android target framework in $unoProject." }
+$androidTfm = $androidTargets[0]
 $apkPath = Join-Path $repoRoot "src\UI\TaskFlow.Uno\bin\Debug\$androidTfm\com.taskflow.uno-Signed.apk"
 $resultDir = Join-Path $repoRoot "tests\TestResults\Mobile"
 

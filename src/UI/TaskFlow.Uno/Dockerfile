@@ -17,7 +17,7 @@ RUN --mount=type=secret,id=nuget_credentials,required=true \
       -f net11.0-browserwasm -p:TargetFrameworkOverride=net11.0-browserwasm \
       -p:EnableUnoWasm=true -c Release -p:PublishDir=/app -m:1 --no-restore
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS runtime
+FROM nginx/nginx-unprivileged:1.30.6-alpine@sha256:ea4fd7ab5a8dc6348c18240bd3546f355f8373cd8f112580f7d8bd8ff5a74772 AS runtime
 USER root
 COPY --from=build /app/wwwroot/ /usr/share/nginx/html/
 COPY deploy/compose/static/default.conf /etc/nginx/conf.d/default.conf

@@ -38,18 +38,12 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 
 ## Toolchain
 
-Refreshed by the `toolchain-refresh` skill; this block holds only the repository's policy and the pins it does not move. Every other pin is owned.
+Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership exceptions below is owned.
 
-- .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
-- Held: `OpenAI`
+- .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived; refreshed by its own PR into that branch)
 - Held: `MessagePack`
-- Held: `Microsoft.Extensions.AI`
-- Held: `Microsoft.Extensions.AI.OpenAI`
-- Held: `Microsoft.Extensions.Http.Resilience`
-- Held: `Npgsql.EntityFrameworkCore.PostgreSQL`
-- Held: `@types/node`
 - Held: `typescript`
-- Held: `dotnet tool dotnet-ef` on the 10.x line
+- Held: `container image mongo`
 - Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
 - Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
 - Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.

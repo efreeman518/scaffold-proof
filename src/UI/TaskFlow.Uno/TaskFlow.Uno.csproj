@@ -6,10 +6,7 @@
     <!-- Keep fast default Wasm restores for local web work. Restore with
          BuildAllUnoTargets=true before an Android/iOS package build: a browser-only
          restore drops those platforms' packages from the NuGet asset graph. -->
-    <TaskFlowUnoTargetFrameworks>net11.0-browserwasm;net11.0-android;net11.0-ios</TaskFlowUnoTargetFrameworks>
-
-    <!-- The unversioned net10.0-android target uses the .NET 10 Android workload default of API 36.0.
-         Revisit that target when the workload supports the installed API 37.2 platform. -->
+    <TaskFlowUnoTargetFrameworks>net11.0-browserwasm;net11.0-android37.2;net11.0-ios</TaskFlowUnoTargetFrameworks>
 
     <!-- shortcut: Uno.Extensions.Navigation and Uno.Extensions.Navigation.WinUI 8.0.1 emit upstream
          IL2104 trim warnings under repository-wide TreatWarningsAsErrors (first-party code is
