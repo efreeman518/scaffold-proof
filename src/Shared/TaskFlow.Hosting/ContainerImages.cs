@@ -43,6 +43,7 @@ public static class ContainerImages
     public const string SeaweedFs = $"{SeaweedFsRepository}:{SeaweedFsTag}";
 
     public const string MongoDbRepository = "mongo";
+    // Hold MongoDB at 8.3.17 until the owner releases the test image hold.
     public const string MongoDbTag = "8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa";
     public const string MongoDb = $"{MongoDbRepository}:{MongoDbTag}";
 

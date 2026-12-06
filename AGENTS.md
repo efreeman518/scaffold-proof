@@ -38,7 +38,7 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 
 ## Toolchain
 
-Refreshed by the `repo-refresh` skill. Every pin is owned unless held below.
+Refreshed by the `repo-refresh` skill. Pins outside the exceptions below and holds documented at their pins are owned.
 
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
 - Held: `Microsoft.Data.SqlClient` at 7.1.2 until the owner releases the SqlClient hold.
@@ -56,11 +56,16 @@ Refreshed by the `repo-refresh` skill. Every pin is owned unless held below.
 - Held: `Microsoft.Extensions.AI.OpenAI` at 10.11.1 until the owner releases the dotnet/extensions hold.
 - Held: `Microsoft.Extensions.Http.Resilience` at 10.11.1 until the owner releases the dotnet/extensions hold.
 - Held: `Npgsql.EntityFrameworkCore.PostgreSQL` at 10.0.4 until the owner releases the 10.0.x provider hold.
-- Held: `mongo` at 8.3.17 until the owner releases the MongoDB test image hold.
-- Held: `Node.js` at 26 until the owner releases the runtime hold.
 - Held: `@types/node` at 26.6.11 until the owner releases the Node.js runtime hold.
 - Held: `typescript` at ~6.0.3 until the compatibility condition in the React manifest is met.
-- Held: `Android target API` at 36.0 until the .NET 10 Android workload supports API 37.2.
+- Held: `dotnet tool dotnet-ef` on the 10.x line (follows the .NET major).
+- Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
+- Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
+- Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.
+- Not owned: `SkiaSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
+- Not owned: `SkiaSharp.Skottie` follows the version selected by Uno.Sdk.
+- Not owned: `Uno.Wasm.Bootstrap` follows the version selected by Uno.Sdk.
+- Not owned: `Uno.Wasm.Bootstrap.DevServer` follows the version selected by Uno.Sdk.
 
 ## Provider selection
 

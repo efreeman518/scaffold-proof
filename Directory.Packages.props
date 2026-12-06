@@ -1,10 +1,6 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <!-- Keep the managed bindings and the native assets Uno selects on the same releases.
-         Remove the overrides when Uno selects these or newer matching families. -->
-    <HarfBuzzSharpVersion>15.0.0.100</HarfBuzzSharpVersion>
-    <SkiaSharpVersion>4.159.0</SkiaSharpVersion>
   </PropertyGroup>
   <ItemGroup Label="EF.Packages (Private Feed - github.com/efreeman518/EF.Packages)">
     <!-- Core packages - always available -->
@@ -191,8 +187,6 @@
     <PackageVersion Include="Uno.Extensions.Navigation" Version="8.0.1" />
     <PackageVersion Include="Uno.Extensions.Navigation.WinUI" Version="8.0.1" />
     <PackageVersion Include="Uno.Extensions.Reactive" Version="8.0.1" />
-    <PackageVersion Include="HarfBuzzSharp" Version="$(HarfBuzzSharpVersion)" />
-    <PackageVersion Include="SkiaSharp.Skottie" Version="$(SkiaSharpVersion)" />
   </ItemGroup>
   <ItemGroup Label="Security transitive overrides">
     <!-- Not a transitive-override exception: first-class direct dependency since D-048, Infrastructure.Caching
