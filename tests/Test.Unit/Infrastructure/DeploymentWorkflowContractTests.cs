@@ -624,7 +624,7 @@ public sealed class DeploymentWorkflowContractTests
         }
 
         var openobserve = ServiceBlock(compose, "openobserve").Text;
-        StringAssert.Contains(openobserve, "image: public.ecr.aws/zinclabs/openobserve:v1.0.0@sha256:d581789cb03b5f061ed56a3e864b5e4bbc86bbf6d317ec863372e98ee49b30d5");
+        StringAssert.Contains(openobserve, "image: public.ecr.aws/zinclabs/openobserve:v1.2.0@sha256:896361d533cac56ef346d940b1ddd6664e04d5f9606bd80b4a2e28069a33020e");
         StringAssert.Contains(openobserve, "ZO_LOCAL_MODE: \"true\"");
         StringAssert.Contains(openobserve, "ZO_DATA_DIR: /data");
         StringAssert.Contains(openobserve, "ZO_ROOT_USER_EMAIL: ${OPENOBSERVE_ROOT_EMAIL:");
@@ -662,11 +662,11 @@ public sealed class DeploymentWorkflowContractTests
         var imageCatalog = File.ReadAllText(RepoRoot.Combine("src", "Shared", "TaskFlow.Hosting", "ContainerImages.cs"));
         foreach (var (repositoryConstant, repository, tagConstant, tag, imageConstant, composeImage) in new[]
         {
-            ("PostgreSqlRepository", "pgvector/pgvector", "PostgreSqlTag", "0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a", "PostgreSql", "image: pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a"),
-            ("RabbitMqRepository", "rabbitmq", "RabbitMqTag", "4.3.6-management@sha256:5935b8b172f3351664b7f1610a109b3c883cec000bebeeca894d1719d18ffc76", "RabbitMq", "image: rabbitmq:4.3.6-management@sha256:5935b8b172f3351664b7f1610a109b3c883cec000bebeeca894d1719d18ffc76"),
-            ("SeaweedFsRepository", "chrislusf/seaweedfs", "SeaweedFsTag", "4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882", "SeaweedFs", "image: chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882"),
+            ("PostgreSqlRepository", "pgvector/pgvector", "PostgreSqlTag", "0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782", "PostgreSql", "image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782"),
+            ("RabbitMqRepository", "rabbitmq", "RabbitMqTag", "4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52", "RabbitMq", "image: rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52"),
+            ("SeaweedFsRepository", "chrislusf/seaweedfs", "SeaweedFsTag", "4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d", "SeaweedFs", "image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d"),
             ("MongoDbRepository", "mongo", "MongoDbTag", "8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa", "MongoDb", "image: mongo:8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa"),
-            ("RedisRepository", "redis", "RedisTag", "8.8.2@sha256:37227fff5638322f4ebea25d6d0dc3ee50848604e82b81426f11507b3ec7d2cc", "Redis", "image: redis:8.8.2@sha256:37227fff5638322f4ebea25d6d0dc3ee50848604e82b81426f11507b3ec7d2cc")
+            ("RedisRepository", "redis", "RedisTag", "8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96", "Redis", "image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96")
         })
         {
             StringAssert.Contains(imageCatalog, $"public const string {repositoryConstant} = \"{repository}\";");
@@ -978,9 +978,9 @@ public sealed class DeploymentWorkflowContractTests
             StringAssert.Contains(manifest, setting);
         }
 
-        const string sqlImage = "mcr.microsoft.com/mssql/server:2025-CU8-ubuntu-22.04";
+        const string sqlImage = "mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04";
         StringAssert.Contains(manifest, sqlImage);
-        StringAssert.Contains(design, "2025-CU8-ubuntu-22.04");
+        StringAssert.Contains(design, "2025-CU11-ubuntu-22.04");
     }
 
     [TestMethod]

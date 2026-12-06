@@ -5,6 +5,8 @@ namespace Test.Mobile;
 /// <summary>Supports test execution for Test.mobile scenarios.</summary>
 internal sealed record MobileTestSettings
 {
+    internal const string AndroidTargetFramework = "net11.0-android37.2";
+
     public required bool Enabled { get; init; }
     public required string RepoRoot { get; init; }
     public required bool HasConfiguredAppPath { get; init; }
@@ -132,7 +134,7 @@ internal sealed record MobileTestSettings
                 "TaskFlow.Uno",
                 "bin",
                 "Debug",
-                "net11.0-android",
+                AndroidTargetFramework,
                 "com.taskflow.uno-Signed.apk"),
             MobileTestPlatform.Ios => Path.Combine(
                 repoRoot,

@@ -48,7 +48,7 @@ dotnet run --project src/Host/Aspire/AppHost
 
 Use the Aspire dashboard to discover the Gateway, API, and Blazor URLs; ports are allocated per run. See [AI Demos](#ai-demos-azure-ai-foundry-and-openai-compatible-endpoints) for AI-specific run modes.
 
-Local development sends OpenTelemetry only to the Aspire Dashboard. Deployed NonAzure runs OpenObserve OSS `v1.0.0@sha256:d581789cb03b5f061ed56a3e864b5e4bbc86bbf6d317ec863372e98ee49b30d5` in a separate persistent container for logs and traces, with metrics export disabled by default and short operator-configurable retention. Its UI is private by default. All ProblemDetails responses expose the server request identifier as `requestId` and W3C `traceId`/`spanId` values that join structured logs to traces across service and broker hops. This direct SDK export is the minimal baseline; add an OpenTelemetry Collector only if tail sampling becomes necessary. OpenObserve Open Source Edition uses AGPL-3.0; enterprise and hosted offerings are separate products. The single-node Compose shape is low cost, not highly available.
+Local development sends OpenTelemetry only to the Aspire Dashboard. Deployed NonAzure runs OpenObserve OSS `v1.2.0@sha256:896361d533cac56ef346d940b1ddd6664e04d5f9606bd80b4a2e28069a33020e` in a separate persistent container for logs and traces, with metrics export disabled by default and short operator-configurable retention. Its UI is private by default. All ProblemDetails responses expose the server request identifier as `requestId` and W3C `traceId`/`spanId` values that join structured logs to traces across service and broker hops. This direct SDK export is the minimal baseline; add an OpenTelemetry Collector only if tail sampling becomes necessary. OpenObserve Open Source Edition uses AGPL-3.0; enterprise and hosted offerings are separate products. The single-node Compose shape is low cost, not highly available.
 
 ### Providers and container runtime
 
@@ -320,7 +320,7 @@ Before building the Android package, restore the Uno app with all mobile targets
 
 ```powershell
 dotnet restore src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:BuildAllUnoTargets=true
-dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net11.0-android -p:UseMocks=true --no-restore -m:1
+dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net11.0-android37.2 -p:UseMocks=true --no-restore -m:1
 ```
 
 The explicit `BuildAllUnoTargets=true` restore is required because the Uno project defaults to a fast Wasm-only restore for local web work. Android/Appium runs need the platform Skia runtime packages in the NuGet asset graph.

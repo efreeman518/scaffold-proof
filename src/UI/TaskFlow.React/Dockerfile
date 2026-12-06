@@ -1,3 +1,4 @@
+# Hold the Node.js major at 26 until the owner releases the runtime hold.
 FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 WORKDIR /src
 RUN npm install --global npm@12.2.3
@@ -6,7 +7,7 @@ RUN npm ci
 COPY src/UI/TaskFlow.React/ ./
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.29.8-alpine@sha256:0c79d56aee561a1d81c63f00eee5fb5fe29279560cdc55e91425133104c7fbe6 AS runtime
+FROM nginx/nginx-unprivileged:1.30.8-alpine@sha256:00dd7b9d89a7683b2681184cbaa9535aa98d93d3a138ddd9ad323a16f000e35c AS runtime
 USER root
 COPY --from=build /src/dist/ /usr/share/nginx/html/
 COPY deploy/compose/static/default.conf /etc/nginx/conf.d/default.conf
