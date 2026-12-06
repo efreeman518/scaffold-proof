@@ -7,7 +7,7 @@ RUN npm ci
 COPY src/UI/TaskFlow.React/ ./
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS runtime
+FROM nginx/nginx-unprivileged:1.30.8-alpine@sha256:00dd7b9d89a7683b2681184cbaa9535aa98d93d3a138ddd9ad323a16f000e35c AS runtime
 USER root
 COPY --from=build /src/dist/ /usr/share/nginx/html/
 COPY deploy/compose/static/default.conf /etc/nginx/conf.d/default.conf
