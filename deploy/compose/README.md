@@ -13,9 +13,9 @@ Azure service dependency. These files are hand-written on purpose - the AppHost 
 | `images.env.example` | Shape of the digest-pinned image variables the deploy job writes |
 | `pgbouncer/` | Transaction-pooling config for the opt-in `pooler` profile |
 
-The lane uses centralized, immutable D-060 image pins: `pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a`, `rabbitmq:4.3.6-management@sha256:5935b8b172f3351664b7f1610a109b3c883cec000bebeeca894d1719d18ffc76`,
-`chrislusf/seaweedfs:4.47@sha256:ce9e796f1fe6f06968f4c04bdaf8f678dad9c8acdfef3d244133d71bfa6bf882`, `mongo:8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa`, and `redis:8.8.2@sha256:37227fff5638322f4ebea25d6d0dc3ee50848604e82b81426f11507b3ec7d2cc`, plus the D-061 pinned OpenObserve OSS image
-`public.ecr.aws/zinclabs/openobserve:v1.0.0@sha256:d581789cb03b5f061ed56a3e864b5e4bbc86bbf6d317ec863372e98ee49b30d5`. Only app images move via digest through `images.env`
+The lane uses centralized, immutable D-060 image pins: `pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782`, `rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52`,
+`chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d`, `mongo:8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa`, and `redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96`, plus the D-061 pinned OpenObserve OSS image
+`public.ecr.aws/zinclabs/openobserve:v1.2.0@sha256:896361d533cac56ef346d940b1ddd6664e04d5f9606bd80b4a2e28069a33020e`. Only app images move via digest through `images.env`
 on every deploy (see Rollback); infrastructure-image tag changes are deliberate edits to `docker-compose.yml`.
 SeaweedFS exposes S3 internally at `seaweedfs:8333`; Caddy proxies its browser-facing hostname so presigned
 URLs retain a reachable signed host without publishing the S3 port directly. S3 requests require SigV4, so
@@ -176,7 +176,7 @@ Two mechanisms cover it instead, and both are stronger than a self-reported cont
 Infrastructure containers do have native probes (`pg_isready`, authenticated `redis-cli ping`,
 authenticated `mongosh`, `rabbitmq-diagnostics`,
 and SeaweedFS master `/cluster/healthz`), which is what `--wait` and the `service_healthy` conditions above them key off.
-OpenObserve v1.0.0 is a distroless image with no built-in healthcheck and no shell, curl, or wget, so it follows
+The OpenObserve image is distroless with no built-in healthcheck and no shell, curl, or wget, so it follows
 the same no-synthetic-probe rule as the chiseled app images. Verify its documented `/healthz` endpoint through
 the loopback tunnel after startup when troubleshooting the observability service itself.
 
