@@ -36,6 +36,32 @@ $env:TASKFLOW_READMODEL_PROVIDER = "MongoDb"; dotnet run --project src/Host/Aspi
 
 CI runs the full Test.Unit project under a sub-minute timeout with blame-hang diagnostics. Container, Aspire, browser, and full-stack lanes are `workflow_dispatch`-only.
 
+## Toolchain
+
+Refreshed by the `repo-refresh` skill. Every pin is owned unless held below.
+
+- .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
+- Held: `Microsoft.Data.SqlClient` at 7.1.2 until the owner releases the SqlClient hold.
+- Held: `Microsoft.Data.SqlClient.AlwaysEncrypted.AzureKeyVaultProvider` at 7.1.2 until the owner releases the SqlClient hold.
+- Held: `OpenAI` at 2.14.0 until the compatibility condition on its pin is met.
+- Held: `Microsoft.OpenApi` at 2.13.1 until the owner approves a transitive move from 2.x.
+- Held: `EntityFrameworkCore.Exceptions.Common` at 10.0.2 until the owner releases the EF provider hold.
+- Held: `EntityFrameworkCore.Exceptions.PostgreSQL` at 10.0.2 until the owner releases the EF provider hold.
+- Held: `EntityFrameworkCore.Exceptions.SqlServer` at 10.0.2 until the owner releases the EF provider hold.
+- Held: `FlexLabs.EntityFrameworkCore.Upsert` at 10.1.0 until the owner releases the EF provider hold.
+- Held: `MessagePack` at 3.1.12 until the owner releases the serializer hold.
+- Held: `Microsoft.Extensions.AI` at 10.11.1 until the owner releases the dotnet/extensions hold.
+- Held: `Microsoft.Extensions.AI.Abstractions` at 10.11.1 until the owner releases the dotnet/extensions hold.
+- Held: `Microsoft.Extensions.AI.Evaluation` at 10.11.0 until the owner releases the dotnet/extensions hold.
+- Held: `Microsoft.Extensions.AI.OpenAI` at 10.11.1 until the owner releases the dotnet/extensions hold.
+- Held: `Microsoft.Extensions.Http.Resilience` at 10.11.1 until the owner releases the dotnet/extensions hold.
+- Held: `Npgsql.EntityFrameworkCore.PostgreSQL` at 10.0.4 until the owner releases the 10.0.x provider hold.
+- Held: `mongo` at 8.3.17 until the owner releases the MongoDB test image hold.
+- Held: `Node.js` at 26 until the owner releases the runtime hold.
+- Held: `@types/node` at 26.6.11 until the owner releases the Node.js runtime hold.
+- Held: `typescript` at ~6.0.3 until the compatibility condition in the React manifest is met.
+- Held: `Android target API` at 36.0 until the .NET 10 Android workload supports API 37.2.
+
 ## Provider selection
 
 Providers switch by config only, no code change. `TASKFLOW_LANE=Azure|NonAzure` (default NonAzure, D-060) owns the core topology:

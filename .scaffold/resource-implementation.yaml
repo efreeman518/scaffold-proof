@@ -104,7 +104,7 @@ commonHosts: [Redis, DatabaseMigrator, Api, Gateway, Scheduler, Blazor, React, U
 azureOnlyHosts: [Functions]
 
 # Image tags are defined once and consumed by every lane. Exact pins require reviewed compatibility evidence.
-imageTagPolicy: { source: centralized, allowedTags: [major, family, reviewed-exact], reviewedExactTags: [mcr.microsoft.com/mssql/server:2025-CU8-ubuntu-22.04] }
+imageTagPolicy: { source: centralized, allowedTags: [major, family, reviewed-exact], reviewedExactTags: [mcr.microsoft.com/mssql/server:2025-CU11-ubuntu-22.04] }
 
 # SeaweedFS is the NonAzure S3-compatible object-storage service.
 nonAzureObjectStorage: SeaweedFS
