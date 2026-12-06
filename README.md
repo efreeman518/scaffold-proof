@@ -235,7 +235,7 @@ $env:TASKFLOW_LIVE_SEARCH_ENDPOINT = 'https://<search-service>.search.windows.ne
 $env:TASKFLOW_LIVE_SEARCH_SERVICE_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Search/searchServices/<search-service>'
 $env:TASKFLOW_LIVE_COSMOS_ENDPOINT = 'https://<cosmos-account>.documents.azure.com:443/'
 $env:TASKFLOW_LIVE_COSMOS_ACCOUNT_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.DocumentDB/databaseAccounts/<cosmos-account>'
-dotnet test tests/Test.Aspire/Test.Aspire.csproj --filter 'TestCategory=LiveAzure' --logger 'trx;LogFileName=live-azure.trx' --results-directory tests/TestResults/Test.Aspire
+dotnet test --project tests/Test.Aspire/Test.Aspire.csproj --filter 'TestCategory=LiveAzure' --report-trx --report-trx-filename live-azure.trx --results-directory tests/TestResults/Test.Aspire
 ```
 
 The tests report Inconclusive unless enabled. They run directly against the endpoints and clean up their uniquely named index and database on completion. The TRX records the Search REST API version, Cosmos index metrics, and the resource names for cleanup if a run is interrupted.

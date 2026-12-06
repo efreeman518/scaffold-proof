@@ -55,7 +55,7 @@ internal sealed record MobileTestSettings
 
     public static string DisabledMessage =>
         "Mobile UI tests are opt-in. Set TASKFLOW_MOBILE_TESTS_ENABLED=true, start Appium, build the app package, " +
-        "then run dotnet test tests/Test.Mobile/Test.Mobile.csproj --filter TestCategory=MobileUI. " +
+        "then run dotnet test --project tests/Test.Mobile/Test.Mobile.csproj --filter TestCategory=MobileUI. " +
         "For Android, restore first with -p:BuildAllUnoTargets=true before the TargetFrameworkOverride build.";
 
     /// <summary>Verifies get value behavior and protects the expected test contract.</summary>
