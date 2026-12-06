@@ -50,6 +50,9 @@ Refreshed by the `toolchain-refresh` skill; this block holds only the repository
 - Held: `@types/node`
 - Held: `typescript`
 - Held: `dotnet tool dotnet-ef` on the 10.x line
+- Held: `container image mcr.microsoft.com/dotnet/sdk` on the 10.x line
+- Held: `container image mcr.microsoft.com/dotnet/aspnet` on the 10.x line
+- Held: `container image mongo` at 8.3.17 pending owner release
 - Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
 - Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
 - Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.

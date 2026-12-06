@@ -18,6 +18,12 @@ The Debug Android APK built with 0 warnings and 0 errors. Three Appium tests pas
 
 The package license review verified Apache-2.0 for Appium.WebDriver 9.1.0 and dotnet-stryker 5.2.0. [Appium source license](https://github.com/appium/dotnet-client/blob/65498298e4edf3caa45a8fe1195af313b4b4f998/LICENSE), [Stryker.NET source license](https://github.com/stryker-mutator/stryker-net/blob/66294b6cc0c2e924fa03e974d62c09b9ed82c6da/LICENSE).
 
+The owner approved these licence decisions on 2026-12-06.
+
+- Redis images (RSALv2 / SSPLv1 / AGPLv3) are approved for unmodified, self-hosted use in tests, local development, and on our own servers. The approval excludes offering Redis as a service to third parties. Valkey is the fallback, with no migration planned.
+- OpenObserve (AGPL-3.0) is approved for unmodified, self-hosted use.
+- `Microsoft.Testing.Extensions.CodeCoverage` (Microsoft licence, closed source, free of charge) is approved for test-only use via MSTest. TaskFlow ships it in no package or product.
+
 TaskView tenant reads (2026-12-05, SDK 10.0.404): Debug solution build with 0 warnings and 0 errors. Test.Unit passed 738 and Test.Endpoints passed 366, including 39 TaskView cases and the committed OpenAPI drift check, with 0 failures and 0 skips. React type generation and production build passed on Node 26.14.0. The build reported Vite's 500 kB chunk-size warning. Scaffold reference validation passed at scaffold-ai `d5a906c`.
 
 Uno Platform 7 (2026-12-04): Uno.Sdk 7.0.22 and Uno.Extensions 8.0.1; the app now needs Android 7.0 (API 24) or iOS 15. All three targets (browserwasm, android, ios) build with 0 warnings and the transitive vulnerability audit is clean. At `c2c9f42`, [GitHub Actions run 47435437526](https://github.com/efreeman518/scaffold-proof/actions/runs/47435437526) passed: Test.Unit 738, Test.Endpoints 326, Test.Architecture 87, Test.Integration.FlowEngine 46 and Test.Aspire topology 43 with no skips, and on the NonAzure lane the Aspire graph (6 passed, 1 skipped) and the React, Blazor and Uno browser tests (3 passed). Test.UI 56 and the Android emulator tests (3) passed locally. Not run: the Azure lane, and the iOS app itself (no Mac available).
