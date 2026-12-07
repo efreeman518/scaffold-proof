@@ -118,8 +118,8 @@ jobs:
       - name: Restore
         env:
           NuGetPackageSourceCredentials_EFGithub: Username=github-actions;Password=${{ secrets.NUGET_PAT }};ValidAuthenticationTypes=Basic
-        # Restore in the configuration the Release build below uses: Uno.Sdk conditions its implicit DevServer,
-        # HotDesign and MCP package references on Optimize, so a Debug restore followed by a Release build with
+        # Restore in the configuration the Release build below uses: Uno.Sdk conditions its implicit DevServer
+        # and MCP package references on Optimize, so a Debug restore followed by a Release build with
         # --no-restore imports the DevServer targets and fails with UNOB0019.
         run: dotnet restore TaskFlow.slnx -p:Configuration=Release
 

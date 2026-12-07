@@ -397,7 +397,7 @@ public sealed class DeploymentWorkflowContractTests
         Assert.IsTrue(
             Regex.IsMatch(workflow, @"^\s*workflow_dispatch:\s*$", Multiline));
 
-        // Uno.Sdk conditions implicit package references (DevServer, HotDesign, MCP) on Optimize: a Debug restore
+        // Uno.Sdk conditions implicit package references (DevServer, MCP) on Optimize: a Debug restore
         // followed by a Release --no-restore build fails with UNOB0019, so every restore names the Release configuration.
         StringAssert.Contains(workflow, "dotnet restore TaskFlow.slnx -p:Configuration=Release");
         Assert.AreEqual(
