@@ -51,9 +51,14 @@
     <!-- Default to the real gateway. Enable mock mode explicitly with /p:UseMocks=true when needed. -->
     <UseMocks Condition="'$(UseMocks)'==''">false</UseMocks>
 
+    <!-- Uno.Sdk implicitly references Uno.UI.HotDesign (the Uno Platform Studio runtime designer) in every
+         non-Optimize build of an executable head. This UI is written by coding agents only, so the designer
+         is off in every configuration; App.xaml.cs must not call MainWindow.UseStudio(), which exists only
+         with it. -->
+    <UnoDisableHotDesign>true</UnoDisableHotDesign>
+
     <!-- Optimized Release selects Uno.Sdk's non-development asset groups. -->
     <Optimize Condition="'$(Configuration)'=='Release'">true</Optimize>
-    <UnoDisableHotDesign Condition="'$(Configuration)'=='Release'">true</UnoDisableHotDesign>
     <UnoDisableMCPSupport Condition="'$(Configuration)'=='Release'">true</UnoDisableMCPSupport>
   </PropertyGroup>
 
