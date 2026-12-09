@@ -282,7 +282,7 @@ set it to `true` only for a bounded diagnosis. Traces cross the broker: the disp
 preserving one contiguous trace from a gateway request through RabbitMQ processing.
 
 After every deploy and rollback, the remote workflow waits for `http://127.0.0.1:5080/healthz`, then uses a
-digest-pinned official `telemetrygen` image to export one log and one trace over the same authenticated OTLP
+digest-pinned official `telemetrygen` v0.166.0 image to export one log and one trace over the same authenticated OTLP
 gRPC listener, organization, and stream configuration used by TaskFlow. Any failed export fails the operation.
 
 No OpenTelemetry Collector is part of this minimal topology. Add one only when server-side tail sampling or

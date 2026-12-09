@@ -271,14 +271,14 @@ jobs:
           openobserve_id=$(docker compose -f docker-compose.yml ps -q openobserve)
           [[ -n "$openobserve_id" ]] || { echo 'OpenObserve container was not found.' >&2; exit 1; }
           docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:554d71c82659e4dda1269004b0ea0731755b7e153e2ba909c9b3555883b4b623 \
+            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
             logs --logs 1 --service taskflow-deploy-smoke --body 'TaskFlow deployment observability smoke' \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \
             --otlp-header "organization=\"${openobserve_org}\"" \
             --otlp-header "stream-name=\"${openobserve_stream}\""
           docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:554d71c82659e4dda1269004b0ea0731755b7e153e2ba909c9b3555883b4b623 \
+            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
             traces --traces 1 --service taskflow-deploy-smoke \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \
@@ -552,14 +552,14 @@ jobs:
           openobserve_id=$(docker compose -f docker-compose.yml ps -q openobserve)
           [[ -n "$openobserve_id" ]] || { echo 'OpenObserve container was not found.' >&2; exit 1; }
           docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:554d71c82659e4dda1269004b0ea0731755b7e153e2ba909c9b3555883b4b623 \
+            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
             logs --logs 1 --service taskflow-rollback-smoke --body 'TaskFlow rollback observability smoke' \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \
             --otlp-header "organization=\"${openobserve_org}\"" \
             --otlp-header "stream-name=\"${openobserve_stream}\""
           docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:554d71c82659e4dda1269004b0ea0731755b7e153e2ba909c9b3555883b4b623 \
+            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
             traces --traces 1 --service taskflow-rollback-smoke \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \
