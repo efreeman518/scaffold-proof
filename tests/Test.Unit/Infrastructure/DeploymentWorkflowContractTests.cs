@@ -212,7 +212,9 @@ public sealed class DeploymentWorkflowContractTests
             StringAssert.Contains(job, "base64 --decode", name);
             StringAssert.Contains(job, "organization:o2oi_token", name);
             StringAssert.Contains(job, "http://127.0.0.1:5080/healthz > /dev/null", name);
-            StringAssert.Contains(job, "telemetrygen:v0.166.0@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc", name);
+            const string telemetrygenPin = "/telemetrygen:v0.166.0@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc";
+            Assert.AreEqual(2, job.Split(telemetrygenPin).Length - 1, $"{name}: the log and the trace smoke each run the pinned image");
+            Assert.AreEqual(2, job.Split("/telemetrygen").Length - 1, $"{name}: no telemetrygen reference outside the pin");
             StringAssert.Contains(job, "logs --logs 1", name);
             StringAssert.Contains(job, "traces --traces 1", name);
             StringAssert.Contains(job, "--otlp-endpoint 127.0.0.1:5081 --otlp-insecure", name);
