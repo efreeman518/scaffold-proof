@@ -33,6 +33,7 @@ permissions:
 env:
   REMOTE_DIR: taskflow
   COMPOSE: docker compose -f docker-compose.yml
+  TELEMETRYGEN_IMAGE: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:8225e72d80e3f065cfd3717486cbc43edcb47787f0363a4b2f0eca9ad05d4754
 
 jobs:
   validate-entry:
@@ -237,10 +238,11 @@ jobs:
             { cat .env.base; printf '\n'; if [[ -n \"\$compose_profiles\" ]]; then printf 'COMPOSE_PROFILES=%s\n' \"\$compose_profiles\"; fi; cat images.env; } > .env
             chmod 600 .env .env.base
             ${COMPOSE} config -q
+            timeout 120s docker pull ${TELEMETRYGEN_IMAGE}
             ${COMPOSE} pull
             ${COMPOSE} up -d --wait --remove-orphans
             ${COMPOSE} ps"
-          ssh taskflow-vps "TASKFLOW_REMOTE_DIR='${REMOTE_DIR}' bash -s" <<'REMOTE'
+          ssh taskflow-vps "TASKFLOW_REMOTE_DIR='${REMOTE_DIR}' TASKFLOW_TELEMETRYGEN_IMAGE='${TELEMETRYGEN_IMAGE}' bash -s" <<'REMOTE'
           set -euo pipefail
           cd ~/"$TASKFLOW_REMOTE_DIR"
           read_setting() {
@@ -270,15 +272,15 @@ jobs:
             http://127.0.0.1:5080/healthz > /dev/null
           openobserve_id=$(docker compose -f docker-compose.yml ps -q openobserve)
           [[ -n "$openobserve_id" ]] || { echo 'OpenObserve container was not found.' >&2; exit 1; }
-          docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
+          docker run --rm --pull never --network "container:${openobserve_id}" \
+            "$TASKFLOW_TELEMETRYGEN_IMAGE" \
             logs --logs 1 --service taskflow-deploy-smoke --body 'TaskFlow deployment observability smoke' \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \
             --otlp-header "organization=\"${openobserve_org}\"" \
             --otlp-header "stream-name=\"${openobserve_stream}\""
-          docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
+          docker run --rm --pull never --network "container:${openobserve_id}" \
+            "$TASKFLOW_TELEMETRYGEN_IMAGE" \
             traces --traces 1 --service taskflow-deploy-smoke \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \
@@ -519,9 +521,10 @@ jobs:
             { cat .env.base; printf '\n'; if [[ -n \"\$compose_profiles\" ]]; then printf 'COMPOSE_PROFILES=%s\n' \"\$compose_profiles\"; fi; cat images.env; } > .env
             chmod 600 .env
             ${COMPOSE} config -q
+            timeout 120s docker pull ${TELEMETRYGEN_IMAGE}
             ${COMPOSE} pull
             ${COMPOSE} up -d --wait --remove-orphans"
-          ssh taskflow-vps "TASKFLOW_REMOTE_DIR='${REMOTE_DIR}' bash -s" <<'REMOTE'
+          ssh taskflow-vps "TASKFLOW_REMOTE_DIR='${REMOTE_DIR}' TASKFLOW_TELEMETRYGEN_IMAGE='${TELEMETRYGEN_IMAGE}' bash -s" <<'REMOTE'
           set -euo pipefail
           cd ~/"$TASKFLOW_REMOTE_DIR"
           read_setting() {
@@ -551,15 +554,15 @@ jobs:
             http://127.0.0.1:5080/healthz > /dev/null
           openobserve_id=$(docker compose -f docker-compose.yml ps -q openobserve)
           [[ -n "$openobserve_id" ]] || { echo 'OpenObserve container was not found.' >&2; exit 1; }
-          docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
+          docker run --rm --pull never --network "container:${openobserve_id}" \
+            "$TASKFLOW_TELEMETRYGEN_IMAGE" \
             logs --logs 1 --service taskflow-rollback-smoke --body 'TaskFlow rollback observability smoke' \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \
             --otlp-header "organization=\"${openobserve_org}\"" \
             --otlp-header "stream-name=\"${openobserve_stream}\""
-          docker run --rm --network "container:${openobserve_id}" \
-            ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc \
+          docker run --rm --pull never --network "container:${openobserve_id}" \
+            "$TASKFLOW_TELEMETRYGEN_IMAGE" \
             traces --traces 1 --service taskflow-rollback-smoke \
             --otlp-endpoint 127.0.0.1:5081 --otlp-insecure \
             --otlp-header "Authorization=\"Basic ${openobserve_basic_credential}\"" \

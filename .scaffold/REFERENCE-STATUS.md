@@ -4,13 +4,15 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
-TaskFlow uses EF.Packages 2.0.184 and EF.Packages.Enterprise 1.0.336 on .NET SDK 10.0.404. Direct dependency holds are listed in [AGENTS.md](../AGENTS.md#toolchain). The `EF.*` packages set the transitive versions of SqlClient and its Always Encrypted provider, Microsoft.OpenApi, EntityFrameworkCore.Exceptions.*, FlexLabs.EntityFrameworkCore.Upsert, Microsoft.Extensions.AI.Abstractions, and Microsoft.Extensions.AI.Evaluation. Aspire is on 17.0.1, with `Aspire.Azure.AI.Inference` on its applicable 13.6.5 preview. The runtime images use .NET 10.0.15. The repository has no workload set pin.
+TaskFlow uses EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.344 on .NET SDK 10.0.405. Direct dependency holds are listed in [AGENTS.md](../AGENTS.md#toolchain). The `EF.*` packages set the transitive versions of SqlClient and its Always Encrypted provider, Microsoft.OpenApi, EntityFrameworkCore.Exceptions.*, FlexLabs.EntityFrameworkCore.Upsert, Microsoft.Extensions.AI.Abstractions, and Microsoft.Extensions.AI.Evaluation. Aspire is on 17.0.1, with `Aspire.Azure.AI.Inference` on its applicable 13.6.5 preview. The runtime images use .NET 10.0.16. The repository has no workload set pin.
 
-Holds rechecked 2026-12-05. `@types/node` 26.6.11 follows Node 26 (Active LTS), which the browser CI lanes, the deploy release build and the React build image now select. Observed 2026-12-05 on Node 26.13.1: `npm ci`, `npm run lint`, `tsc --noEmit` and `npm run build` pass for TaskFlow.React, and `npm ci` plus `tsc --noEmit` for Test.PlaywrightUI.
+Holds rechecked 2026-12-14. `@types/node` 26.6.12 follows Node 26 LTS, which the browser CI lanes, the deploy release build and the React build image select. On Node 26.15.0, the React and Playwright lockfile installs and npm audits passed, and the audits reported zero vulnerabilities. React lint and production build, Playwright TypeScript checking, and three Chromium category picker tests passed. Vite reported the existing 500 kB chunk-size warning.
 
 Azure Search indexing and live Azure verification (2026-12-05, temporary free-tier resources deleted afterwards): task create, content, metadata, status, category and delete changes refresh the search index through the inbox-guarded consumer, which converges on the committed projection, and `TaskFlow.Scheduler rebuild-search` repopulates a new or replaced index. At `99050a2`, `Test.Aspire` `TestCategory=LiveAzure` passed 2: Azure.Search.Documents 12.1.0 sent api-version `2026-10-01` (its default) on every request, and Keyword, Semantic, Vector and Hybrid returned the expected tenant-isolated hits on a Free search service; the Cosmos TaskView tenant query, paged through `QueryByTenantAsync` on a free-tier account, reported the composite index `/tenantId DESC, /lastModifiedUtc DESC` as utilized and no potential index (the first run had recommended it, impact High; `EnsureExternalResources`, including existing development containers, and `infra/modules/cosmos-db.bicep` now declare it). Later commits change no Search or Cosmos request code. At `b293474`, [GitHub Actions run 47576147754](https://github.com/efreeman518/scaffold-proof/actions/runs/47576147754) passed with integration, E2E and the Aspire mesh: Test.Unit 778, Test.Endpoints 328, Test.Architecture 87, Test.Integration.FlowEngine 46, Test.Integration 184 and 170 passed on the two lanes (5 and 19 skipped), Test.E2E 10 on each lane, Test.Aspire 45 topology and the mesh 69 and 67 passed (13 and 15 skipped), with 0 failures.
 
 ## Current acceptance (2026-10-13, SDK recheck 2026-10-27)
+
+Dependency refresh (2026-12-14): Release solution restore with transitive NuGet Audit and the Release solution build, including Uno WebAssembly, finished with zero warnings and errors. Test.Unit passed 778 checks, including migration models for SQL Server and PostgreSQL. Test.Architecture passed 87, Test.Endpoints 368, Test.Integration.FlowEngine 46, Test.UI 56 and the Aspire topology contracts 45. These runs had zero failures or skips. Refit 18.2.1 passed a generated JSON read and a reflection-based multipart upload check.
 
 Dependency refresh (2026-12-06): Release solution restore and build on SDK 10.0.404 succeeded with 0 warnings and 0 errors. The drift audit found no vulnerabilities or deprecations. The non-container Release checks passed with no skips: Test.Unit 778, Test.Architecture 87, Test.Endpoints 368, Test.Integration.FlowEngine 46, Test.UI 56, Test.Mutation 27, Test.Aspire topology 45 and unit 2, Test.PlaywrightUI unit 1 and Test.Mobile unit 1. React and Playwright lockfile installs, type checking, React lint and production build, and all three React category picker browser tests passed. Vite reported its existing 500 kB chunk-size warning. Container-backed acceptance requires a host with Docker certificate access.
 
@@ -175,16 +177,16 @@ Browser WASM Release sets `PublishTrimmed=false` because Uno.Extensions.Navigati
 
 | Tool | Observed version/state |
 |---|---|
-| .NET SDK | 10.0.401 (2026-09-29) |
+| .NET SDK | 10.0.405 (2026-12-14) |
 | Container runtime | Podman 6.0.2 behind the Docker 29.5.3 client, WSL mirrored networking (2026-09-29) |
 | Global Azure Developer CLI | 1.34.0 (2026-09-16) |
-| Global npm / Node.js | npm 12.0.2; Node.js 24.16.0 |
+| Global npm / Node.js | npm 12.2.3 and Node.js 26.15.0 (2026-12-14) |
 | Global Appium / UiAutomator2 | 3.7.0 / 8.7.0 (2026-09-16) |
 | Global Mermaid CLI / Codex | 11.17.0 / 0.154.0 (2026-09-16) |
 | Global Uno.Check / Uno templates | 1.34.1 / 6.7.22 (2026-09-16) |
 | Azure Functions Core Tools | 4.12.0-preview.1 |
 | Bicep CLI (via `az bicep`) | 0.42.1; `az bicep build --file infra/main.bicep` reproduces the committed `infra/main.json` byte for byte apart from line endings |
-| Repository tools | ILSpy 11.2.0.10050; Stryker 5.2.0; dotnet-ef 10.0.15; Refitter 2.4.5 |
+| Repository tools | ILSpy 11.3.0.10298; Stryker 5.2.0; dotnet-ef 10.0.16; Refitter 2.4.5 |
 
 Machine-level updates still blocked outside the repository: installed workloads remain at manifest set 10.0.400.1 after the updater stalled twice, although required workload IDs are installed; Android updates require Google license acceptance; Functions tooling resolves 4.12.0-preview.1 because the npm 4.14 bootstrap failed with `ENOENT`; Uno.Check reports the prohibited MAUI meta-workload and a registry false positive even though required individual workloads and long paths are present.
 
@@ -192,7 +194,7 @@ Machine-level updates still blocked outside the repository: installed workloads 
 
 Run `dotnet list package --vulnerable --include-transitive` and capture findings here. Severity policy: [scaffold execution gates](https://github.com/efreeman518/scaffold-ai/blob/main/support/execution-gates.md#vulnerability-audit).
 
-Last audit (2026-12-04, EF.* 2.0.182, EF.FlowEngine and EF.FilterBuilder 1.0.334): `dotnet list TaskFlow.slnx package --vulnerable --include-transitive` against nuget.org and the private feed reported no vulnerable packages for all 47 solution projects, the 3 Uno projects included. `npm audit` in `src/UI/TaskFlow.React` and `tests/Test.PlaywrightUI` (2026-12-04) reports 0 vulnerabilities in each.
+The 2026-12-14 transitive NuGet audit reported zero NU19xx diagnostics across all 47 solution projects on EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.344. The React and Playwright npm audits reported zero vulnerabilities.
 
 | Package | Severity | Direct/Transitive | Advisory | Notes |
 |---|---|---|---|---|
