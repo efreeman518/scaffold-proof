@@ -4,7 +4,7 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
-TaskFlow uses EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.344 on .NET SDK 10.0.405. Direct dependency holds are listed in [AGENTS.md](../AGENTS.md#toolchain). The `EF.*` packages set the transitive versions of SqlClient and its Always Encrypted provider, Microsoft.OpenApi, EntityFrameworkCore.Exceptions.*, FlexLabs.EntityFrameworkCore.Upsert, Microsoft.Extensions.AI.Abstractions, and Microsoft.Extensions.AI.Evaluation. Aspire is on 17.0.1, with `Aspire.Azure.AI.Inference` on its applicable 13.6.5 preview. The runtime images use .NET 10.0.16. The repository has no workload set pin.
+TaskFlow uses EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.346 on .NET SDK 10.0.405. Direct dependency holds are listed in [AGENTS.md](../AGENTS.md#toolchain). The `EF.*` packages set the transitive versions of SqlClient and its Always Encrypted provider, Microsoft.OpenApi, EntityFrameworkCore.Exceptions.*, FlexLabs.EntityFrameworkCore.Upsert, Microsoft.Extensions.AI.Abstractions, and Microsoft.Extensions.AI.Evaluation. Aspire is on 17.0.1, with `Aspire.Azure.AI.Inference` on its applicable 13.6.5 preview. The runtime images use .NET 10.0.16. The repository has no workload set pin.
 
 Holds rechecked 2026-12-14. `@types/node` 26.6.12 follows Node 26 LTS, which the browser CI lanes, the deploy release build and the React build image select. On Node 26.15.0, the React and Playwright lockfile installs and npm audits passed, and the audits reported zero vulnerabilities. React lint and production build, Playwright TypeScript checking, and three Chromium category picker tests passed. Vite reported the existing 500 kB chunk-size warning.
 
@@ -12,7 +12,7 @@ Azure Search indexing and live Azure verification (2026-12-05, temporary free-ti
 
 ## Current acceptance (2026-10-13, SDK recheck 2026-10-27)
 
-Dependency refresh (2026-12-14): Release solution restore with transitive NuGet Audit and the Release solution build, including Uno WebAssembly, finished with zero warnings and errors. Test.Unit passed 778 checks, including migration models for SQL Server and PostgreSQL. Test.Architecture passed 87, Test.Endpoints 368, Test.Integration.FlowEngine 46, Test.UI 56 and the Aspire topology contracts 45. These runs had zero failures or skips. Refit 18.2.1 passed a generated JSON read and a reflection-based multipart upload check.
+Dependency refresh (2026-12-14): Release solution restore with transitive NuGet Audit and the Release solution build, including Uno WebAssembly, succeeded. Test.Unit passed 778 checks, including migration models for SQL Server and PostgreSQL. Test.Architecture passed 87, Test.Endpoints 368, Test.Integration.FlowEngine 46, Test.UI 56 and the Aspire topology contracts 45. These runs had zero failures or skips. Refit 18.2.1 passed a generated JSON read and a reflection-based multipart upload check. The published FlowEngine Dashboard registration accepted a valid workflow registry response over 16 MiB.
 
 Dependency refresh (2026-12-06): Release solution restore and build on SDK 10.0.404 succeeded with 0 warnings and 0 errors. The drift audit found no vulnerabilities or deprecations. The non-container Release checks passed with no skips: Test.Unit 778, Test.Architecture 87, Test.Endpoints 368, Test.Integration.FlowEngine 46, Test.UI 56, Test.Mutation 27, Test.Aspire topology 45 and unit 2, Test.PlaywrightUI unit 1 and Test.Mobile unit 1. React and Playwright lockfile installs, type checking, React lint and production build, and all three React category picker browser tests passed. Vite reported its existing 500 kB chunk-size warning. Container-backed acceptance requires a host with Docker certificate access.
 
@@ -194,7 +194,7 @@ Machine-level updates still blocked outside the repository: installed workloads 
 
 Refresh this record from a solution restore with transitive NuGet Audit enabled and from the npm audits. See the [scaffold severity policy](https://github.com/efreeman518/scaffold-ai/blob/main/support/execution-gates.md#vulnerability-audit).
 
-The 2026-12-14 transitive NuGet audit reported zero NU19xx diagnostics across all 47 solution projects on EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.344. AppHost supplies the patched Microsoft.Bcl.Cryptography 10.0.16 dependency until the Aspire SQL Server and Service Bus integrations resolve that patch themselves. The React and Playwright npm audits reported zero vulnerabilities.
+The 2026-12-14 transitive NuGet audit reported zero NU19xx diagnostics during restore of the 47 projects listed in the solution on EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.346. AppHost supplies the patched Microsoft.Bcl.Cryptography 10.0.16 dependency until the Aspire SQL Server and Service Bus integrations resolve that patch themselves. The React and Playwright npm audits reported zero vulnerabilities.
 
 | Package | Severity | Direct/Transitive | Advisory | Notes |
 |---|---|---|---|---|
