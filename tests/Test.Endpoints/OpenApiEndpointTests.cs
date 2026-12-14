@@ -45,7 +45,7 @@ public sealed class OpenApiEndpointTests
         Assert.DoesNotContain(
             path => path.StartsWith("/health", StringComparison.Ordinal)
                 || path.StartsWith("/alive", StringComparison.Ordinal)
-                || path.StartsWith("/api/flowengine/admin", StringComparison.Ordinal),
+                || path.StartsWith("/api/flowengine", StringComparison.Ordinal),
             paths,
             "OpenAPI v1 document should not include unversioned operational/admin routes.");
     }

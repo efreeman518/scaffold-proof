@@ -8,7 +8,8 @@
     <PackageReference Include="MSTest" />
     <PackageReference Include="EF.AI.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <!-- Keep the Blazor test host graph on the serviced validation package until its dependencies require it. -->
+    <!-- Remove once Microsoft.AspNetCore.Components.Forms resolves Microsoft.Extensions.Validation
+         10.0.16 or later in this test host. -->
     <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Moq" />
