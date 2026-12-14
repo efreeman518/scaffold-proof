@@ -192,9 +192,9 @@ Machine-level updates still blocked outside the repository: installed workloads 
 
 ## Vulnerability Status
 
-Run `dotnet list package --vulnerable --include-transitive` and capture findings here. Severity policy: [scaffold execution gates](https://github.com/efreeman518/scaffold-ai/blob/main/support/execution-gates.md#vulnerability-audit).
+Refresh this record from a solution restore with transitive NuGet Audit enabled and from the npm audits. See the [scaffold severity policy](https://github.com/efreeman518/scaffold-ai/blob/main/support/execution-gates.md#vulnerability-audit).
 
-The 2026-12-14 transitive NuGet audit reported zero NU19xx diagnostics across all 47 solution projects on EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.344. The React and Playwright npm audits reported zero vulnerabilities.
+The 2026-12-14 transitive NuGet audit reported zero NU19xx diagnostics across all 47 solution projects on EF.Packages 2.0.192 and EF.Packages.Enterprise 1.0.344. AppHost supplies the patched Microsoft.Bcl.Cryptography 10.0.16 dependency until the Aspire SQL Server and Service Bus integrations resolve that patch themselves. The React and Playwright npm audits reported zero vulnerabilities.
 
 | Package | Severity | Direct/Transitive | Advisory | Notes |
 |---|---|---|---|---|

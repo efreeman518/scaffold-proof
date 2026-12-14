@@ -216,13 +216,15 @@ public sealed class DeploymentWorkflowContractTests
             StringAssert.Contains(job, "http://127.0.0.1:5080/healthz > /dev/null", name);
             const string cachedImageCheck = "if ! docker image inspect ${TELEMETRYGEN_IMAGE} >/dev/null 2>&1; then";
             const string prefetch = "timeout 120s docker pull ${TELEMETRYGEN_IMAGE}";
-            StringAssert.Contains(job.ReplaceLineEndings("\n"), $"{cachedImageCheck}\n              {prefetch}\n            fi", name);
+            var shell = Regex.Replace(job.ReplaceLineEndings("\n"), @"(?m)^[ \t]+", string.Empty);
+            StringAssert.Contains(shell, "ssh taskflow-vps \"set -euo pipefail\n", name);
+            StringAssert.Contains(shell, $"{cachedImageCheck}\n{prefetch}\nfi", name);
             Assert.IsTrue(
                 job.IndexOf(prefetch, StringComparison.Ordinal) < job.IndexOf("${COMPOSE} up", StringComparison.Ordinal),
                 $"{name}: the pinned image is fetched before switching the stack");
             StringAssert.Contains(job, "TASKFLOW_TELEMETRYGEN_IMAGE='${TELEMETRYGEN_IMAGE}' bash -s", name);
-            const string smoke = "docker run --rm --pull never --network \"container:${openobserve_id}\" \\\n            \"$TASKFLOW_TELEMETRYGEN_IMAGE\"";
-            Assert.AreEqual(2, job.ReplaceLineEndings("\n").Split(smoke).Length - 1, $"{name}: both smoke commands use the prefetched image");
+            const string smoke = "docker run --rm --pull never --network \"container:${openobserve_id}\" \\\n\"$TASKFLOW_TELEMETRYGEN_IMAGE\"";
+            Assert.AreEqual(2, shell.Split(smoke).Length - 1, $"{name}: both smoke commands use the prefetched image");
             Assert.IsFalse(job.Contains("telemetrygen@sha256", StringComparison.Ordinal), $"{name}: use the shared telemetrygen pin");
             StringAssert.Contains(job, "logs --logs 1", name);
             StringAssert.Contains(job, "traces --traces 1", name);
@@ -239,7 +241,10 @@ public sealed class DeploymentWorkflowContractTests
                 $"{name} must mask the ingestion credential before telemetrygen can log its configuration");
             Assert.IsFalse(job.Contains("openobserve_id=$(${COMPOSE}", StringComparison.Ordinal), name);
             StringAssert.Contains(job, "Remove OTEL_EXPORTER_OTLP_ENDPOINT from .env.base", name);
-            StringAssert.Contains(job, "grep -Ec '^OPENOBSERVE_RETENTION_DAYS=' .env.base", name);
+            StringAssert.Contains(job, """[[ \"\$(grep -Ec '^OPENOBSERVE_RETENTION_DAYS=' .env.base)\" -eq 1 ]]""", name);
+            StringAssert.Contains(job, """[[ ! \"\$openobserve_retention\" =~ ^[0-9]+$ ]]""", name);
+            StringAssert.Contains(job, """if [[ -n \"\$legacy_lgtm_volumes\" ]]""", name);
+            StringAssert.Contains(job, "printf '%s\\n' \\\"\\$legacy_lgtm_volumes\\\"", name);
             StringAssert.Contains(job, "(( 10#\\$openobserve_retention < 3 ))", name);
             StringAssert.Contains(job, "OPENOBSERVE_RETENTION_DAYS must be an integer greater than or equal to 3", name);
             StringAssert.Contains(job, "label=com.docker.compose.project=taskflow", name);
