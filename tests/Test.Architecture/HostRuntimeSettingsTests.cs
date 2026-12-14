@@ -119,7 +119,7 @@ public class HostRuntimeSettingsTests
             var text = ReadRepoFile(dockerfile);
             Assert.IsTrue(
                 text.Contains(
-                    "mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute-chiseled-extra@sha256:cea9d5494f358fe43082300c24d1cd9f651066b6b7de1e5735bca8d3ade68649",
+                    "mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33",
                     StringComparison.Ordinal),
                 $"{dockerfile} must use the -chiseled-extra runtime base: this host sets "
                 + "InvariantGlobalization=false and plain chiseled ships no ICU.");

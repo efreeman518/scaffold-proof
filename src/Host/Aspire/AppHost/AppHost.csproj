@@ -22,6 +22,7 @@
     <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" />
     <PackageReference Include="Aspire.Hosting.Azure.CosmosDB" />
     <PackageReference Include="KubernetesClient" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Newtonsoft.Json" />
   </ItemGroup>
 
