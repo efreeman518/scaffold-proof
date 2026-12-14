@@ -131,7 +131,7 @@ public class AttachmentEndpointTests
         using var provider = services.BuildServiceProvider();
 
         using var content = new MemoryStream("evidence"u8.ToArray());
-        var attachmentId = Guid.NewGuid();
+        var attachmentId = Guid.CreateVersion7();
         var uploaded = await provider.GetRequiredService<IAttachmentUploadClient>().UploadAttachmentAsync(
             new StreamPart(content, "evidence.txt", "text/plain"),
             nameof(AttachmentOwnerType.TaskItem), taskId.ToString("D"), attachmentId.ToString("D"), ct);
