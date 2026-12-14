@@ -41,7 +41,7 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 The `repo-refresh` skill updates owned pins subject to these holds.
 
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
-- Node and `@types/node` follow Node 26 LTS, including servicing updates within that major.
+- Update `@types/node` within the runtime's pinned major.
 - Held: `OpenAI`
 - Held: `MessagePack`
 - Held: `Microsoft.Extensions.AI`

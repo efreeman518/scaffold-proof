@@ -214,14 +214,16 @@ public sealed class DeploymentWorkflowContractTests
             StringAssert.Contains(job, "base64 --decode", name);
             StringAssert.Contains(job, "organization:o2oi_token", name);
             StringAssert.Contains(job, "http://127.0.0.1:5080/healthz > /dev/null", name);
+            const string cachedImageCheck = "if ! docker image inspect ${TELEMETRYGEN_IMAGE} >/dev/null 2>&1; then";
             const string prefetch = "timeout 120s docker pull ${TELEMETRYGEN_IMAGE}";
-            StringAssert.Contains(job, prefetch, name);
+            StringAssert.Contains(job.ReplaceLineEndings("\n"), $"{cachedImageCheck}\n              {prefetch}\n            fi", name);
             Assert.IsTrue(
                 job.IndexOf(prefetch, StringComparison.Ordinal) < job.IndexOf("${COMPOSE} up", StringComparison.Ordinal),
                 $"{name}: the pinned image is fetched before switching the stack");
             StringAssert.Contains(job, "TASKFLOW_TELEMETRYGEN_IMAGE='${TELEMETRYGEN_IMAGE}' bash -s", name);
             const string smoke = "docker run --rm --pull never --network \"container:${openobserve_id}\" \\\n            \"$TASKFLOW_TELEMETRYGEN_IMAGE\"";
             Assert.AreEqual(2, job.ReplaceLineEndings("\n").Split(smoke).Length - 1, $"{name}: both smoke commands use the prefetched image");
+            Assert.IsFalse(job.Contains("telemetrygen@sha256", StringComparison.Ordinal), $"{name}: use the shared telemetrygen pin");
             StringAssert.Contains(job, "logs --logs 1", name);
             StringAssert.Contains(job, "traces --traces 1", name);
             StringAssert.Contains(job, "--otlp-endpoint 127.0.0.1:5081 --otlp-insecure", name);

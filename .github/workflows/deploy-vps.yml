@@ -238,7 +238,9 @@ jobs:
             { cat .env.base; printf '\n'; if [[ -n \"\$compose_profiles\" ]]; then printf 'COMPOSE_PROFILES=%s\n' \"\$compose_profiles\"; fi; cat images.env; } > .env
             chmod 600 .env .env.base
             ${COMPOSE} config -q
-            timeout 120s docker pull ${TELEMETRYGEN_IMAGE}
+            if ! docker image inspect ${TELEMETRYGEN_IMAGE} >/dev/null 2>&1; then
+              timeout 120s docker pull ${TELEMETRYGEN_IMAGE}
+            fi
             ${COMPOSE} pull
             ${COMPOSE} up -d --wait --remove-orphans
             ${COMPOSE} ps"
@@ -521,7 +523,9 @@ jobs:
             { cat .env.base; printf '\n'; if [[ -n \"\$compose_profiles\" ]]; then printf 'COMPOSE_PROFILES=%s\n' \"\$compose_profiles\"; fi; cat images.env; } > .env
             chmod 600 .env
             ${COMPOSE} config -q
-            timeout 120s docker pull ${TELEMETRYGEN_IMAGE}
+            if ! docker image inspect ${TELEMETRYGEN_IMAGE} >/dev/null 2>&1; then
+              timeout 120s docker pull ${TELEMETRYGEN_IMAGE}
+            fi
             ${COMPOSE} pull
             ${COMPOSE} up -d --wait --remove-orphans"
           ssh taskflow-vps "TASKFLOW_REMOTE_DIR='${REMOTE_DIR}' TASKFLOW_TELEMETRYGEN_IMAGE='${TELEMETRYGEN_IMAGE}' bash -s" <<'REMOTE'

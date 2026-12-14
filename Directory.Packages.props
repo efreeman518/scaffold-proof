@@ -131,7 +131,7 @@
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.Redis" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.Azure.Functions" Version="17.0.1" />
-    <!-- Temporary servicing pin. Remove once Aspire.Hosting.SqlServer and Aspire.Hosting.Azure.ServiceBus resolve at least 10.0.16. -->
+    <!-- Satisfy NuGet Audit on the .NET 10 servicing line until Aspire.Hosting.SqlServer and Aspire.Hosting.Azure.ServiceBus resolve at least 10.0.16. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="KubernetesClient" Version="21.0.41" />
   </ItemGroup>
