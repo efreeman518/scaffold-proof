@@ -7,12 +7,14 @@ using EF.Testing.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Refit;
 using SchedulerHost::TaskFlow.Scheduler.Workers;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using TaskFlow.ApiClient;
 using TaskFlow.Application.Contracts.Storage;
 using TaskFlow.Application.Models;
 using TaskFlow.Domain.Shared.Enums;
@@ -105,6 +107,41 @@ public class AttachmentEndpointTests
         var result = (await response.Content.ReadFromJsonAsync<DefaultResponse<AttachmentDto>>(_jsonOptions, TestContext.CancellationToken))!.Item;
         Assert.IsNotNull(result);
         Assert.AreEqual("get-test.docx", result.FileName);
+    }
+
+    [TestCategory("Endpoint")]
+    [DataRow(EndpointStyles.Service)]
+    [DataRow(EndpointStyles.Cqrs)]
+    [TestMethod]
+    public async Task Given_RefitClients_When_UploadingAndReadingAttachment_Then_RoundTrips(string style)
+    {
+        EndpointStyles.SkipWhenStyleForced();
+        using var uploadFactory = UploadFactory(style, new InMemoryBlobStorageRepository());
+        using var client = uploadFactory.CreateClient();
+        var ct = TestContext.CancellationToken;
+        var taskId = await EndpointTasks.CreateAsync(client, "RefitAttachmentOwner", ct, Priority.Medium);
+        var settings = new RefitSettings { ContentSerializer = new SystemTextJsonContentSerializer(_jsonOptions) };
+        var services = new ServiceCollection();
+        services.AddRefitClient<IAttachmentUploadClient>(settings)
+            .ConfigureHttpClient(http => http.BaseAddress = client.BaseAddress)
+            .ConfigurePrimaryHttpMessageHandler(uploadFactory.Server.CreateHandler);
+        services.AddRefitGeneratedClient<ITaskFlowApiClient>(settings)
+            .ConfigureHttpClient(http => http.BaseAddress = client.BaseAddress)
+            .ConfigurePrimaryHttpMessageHandler(uploadFactory.Server.CreateHandler);
+        using var provider = services.BuildServiceProvider();
+
+        using var content = new MemoryStream("evidence"u8.ToArray());
+        var uploaded = await provider.GetRequiredService<IAttachmentUploadClient>()
+            .UploadAttachmentAsync(new StreamPart(content, "evidence.txt", "text/plain"), AttachmentOwnerType.TaskItem, taskId, cancellationToken: ct);
+        Assert.IsNotNull(uploaded.Item);
+        var read = await provider.GetRequiredService<ITaskFlowApiClient>().GetAttachmentAsync(uploaded.Item.Id, ct);
+
+        Assert.IsNotNull(read.Item);
+        Assert.AreEqual(taskId, read.Item.OwnerId);
+        Assert.AreEqual(AttachmentOwnerType.TaskItem, read.Item.OwnerType);
+        Assert.AreEqual("evidence.txt", read.Item.FileName);
+        Assert.AreEqual("text/plain", read.Item.ContentType);
+        Assert.AreEqual(8L, read.Item.FileSizeBytes);
     }
 
     /// <summary>Verifies that given non existent ID, when get attachment, then returns 404.</summary>

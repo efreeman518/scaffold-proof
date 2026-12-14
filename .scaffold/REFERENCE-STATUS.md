@@ -264,7 +264,7 @@ Browser WASM Release sets `PublishTrimmed=false` because Uno.Extensions.Navigati
 | Global Uno.Check / Uno templates | 1.34.1 / 6.7.22 (2026-09-16) |
 | Azure Functions Core Tools | 4.12.0-preview.1 |
 | Bicep CLI (via `az bicep`) | 0.48.1 for the December 2026 `infra/main.json` build. The September reference used 0.42.1. |
-| Repository tools | ILSpy 11.2.0.10050; Stryker 5.2.0; dotnet-ef 11.0.0; Refitter 2.4.5 |
+| Repository tools | ILSpy 11.3.0.10298; Stryker 5.2.0; dotnet-ef 11.0.1; Refitter 2.4.5 |
 
 Machine-level updates still blocked outside the repository: installed workloads remain at manifest set 10.0.400.1 after the updater stalled twice, although required workload IDs are installed; Android updates require Google license acceptance; Functions tooling resolves 4.12.0-preview.1 because the npm 4.14 bootstrap failed with `ENOENT`; Uno.Check reports the prohibited MAUI meta-workload and a registry false positive even though required individual workloads and long paths are present.
 

@@ -13,11 +13,9 @@ namespace TaskFlow.ApiClient;
 /// on ITaskFlowApiClient:
 /// 1. OpenAPI describes the file part as a `multipart/form-data` schema property of type "string, format:
 ///    binary" - Refitter's --interface-only generation emits the [Multipart] method (the generated, unused
-///    <c>UploadAttachmentAsync</c>) with that file part typed <c>object</c>, not a <see cref="StreamPart"/>,
-///    and the Refit source generator builds that method through the reflection request builder, as it does
-///    every multipart method; it reports no diagnostic for it.
-/// 2. A correct multipart method using <see cref="StreamPart"/> is a request shape the Refit *source
-///    generator* cannot build (RF006) - it needs the reflection-based request builder. ITaskFlowApiClient
+///    <c>UploadAttachmentAsync</c>) with that file part typed <c>object</c>.
+/// 2. The multipart method includes an <see cref="AttachmentOwnerType"/> enum, which the Refit source
+///    generator cannot build (RF006). The reflection-based request builder supports this signature. ITaskFlowApiClient
 ///    is registered via AddRefitGeneratedClient (source-generated, AOT/trim-friendly - relevant for the
 ///    Uno WASM head) for its other 31 methods, so this one method is isolated on its own small interface
 ///    registered via AddRefitClient (reflection) instead of forcing reflection onto the whole client.
@@ -27,12 +25,12 @@ public interface IAttachmentUploadClient
     /// <summary>Uploads a file Attachment. The "file" parameter name must match the server's IFormFile parameter for model binding to succeed.</summary>
     [Multipart]
     [Post("/api/v1/attachments/upload")]
-#pragma warning disable RF006 // StreamPart multipart uploads are unsupported by Refit's source generator
+#pragma warning disable RF006 // The generator does not support the multipart AttachmentOwnerType enum.
                               // (github.com/reactiveui/refit issue tracking generator multipart parity).
                               // This interface is deliberately registered via the reflection-based
                               // AddRefitClient, never AddRefitGeneratedClient, so the fallback the
                               // analyzer warns about is the intended code path. Remove this pragma if a
-                              // future Refit version's generator supports StreamPart.
+                              // future Refit version's generator supports the full multipart signature.
     Task<DefaultResponseOfAttachmentDto> UploadAttachmentAsync(
         StreamPart file,
         [AliasAs("ownerType")] AttachmentOwnerType ownerType,
