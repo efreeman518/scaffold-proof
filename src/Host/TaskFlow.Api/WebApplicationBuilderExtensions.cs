@@ -118,7 +118,7 @@ public static class WebApplicationBuilderExtensions
         // These routes carry no API version and are therefore excluded from every versioned document by
         // EF.AspNetCore's group-name predicate; the published v1 contract is the domain API, not the
         // admin surface.
-        app.MapFlowEngineAdmin(prefix: "/api/flowengine");
+        app.MapFlowEngineAdmin(prefix: "/api/flowengine/admin");
 
         return app;
     }
