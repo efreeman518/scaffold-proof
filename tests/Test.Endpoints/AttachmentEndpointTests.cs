@@ -133,8 +133,8 @@ public class AttachmentEndpointTests
         using var content = new MemoryStream("evidence"u8.ToArray());
         var uploaded = await provider.GetRequiredService<IAttachmentUploadClient>()
             .UploadAttachmentAsync(new StreamPart(content, "evidence.txt", "text/plain"), AttachmentOwnerType.TaskItem, taskId, cancellationToken: ct);
-        Assert.IsNotNull(uploaded.Item);
-        var read = await provider.GetRequiredService<ITaskFlowApiClient>().GetAttachmentAsync(uploaded.Item.Id, ct);
+        var uploadedId = uploaded.Item?.Id ?? throw new AssertFailedException("The upload response must contain an attachment ID.");
+        var read = await provider.GetRequiredService<ITaskFlowApiClient>().GetAttachmentAsync(uploadedId, ct);
 
         Assert.IsNotNull(read.Item);
         Assert.AreEqual(taskId, read.Item.OwnerId);
