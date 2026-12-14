@@ -184,8 +184,6 @@
     <PackageVersion Include="MudBlazor" Version="9.15.0" />
     <PackageVersion Include="Refit" Version="18.2.1" />
     <PackageVersion Include="Refit.HttpClientFactory" Version="18.2.1" />
-    <!-- The attachment upload uses the reflection client until the generator supports its multipart owner enum (RF006). -->
-    <PackageVersion Include="Refit.HttpClientFactory.Reflection" Version="18.2.1" />
     <PackageVersion Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />
     <PackageVersion Include="Uno.Extensions.Navigation" Version="$(UnoExtensionsVersion)" />
     <PackageVersion Include="Uno.Extensions.Navigation.WinUI" Version="$(UnoExtensionsVersion)" />

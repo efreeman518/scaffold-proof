@@ -122,12 +122,10 @@ grpcReadClient.RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 grpcReadClient.AddStandardResilienceHandler();
 
-// The Refit source generator cannot build the upload's multipart owner enum (RF006),
-// so it lives on its own interface registered via the reflection-based AddRefitClient rather than
-// AddRefitGeneratedClient. Same gateway base address; the inherited D-063 standard resilience handler does
-// not retry the upload POST, so an ambiguous failure cannot duplicate the attachment.
+// The generated upload client uses the gateway address and the inherited D-063 resilience handler.
+// This handler sends the upload POST once, so an ambiguous failure cannot duplicate it.
 builder.Services
-    .AddRefitClient<IAttachmentUploadClient>(new RefitSettings
+    .AddRefitGeneratedClient<IAttachmentUploadClient>(new RefitSettings
     {
         ContentSerializer = new SystemTextJsonContentSerializer(jsonOptions)
     })

@@ -122,7 +122,7 @@ public class AttachmentEndpointTests
         var taskId = await EndpointTasks.CreateAsync(client, "RefitAttachmentOwner", ct, Priority.Medium);
         var settings = new RefitSettings { ContentSerializer = new SystemTextJsonContentSerializer(_jsonOptions) };
         var services = new ServiceCollection();
-        services.AddRefitClient<IAttachmentUploadClient>(settings)
+        services.AddRefitGeneratedClient<IAttachmentUploadClient>(settings)
             .ConfigureHttpClient(http => http.BaseAddress = client.BaseAddress)
             .ConfigurePrimaryHttpMessageHandler(uploadFactory.Server.CreateHandler);
         services.AddRefitGeneratedClient<ITaskFlowApiClient>(settings)
@@ -131,10 +131,12 @@ public class AttachmentEndpointTests
         using var provider = services.BuildServiceProvider();
 
         using var content = new MemoryStream("evidence"u8.ToArray());
-        var uploaded = await provider.GetRequiredService<IAttachmentUploadClient>()
-            .UploadAttachmentAsync(new StreamPart(content, "evidence.txt", "text/plain"), AttachmentOwnerType.TaskItem, taskId, cancellationToken: ct);
-        var uploadedId = uploaded.Item?.Id ?? throw new AssertFailedException("The upload response must contain an attachment ID.");
-        var read = await provider.GetRequiredService<ITaskFlowApiClient>().GetAttachmentAsync(uploadedId, ct);
+        var attachmentId = Guid.NewGuid();
+        var uploaded = await provider.GetRequiredService<IAttachmentUploadClient>().UploadAttachmentAsync(
+            new StreamPart(content, "evidence.txt", "text/plain"),
+            nameof(AttachmentOwnerType.TaskItem), taskId.ToString("D"), attachmentId.ToString("D"), ct);
+        Assert.AreEqual<Guid?>(attachmentId, uploaded.Item?.Id);
+        var read = await provider.GetRequiredService<ITaskFlowApiClient>().GetAttachmentAsync(attachmentId, ct);
 
         Assert.IsNotNull(read.Item);
         Assert.AreEqual(taskId, read.Item.OwnerId);

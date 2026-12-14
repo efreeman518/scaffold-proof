@@ -74,12 +74,10 @@ writes its full effective settings back out, so it stays self-documenting). Nota
 `POST /api/v1/attachments/upload` is a known generation gap: OpenAPI describes its file part as a
 `multipart/form-data` schema property (`"type": "string", "format": "binary"`), and Refitter's
 `--interface-only` mode emits the `[Multipart]` method with that file part typed `object`, not a
-Refit `StreamPart`, so the generated `UploadAttachment` method is not the upload path. It is left in the generated file (harmless, unused) rather than hand-patched, so regeneration
-stays this one command. The real upload path is hand-written: `IAttachmentUploadClient` (its own
-interface, not a second partial of `ITaskFlowApiClient`), using Refit's `StreamPart`. That shape is
-also a case the Refit *source generator* cannot build (`RF006`, suppressed at that one method with
-a comment) - `IAttachmentUploadClient` is registered via the reflection-based `AddRefitClient`,
-never `AddRefitGeneratedClient`, so the fallback the analyzer warns about is the intended path.
+Refit `StreamPart`. The generated method stays in the file so regeneration remains one command.
+The upload client uses a separate `IAttachmentUploadClient` interface, which gives Refit a
+`StreamPart` file and plain-text multipart fields for the owner and attachment IDs. Both clients
+are registered through `AddRefitGeneratedClient`.
 
 ## 3. Regenerate the React types
 
