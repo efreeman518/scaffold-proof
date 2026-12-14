@@ -8,7 +8,10 @@
     <PackageReference Include="MSTest" />
     <PackageReference Include="EF.AI.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- Keep the Blazor test host graph on the serviced validation package until its dependencies require it. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Moq" />
     <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="EF.Common.Contracts" />
     <PackageReference Include="EF.Storage.Contracts" />
@@ -26,6 +29,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Test.Support\Test.Support.csproj" />
     <ProjectReference Include="..\..\src\Host\TaskFlow.Api\TaskFlow.Api.csproj" />
+    <ProjectReference Include="..\..\src\UI\TaskFlow.Blazor\TaskFlow.Blazor.csproj" Aliases="BlazorHost" />
     <!-- D-026: the attachment tests drain staged blob deletes through BlobDeleteWorkerService. Aliased because both
          host assemblies declare a global `Program` entry point and WebApplicationFactory<Program> here means the API's. -->
     <ProjectReference Include="..\..\src\Host\TaskFlow.Scheduler\TaskFlow.Scheduler.csproj" Aliases="SchedulerHost" />

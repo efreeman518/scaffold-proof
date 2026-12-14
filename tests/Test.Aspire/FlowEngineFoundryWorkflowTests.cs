@@ -141,7 +141,7 @@ public sealed class FlowEngineFoundryWorkflowTests
         CancellationToken ct)
     {
         using var response = await client.PostAsJsonAsync(
-            "/api/flowengine/instances/start",
+            "/api/flowengine/admin/instances/start",
             new Dictionary<string, object?>
             {
                 ["workflowId"] = workflowId,
@@ -173,7 +173,7 @@ public sealed class FlowEngineFoundryWorkflowTests
 
         while (DateTimeOffset.UtcNow < deadline)
         {
-            using var response = await client.GetAsync($"/api/flowengine/instances/{instanceId}", ct);
+            using var response = await client.GetAsync($"/api/flowengine/admin/instances/{instanceId}", ct);
             lastBody = await response.Content.ReadAsStringAsync(ct);
             Assert.IsTrue(
                 response.IsSuccessStatusCode,

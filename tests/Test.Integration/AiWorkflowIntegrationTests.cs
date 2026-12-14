@@ -538,7 +538,7 @@ public sealed partial class AiWorkflowIntegrationTests
 
     private static async Task<IReadOnlyList<InstanceRow>> ChildInstancesAsync(HttpClient client, string workflowId, CancellationToken ct)
     {
-        using var response = await client.GetAsync($"/api/flowengine/instances?workflowId={workflowId}&take=50", ct);
+        using var response = await client.GetAsync($"/api/flowengine/admin/instances?workflowId={workflowId}&take=50", ct);
         var text = await response.Content.ReadAsStringAsync(ct);
         Assert.IsTrue(response.IsSuccessStatusCode, $"{workflowId} instance list failed: {(int)response.StatusCode} {Truncate(text)}");
         using var json = JsonDocument.Parse(text);
@@ -692,12 +692,12 @@ public sealed partial class AiWorkflowIntegrationTests
         var atHuman = await WaitForSuspendedAtAsync(client, instanceId, "n-approve", ct);
         AssertNoClaim(atHuman);
 
-        using var tasks = await client.GetAsync($"/api/flowengine/human-tasks/instance/{instanceId}", ct);
+        using var tasks = await client.GetAsync($"/api/flowengine/admin/human-tasks/instance/{instanceId}", ct);
         var tasksBody = await tasks.Content.ReadAsStringAsync(ct);
         Assert.AreEqual(HttpStatusCode.OK, tasks.StatusCode, Truncate(tasksBody));
         var taskId = FindStringProperty(JsonDocument.Parse(tasksBody).RootElement, "taskId");
         var responded = System.Diagnostics.Stopwatch.StartNew();
-        using (var respond = await client.PostAsJsonAsync($"/api/flowengine/human-tasks/{taskId}/respond",
+        using (var respond = await client.PostAsJsonAsync($"/api/flowengine/admin/human-tasks/{taskId}/respond",
                    new { formValues = new { decision = "approve" } }, ct))
         {
             Assert.IsTrue(respond.IsSuccessStatusCode, $"Respond failed: {(int)respond.StatusCode} {Truncate(await respond.Content.ReadAsStringAsync(ct))}");
@@ -707,7 +707,7 @@ public sealed partial class AiWorkflowIntegrationTests
         AssertNoClaim(atWait);
 
         var signalled = System.Diagnostics.Stopwatch.StartNew();
-        using (var resume = await client.PostAsJsonAsync($"/api/flowengine/instances/{instanceId}/resume", new { payload = new { go = true } }, ct))
+        using (var resume = await client.PostAsJsonAsync($"/api/flowengine/admin/instances/{instanceId}/resume", new { payload = new { go = true } }, ct))
         {
             Assert.IsTrue(resume.IsSuccessStatusCode, $"Resume failed: {(int)resume.StatusCode} {Truncate(await resume.Content.ReadAsStringAsync(ct))}");
         }
@@ -724,7 +724,7 @@ public sealed partial class AiWorkflowIntegrationTests
         var last = string.Empty;
         while (DateTimeOffset.UtcNow < deadline)
         {
-            using var response = await client.GetAsync($"/api/flowengine/instances/{instanceId}", ct);
+            using var response = await client.GetAsync($"/api/flowengine/admin/instances/{instanceId}", ct);
             last = await response.Content.ReadAsStringAsync(ct);
             Assert.IsTrue(response.IsSuccessStatusCode, $"Instance read failed: {(int)response.StatusCode}. {Truncate(last)}");
             var root = JsonDocument.Parse(last).RootElement;
@@ -922,7 +922,7 @@ public sealed partial class AiWorkflowIntegrationTests
         };
         if (tenantId is not null)
             request["tenantId"] = tenantId;
-        return client.PostAsJsonAsync("/api/flowengine/instances/start", request, ct);
+        return client.PostAsJsonAsync("/api/flowengine/admin/instances/start", request, ct);
     }
 
     // Starts the workflow as a trigger does (WorkflowTriggerHandler): through IFlowEngine with the instance tenant set, so
@@ -953,7 +953,7 @@ public sealed partial class AiWorkflowIntegrationTests
 
         while (DateTimeOffset.UtcNow < deadline)
         {
-            using var response = await client.GetAsync($"/api/flowengine/instances/{instanceId}", ct);
+            using var response = await client.GetAsync($"/api/flowengine/admin/instances/{instanceId}", ct);
             // Rate limiting / transient unavailability while polling is not a test failure - back off and retry.
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
             {
