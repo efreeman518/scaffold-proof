@@ -932,7 +932,7 @@ TASKFLOW_LANE=Azure dotnet run --project src/Host/Aspire/AppHost/AppHost.csproj
 <h3 id="105-openobserve">10.5 Deployed NonAzure: OpenObserve</h3>
 <p>OpenObserve OSS v1.2.0 runs in its own persistent container and ingests OTLP logs and traces directly from TaskFlow services. Metrics export is disabled by default to avoid unnecessary ingestion and storage; operators set the short retention window to fit available disk. The UI is private/loopback-bound by default and should be reached through an authenticated administrative path such as an SSH tunnel. Trace and span identifiers let an operator pivot from an exception to its logs and complete distributed trace. An OpenTelemetry Collector is optional later for tail sampling. This single-node baseline has no HA guarantee.</p>
 <h3 id="106-flowengine-dashboard">10.6 FlowEngine Dashboard</h3>
-<p>Hosted inside <code>TaskFlow.Blazor</code> via <code>AddFlowEngineDashboard(adminApiBaseUrl: ...)</code>. Provides a separate, workflow-centric observability surface that complements the Aspire dashboard:</p>
+<p>Hosted inside <code>TaskFlow.Blazor</code> via <code>AddFlowEngineDashboard</code>. The client appends <code>/flowengine/admin</code> to the gateway API base. Set <code>FlowEngine:AdminApiBaseUrl</code> to the API base when overriding it, for example <code>https://gateway.example/api/</code>. The FlowEngine Dashboard complements Aspire with workflow-specific views:</p>
 <table>
 <thead>
 <tr>
@@ -1965,18 +1965,18 @@ dotnet run --project src/Host/Aspire/AppHost
 </tr>
 <tr>
 <td><code>/api/flowengine/admin/instances</code></td>
-<td>Instance list/get/start/cancel/replay; history projection</td>
+<td>List, get, start, retry, terminate, and resume instances. Instance details include history.</td>
 </tr>
 <tr>
 <td><code>/api/flowengine/admin/human-tasks</code></td>
-<td>Human-task list, claim, complete, reject</td>
+<td>List and respond to human tasks</td>
 </tr>
 <tr>
 <td><code>/api/flowengine/admin/circuit-breakers</code></td>
 <td>Inspect breaker state per key; manual reset</td>
 </tr>
 </tbody></table>
-<p>Authentication and authorization use the same pipeline as the rest of the API (<code>Bearer</code> + tenant-match policies in production; scaffold mode locally). <code>AddFlowEngineAdminPolicies()</code> registers the policy names used by the package&#39;s endpoint metadata. The gateway forwards the user&#39;s <code>Authorization</code> header through to the API; the Blazor Dashboard calls the gateway, not the API directly, so user identity travels end-to-end without bespoke header forwarding.</p>
+<p>The Blazor Dashboard calls the API through the gateway. The reference app uses the fixed Scaffold principal described in the <a href="../infra/README.md#authentication-posture">deployment authentication posture</a>. <code>AddFlowEngineAdminPolicies()</code> registers the policy names used by the package&#39;s endpoint metadata.</p>
 <h3 id="148-operational-notes">14.8 Operational Notes</h3>
 <ul>
 <li><strong>First-instance-start gotcha.</strong> Workflow JSON connector references are validated when an instance starts. The <code>ai-agent</code> connector is always registered through <code>IChatClient</code>, but schema-constrained output only succeeds with a real model. The <code>Test.Integration.FlowEngine</code> suite validates definition shape but cannot validate live connector behavior - that requires a live AppHost. Confirm via the demo verification checklist in Section 14.9.</li>

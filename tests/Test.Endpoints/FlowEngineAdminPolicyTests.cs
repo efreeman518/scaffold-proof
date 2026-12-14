@@ -1,5 +1,8 @@
+using System.Net;
 using System.Security.Claims;
+using EF.Auth.Fixed;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using TaskFlow.Application.Contracts;
 
@@ -12,7 +15,7 @@ namespace Test.Endpoints;
 /// therefore stays GlobalAdmin-only, a role that already
 /// reads every tenant; the attachment-backed store bounds each evidence read to the instance's tenant on top. The policy
 /// is checked as the API host composes it: TaskFlow's role policies and the package's scope-claim defaults share the names.
-/// Endpoint tier: the real host's authorization services, synthetic principals, no requests.
+/// Endpoint tier: the real host verifies the named policies and their enforcement on mapped routes.
 /// </summary>
 [TestClass]
 public sealed class FlowEngineAdminPolicyTests
@@ -41,6 +44,30 @@ public sealed class FlowEngineAdminPolicyTests
 
         var scaffold = new ClaimsPrincipal(new ClaimsIdentity(ScaffoldPrincipal.Claims.Select(c => new Claim(c.Type, c.Value)), ScaffoldPrincipal.SchemeName));
         Assert.IsTrue((await authorization.AuthorizeAsync(scaffold, policy)).Succeeded, $"The shipped identity must satisfy {policy}.");
+    }
+
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    [TestCategory("Endpoint")]
+    [DataRow("GET", "/api/flowengine/admin/workflows")]
+    [DataRow("PUT", "/api/flowengine/admin/workflows")]
+    [DataRow("GET", "/api/flowengine/admin/circuit-breakers/test-breaker")]
+    public async Task AdminRoutes_RejectAuthenticatedTenantMembers(string method, string path)
+    {
+        using var factory = new CustomApiFactory();
+        using var tenantMemberApi = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.PostConfigure<FixedPrincipalOptions>(ScaffoldPrincipal.SchemeName, options =>
+                    options.Claims = ScaffoldPrincipal.Claims
+                        .Where(claim => claim.Type != ClaimTypes.Role || claim.Value == AppConstants.ROLE_TENANT_MEMBER)
+                        .Select(claim => new FixedClaim(claim.Type, claim.Value))
+                        .ToList())));
+        using var client = tenantMemberApi.CreateClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        using var response = await client.SendAsync(request, TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, Why);
     }
 
     private static ClaimsPrincipal Principal(string role, params Claim[] extra) =>

@@ -3,7 +3,6 @@ extern alias BlazorHost;
 using EF.FlowEngine.Abstractions;
 using EF.FlowEngine.Dashboard;
 using EF.FlowEngine.Definition;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,16 +20,13 @@ public sealed class FlowEngineDashboardTests
 
     [TestMethod]
     [TestCategory("Endpoint")]
-    [DataRow(EndpointStyles.Service)]
-    [DataRow(EndpointStyles.Cqrs)]
-    public async Task DefaultDashboardClient_ReadsRegistryFromMappedApiRoute(string endpointStyle)
+    public async Task DefaultDashboardClient_ReadsRegistryFromMappedApiRoute()
     {
-        EndpointStyles.SkipWhenStyleForced();
         var admin = new Mock<IFlowEngineAdminApi>();
         admin.Setup(service => service.ListWorkflowsAsync(null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<WorkflowDefinition>());
 
-        using var apiFactory = new CustomApiFactory(endpointStyle);
+        using var apiFactory = new CustomApiFactory();
         using var api = apiFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IFlowEngineAdminApi>();
