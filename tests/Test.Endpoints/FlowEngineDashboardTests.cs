@@ -5,6 +5,7 @@ using EF.FlowEngine.Dashboard;
 using EF.FlowEngine.Definition;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
@@ -37,6 +38,8 @@ public sealed class FlowEngineDashboardTests
             services.PostConfigureAll<HttpClientFactoryOptions>(options =>
                 options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = api.Server.CreateHandler()))));
         using var scope = blazor.Services.CreateScope();
+        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+        Assert.IsNull(configuration["FlowEngine:AdminApiBaseUrl"], "This test exercises the default Dashboard URL.");
         var client = scope.ServiceProvider.GetRequiredService<IFlowEngineAdminClient>();
 
         var workflows = await client.ListWorkflowsAsync(ct: TestContext.CancellationToken);

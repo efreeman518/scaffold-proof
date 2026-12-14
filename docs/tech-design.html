@@ -1961,7 +1961,7 @@ dotnet run --project src/Host/Aspire/AppHost
 </thead>
 <tbody><tr>
 <td><code>/api/flowengine/admin/workflows</code></td>
-<td>Workflow registry CRUD (list, get, transition Draft&lt;-&gt;Active&lt;-&gt;Retired)</td>
+<td>List, get, save, copy, publish, unpublish, and delete eligible workflow definitions</td>
 </tr>
 <tr>
 <td><code>/api/flowengine/admin/instances</code></td>
@@ -1989,13 +1989,14 @@ dotnet run --project src/Host/Aspire/AppHost
 <pre><code class="language-powershell">dotnet run --project src/Host/Aspire/AppHost
 </code></pre>
 <p>With the gateway URL from the Aspire dashboard:</p>
-<pre><code class="language-bash">GW=&quot;https://localhost:&lt;gateway-port&gt;&quot;
+<pre><code class="language-bash">set -o pipefail
+GW=&quot;https://localhost:&lt;gateway-port&gt;&quot;
 
-# 1. Verify seeding ran - three workflows present, status Active
+# 1. List the four seeded workflow definitions and their statuses
 curl -sk &quot;$GW/api/flowengine/admin/workflows&quot; | jq &#39;.[] | { id, version, status }&#39;
 
 # 2. Verify the instance list is reachable
-curl -sk &quot;$GW/api/flowengine/admin/instances?Status=Running&quot; | jq &#39;. | length&#39;
+curl -fskS &quot;$GW/api/flowengine/admin/instances?Status=Running&quot; | jq -e &#39;.items | length&#39;
 
 # 3. Start a manual triage run
 curl -sk -X POST &quot;$GW/api/flowengine/admin/instances/start&quot; -H &quot;Content-Type: application/json&quot; -d &#39;{
