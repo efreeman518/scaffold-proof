@@ -81,7 +81,7 @@ public class ComplianceCheckSchedulerSmokeTests
         var listed = await WaitForAsync(client, "compliance-check-item",
             i => Field(i, "parentInstanceId") == Field(parent, "instanceId") && IsTerminal(i), ct);
         // The list strips history; the instance read carries it.
-        var child = await client.GetFromJsonAsync<JsonElement>($"/api/flowengine/instances/{Field(listed, "instanceId")}", ct);
+        var child = await client.GetFromJsonAsync<JsonElement>($"/api/flowengine/admin/instances/{Field(listed, "instanceId")}", ct);
         var path = Path(child);
         TestContext.WriteLine($"evidence {evidenceId}; child path {path}");
         Assert.AreEqual(ScaffoldTenant, Field(child, "tenantId"), "the child inherits the job's tenant");
@@ -130,7 +130,7 @@ public class ComplianceCheckSchedulerSmokeTests
         var last = string.Empty;
         while (DateTimeOffset.UtcNow < deadline)
         {
-            using var response = await client.GetAsync($"/api/flowengine/instances?workflowId={workflowId}&take=50", ct);
+            using var response = await client.GetAsync($"/api/flowengine/admin/instances?workflowId={workflowId}&take=50", ct);
             last = await response.Content.ReadAsStringAsync(ct);
             Assert.IsTrue(response.IsSuccessStatusCode, $"{workflowId} list: {(int)response.StatusCode} {last}");
             using var json = JsonDocument.Parse(last);

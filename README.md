@@ -21,7 +21,7 @@ Reference implementation for [Scaffold AI](https://github.com/efreeman518/scaffo
 
 **NonAzure lane:** PostgreSQL 18 with PostgreSQL JSONB read models by default, RabbitMQ 4, SeaweedFS S3 storage, relational audit, and Redis Data Protection. MongoDB 8 is an explicit read-model alternative. Redis 8, DatabaseMigrator, API, Gateway, Scheduler (EF.Data.Scheduling cron jobs), Blazor, React, and Uno WASM are common to both lanes; Functions is Azure-only.
 
-**Workflow orchestration:** EF.FlowEngine - three AI-driven workflows (`ai-task-triage`, `ai-task-decomposer`, `compliance-check`) with human-in-the-loop, saga compensation, atomic outbox, and agent nodes backed by the Aspire `IChatClient`; Blazor-hosted Dashboard + Designer; admin REST at `/api/flowengine/*`. See [Tech Design Section 14](docs/tech-design.html#14-workflow-orchestration-flowengine).
+**Workflow orchestration:** EF.FlowEngine - three AI-driven workflows (`ai-task-triage`, `ai-task-decomposer`, `compliance-check`) with human-in-the-loop, saga compensation, atomic outbox, and agent nodes backed by the Aspire `IChatClient`; Blazor-hosted Dashboard + Designer; admin REST at `/api/flowengine/admin/*`. See [Tech Design Section 14](docs/tech-design.html#14-workflow-orchestration-flowengine).
 
 Multi-tenant (row-level tenancy, fail-closed tenant filter). Event-driven async through a transactional outbox and consumer inbox over the lane broker (RabbitMQ or Service Bus). IaC via Bicep (`infra/`).
 

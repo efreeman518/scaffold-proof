@@ -188,7 +188,7 @@ public sealed partial class AiWorkflowIntegrationTests
         string? status = null;
         while (DateTimeOffset.UtcNow < deadline)
         {
-            using var response = await client.GetAsync($"/api/flowengine/instances/{instanceId}", ct);
+            using var response = await client.GetAsync($"/api/flowengine/admin/instances/{instanceId}", ct);
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             status = json.RootElement.EnumerateObject()
                 .FirstOrDefault(p => string.Equals(p.Name, "status", StringComparison.OrdinalIgnoreCase)).Value.ToString();
