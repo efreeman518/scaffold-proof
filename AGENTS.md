@@ -43,6 +43,7 @@ Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived; refreshed by its own PR into that branch)
 - Held: `typescript`
 - Held: `container image mongo`
+- Held: `container image pgvector/pgvector` at 0.8.7-pg18 until a data-preserving extension upgrade and query plan checks validate pgvector 1.0 on existing databases.
 - Held: `Node runtime` on major 26 until the owner releases the runtime hold
 - Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
 - Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
@@ -51,6 +52,7 @@ Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership
 - Not owned: `SkiaSharp.Skottie` follows the version selected by Uno.Sdk.
 - Not owned: `Uno.Wasm.Bootstrap` follows the version selected by Uno.Sdk.
 - Not owned: `Uno.Wasm.Bootstrap.DevServer` follows the version selected by Uno.Sdk.
+- Not owned: `Microsoft.Extensions.Logging.Console` follows the implicit package version selected by Uno.Sdk.
 
 ## Provider selection
 

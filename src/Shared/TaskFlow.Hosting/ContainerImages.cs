@@ -14,8 +14,8 @@ public static class ContainerImages
     public const string ServiceBusEmulator = $"{MicrosoftContainerRegistry}/{ServiceBusEmulatorRepository}:{ServiceBusEmulatorTag}";
 
     public const string ServiceBusSqlServerRepository = "mssql/server";
-    // MCR publishes CU27-GDR2 only as linux/amd64, not a multi-arch index. Replace this manifest digest when MCR adds arm64.
-    public const string ServiceBusSqlServerTag = "2022-CU27-GDR2-ubuntu-22.04@sha256:11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd";
+    // MCR publishes CU28-GDR1 only as linux/amd64, not a multi-arch index. Replace this manifest digest when MCR adds arm64.
+    public const string ServiceBusSqlServerTag = "2022-CU28-GDR1-ubuntu-22.04@sha256:f30bcdd9ede0bc9edcea5423ce88a9aa1d67dd9ff91d0fd69b137a902b27acbb";
     public const string ServiceBusSqlServer = $"{MicrosoftContainerRegistry}/{ServiceBusSqlServerRepository}:{ServiceBusSqlServerTag}";
 
     public const string AzuriteRepository = "azure-storage/azurite";
@@ -35,11 +35,11 @@ public static class ContainerImages
     public const string PostgreSql = $"{PostgreSqlRepository}:{PostgreSqlTag}";
 
     public const string RabbitMqRepository = "rabbitmq";
-    public const string RabbitMqTag = "4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52";
+    public const string RabbitMqTag = "4.4.1-management@sha256:73dca939cbad888a3111f3db20800f1d30d6c66cae55339423bbfa4e7a425fb7";
     public const string RabbitMq = $"{RabbitMqRepository}:{RabbitMqTag}";
 
     public const string SeaweedFsRepository = "chrislusf/seaweedfs";
-    public const string SeaweedFsTag = "4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d";
+    public const string SeaweedFsTag = "4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f";
     public const string SeaweedFs = $"{SeaweedFsRepository}:{SeaweedFsTag}";
 
     public const string MongoDbRepository = "mongo";
@@ -48,6 +48,6 @@ public static class ContainerImages
     public const string MongoDb = $"{MongoDbRepository}:{MongoDbTag}";
 
     public const string RedisRepository = "redis";
-    public const string RedisTag = "8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96";
+    public const string RedisTag = "8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030";
     public const string Redis = $"{RedisRepository}:{RedisTag}";
 }

@@ -326,7 +326,7 @@ services:
       - data
 
   rabbitmq:
-    image: rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52
+    image: rabbitmq:4.4.1-management@sha256:73dca939cbad888a3111f3db20800f1d30d6c66cae55339423bbfa4e7a425fb7
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?set RABBITMQ_DEFAULT_USER in .env.base}
@@ -345,7 +345,7 @@ services:
   # SeaweedFS exposes its S3-compatible endpoint only on the internal network. Caddy publishes the
   # browser-reachable S3 origin configured by Storage__S3__PublicServiceUrl.
   seaweedfs:
-    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     restart: unless-stopped
     command: ["mini", "-dir=/data"]
     environment:
@@ -386,7 +386,7 @@ services:
       - data
 
   redis:
-    image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.base}
@@ -435,7 +435,7 @@ services:
   # D-045 opt-in: `docker compose --profile pooler up -d`. Point the app connection strings at
   # pgbouncer:6432 and set Database__PostgreSql__PoolerMode=Transaction in .env.base when this runs.
   pgbouncer:
-    image: ${PGBOUNCER_IMAGE:-edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624}
+    image: ${PGBOUNCER_IMAGE:-edoburu/pgbouncer:v1.26.1-p1@sha256:9a5a4be613e56b8f6aebe3af91bab83b730108832fa902b82e4c3ff534842680}
     profiles: ["pooler"]
     restart: unless-stopped
     volumes:

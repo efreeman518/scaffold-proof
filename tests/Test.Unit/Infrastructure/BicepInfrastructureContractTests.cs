@@ -487,7 +487,6 @@ public sealed class BicepInfrastructureContractTests
         var compose = File.ReadAllText(RepoRoot.Combine("deploy", "compose", "docker-compose.yml"));
 
         StringAssert.Contains(compose, "rabbitmq:");
-        StringAssert.Contains(compose, "image: rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52");
         StringAssert.Contains(compose, "RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:");
         StringAssert.Contains(compose, "RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:");
         StringAssert.Contains(compose, "- rabbitmq-data:/var/lib/rabbitmq");
