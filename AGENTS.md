@@ -52,6 +52,7 @@ Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership
 - Not owned: `SkiaSharp.Skottie` follows the version selected by Uno.Sdk.
 - Not owned: `Uno.Wasm.Bootstrap` follows the version selected by Uno.Sdk.
 - Not owned: `Uno.Wasm.Bootstrap.DevServer` follows the version selected by Uno.Sdk.
+- Not owned: `Microsoft.Extensions.Logging.Console (src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj)` follows the implicit package version selected by Uno.Sdk.
 
 ## Provider selection
 
