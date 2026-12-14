@@ -110,10 +110,12 @@ public class AttachmentEndpointTests
     }
 
     [TestCategory("Endpoint")]
-    [DataRow(EndpointStyles.Service)]
-    [DataRow(EndpointStyles.Cqrs)]
+    [DataRow(EndpointStyles.Service, true)]
+    [DataRow(EndpointStyles.Service, false)]
+    [DataRow(EndpointStyles.Cqrs, true)]
+    [DataRow(EndpointStyles.Cqrs, false)]
     [TestMethod]
-    public async Task Given_RefitClients_When_UploadingAndReadingAttachment_Then_RoundTrips(string style)
+    public async Task Given_RefitClients_When_UploadingAndReadingAttachment_Then_RoundTrips(string style, bool useCallerId)
     {
         EndpointStyles.SkipWhenStyleForced();
         using var uploadFactory = UploadFactory(style, new InMemoryBlobStorageRepository());
@@ -131,11 +133,16 @@ public class AttachmentEndpointTests
         using var provider = services.BuildServiceProvider();
 
         using var content = new MemoryStream("evidence"u8.ToArray());
-        var attachmentId = Guid.CreateVersion7();
+        Guid? requestedId = useCallerId ? Guid.CreateVersion7() : null;
         var uploaded = await provider.GetRequiredService<IAttachmentUploadClient>().UploadAttachmentAsync(
             new StreamPart(content, "evidence.txt", "text/plain"),
-            nameof(AttachmentOwnerType.TaskItem), taskId.ToString("D"), attachmentId.ToString("D"), ct);
-        Assert.AreEqual<Guid?>(attachmentId, uploaded.Item?.Id);
+            nameof(AttachmentOwnerType.TaskItem), taskId.ToString("D"), requestedId?.ToString("D"), ct);
+        var attachmentId = uploaded.Item?.Id ?? throw new AssertFailedException("The upload must return an attachment ID.");
+        Assert.AreEqual(7, attachmentId.Version);
+        if (requestedId.HasValue)
+        {
+            Assert.AreEqual(requestedId.Value, attachmentId);
+        }
         var read = await provider.GetRequiredService<ITaskFlowApiClient>().GetAttachmentAsync(attachmentId, ct);
 
         Assert.IsNotNull(read.Item);

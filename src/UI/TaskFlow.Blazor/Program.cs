@@ -122,7 +122,7 @@ grpcReadClient.RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 grpcReadClient.AddStandardResilienceHandler();
 
-// The generated upload client uses the gateway address and the inherited D-063 resilience handler.
+// Scaffold reference registration for the generated upload client, using the gateway and inherited D-063 resilience.
 // This handler sends the upload POST once, so an ambiguous failure cannot duplicate it.
 builder.Services
     .AddRefitGeneratedClient<IAttachmentUploadClient>(new RefitSettings

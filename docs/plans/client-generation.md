@@ -76,7 +76,7 @@ writes its full effective settings back out, so it stays self-documenting). Nota
 `--interface-only` mode emits the `[Multipart]` method with that file part typed `object`, not a
 Refit `StreamPart`. The generated method stays in the file so regeneration remains one command.
 The upload client uses a separate `IAttachmentUploadClient` interface, which gives Refit a
-`StreamPart` file and plain-text multipart fields for the owner and attachment IDs. Both clients
+`StreamPart` file and plain-text parts for the owner type, owner ID, and optional UUIDv7 attachment ID. Both clients
 are registered through `AddRefitGeneratedClient`.
 
 ## 3. Regenerate the React types
