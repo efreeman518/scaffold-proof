@@ -149,9 +149,9 @@ aiClient.RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 
 // FlowEngine Dashboard - talks to TaskFlow.Api's MapFlowEngineAdmin via the gateway.
-// Pages contributed by the package are picked up via Routes.razor's AdditionalAssemblies.
+// The Dashboard client appends /flowengine/admin to this API base.
 var flowEngineAdminBaseUrl = builder.Configuration["FlowEngine:AdminApiBaseUrl"]
-    ?? new Uri(new Uri(gatewayBaseUrl), "/api/flowengine/").ToString();
+    ?? new Uri(new Uri(gatewayBaseUrl), "/api/").ToString();
 builder.Services.AddFlowEngineDashboard(adminApiBaseUrl: flowEngineAdminBaseUrl);
 
 var app = builder.Build();
