@@ -84,6 +84,8 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <!-- Use the central servicing pin for the console logger that Uno.Sdk otherwise supplies. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     <PackageReference Include="Microsoft.Kiota.Abstractions" />
   </ItemGroup>
 

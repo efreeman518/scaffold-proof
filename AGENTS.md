@@ -38,17 +38,21 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 
 ## Toolchain
 
-Refreshed by the `toolchain-refresh` skill; this block holds only the repository's policy and the pins it does not move. Every other pin is owned.
+The `repo-refresh` skill updates owned pins subject to these holds.
 
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
+- Update `@types/node` within the runtime's pinned major.
 - Held: `OpenAI`
 - Held: `MessagePack`
 - Held: `Microsoft.Extensions.AI`
 - Held: `Microsoft.Extensions.AI.OpenAI`
+- Held: `Microsoft.Agents.AI` at 1.28.0 until the .NET extensions 11 upgrade.
+- Held: `Microsoft.Agents.AI.OpenAI` at 1.28.0 until the .NET extensions 11 upgrade.
 - Held: `Microsoft.Extensions.Http.Resilience`
 - Held: `Npgsql.EntityFrameworkCore.PostgreSQL`
-- Held: `@types/node`
 - Held: `typescript`
+- Held: `Node runtime` on major 26 LTS.
+- Held: `container image node` on major 26 LTS.
 - Held: `dotnet tool dotnet-ef` on the 10.x line
 - Held: `container image mcr.microsoft.com/dotnet/sdk` on the 10.x line
 - Held: `container image mcr.microsoft.com/dotnet/aspnet` on the 10.x line

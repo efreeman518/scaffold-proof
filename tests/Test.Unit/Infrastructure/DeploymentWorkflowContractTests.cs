@@ -197,6 +197,8 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(workflow, "Database__PostgreSql__PoolerMode must be empty, None, or Transaction.");
         StringAssert.Contains(workflow, "${COMPOSE} config -q");
         Assert.IsFalse(workflow.Contains("cp .env .env.base", StringComparison.Ordinal));
+        const string telemetrygenPin = "TELEMETRYGEN_IMAGE: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen@sha256:8225e72d80e3f065cfd3717486cbc43edcb47787f0363a4b2f0eca9ad05d4754";
+        Assert.AreEqual(1, workflow.Split(telemetrygenPin).Length - 1, "deploy and rollback share one pinned telemetrygen image");
 
         var deployJob = workflow[
             workflow.IndexOf("  deploy:", StringComparison.Ordinal)..
@@ -212,9 +214,18 @@ public sealed class DeploymentWorkflowContractTests
             StringAssert.Contains(job, "base64 --decode", name);
             StringAssert.Contains(job, "organization:o2oi_token", name);
             StringAssert.Contains(job, "http://127.0.0.1:5080/healthz > /dev/null", name);
-            const string telemetrygenPin = "/telemetrygen@sha256:991d61b8cd49382d912cbd9c58ba9759c6df8e7991ff8b5859ee5cc3cec433dc";
-            Assert.AreEqual(2, job.Split(telemetrygenPin).Length - 1, $"{name}: the log and the trace smoke each run the pinned image");
-            Assert.AreEqual(2, job.Split("/telemetrygen").Length - 1, $"{name}: no telemetrygen reference outside the pin");
+            const string cachedImageCheck = "if ! docker image inspect ${TELEMETRYGEN_IMAGE} >/dev/null 2>&1; then";
+            const string prefetch = "timeout 120s docker pull ${TELEMETRYGEN_IMAGE}";
+            var shell = Regex.Replace(job.ReplaceLineEndings("\n"), @"(?m)^[ \t]+", string.Empty);
+            StringAssert.Contains(shell, "ssh taskflow-vps \"set -euo pipefail\n", name);
+            StringAssert.Contains(shell, $"{cachedImageCheck}\n{prefetch}\nfi", name);
+            Assert.IsTrue(
+                job.IndexOf(prefetch, StringComparison.Ordinal) < job.IndexOf("${COMPOSE} up", StringComparison.Ordinal),
+                $"{name}: the pinned image is fetched before switching the stack");
+            StringAssert.Contains(job, "TASKFLOW_TELEMETRYGEN_IMAGE='${TELEMETRYGEN_IMAGE}' bash -s", name);
+            const string smoke = "docker run --rm --pull never --network \"container:${openobserve_id}\" \\\n\"$TASKFLOW_TELEMETRYGEN_IMAGE\"";
+            Assert.AreEqual(2, shell.Split(smoke).Length - 1, $"{name}: both smoke commands use the prefetched image");
+            Assert.IsFalse(job.Contains("telemetrygen@sha256", StringComparison.Ordinal), $"{name}: use the shared telemetrygen pin");
             StringAssert.Contains(job, "logs --logs 1", name);
             StringAssert.Contains(job, "traces --traces 1", name);
             StringAssert.Contains(job, "--otlp-endpoint 127.0.0.1:5081 --otlp-insecure", name);
@@ -230,7 +241,10 @@ public sealed class DeploymentWorkflowContractTests
                 $"{name} must mask the ingestion credential before telemetrygen can log its configuration");
             Assert.IsFalse(job.Contains("openobserve_id=$(${COMPOSE}", StringComparison.Ordinal), name);
             StringAssert.Contains(job, "Remove OTEL_EXPORTER_OTLP_ENDPOINT from .env.base", name);
-            StringAssert.Contains(job, "grep -Ec '^OPENOBSERVE_RETENTION_DAYS=' .env.base", name);
+            StringAssert.Contains(job, """[[ \"\$(grep -Ec '^OPENOBSERVE_RETENTION_DAYS=' .env.base)\" -eq 1 ]]""", name);
+            StringAssert.Contains(job, """[[ ! \"\$openobserve_retention\" =~ ^[0-9]+$ ]]""", name);
+            StringAssert.Contains(job, """if [[ -n \"\$legacy_lgtm_volumes\" ]]""", name);
+            StringAssert.Contains(job, "printf '%s\\n' \\\"\\$legacy_lgtm_volumes\\\"", name);
             StringAssert.Contains(job, "(( 10#\\$openobserve_retention < 3 ))", name);
             StringAssert.Contains(job, "OPENOBSERVE_RETENTION_DAYS must be an integer greater than or equal to 3", name);
             StringAssert.Contains(job, "label=com.docker.compose.project=taskflow", name);
@@ -664,10 +678,10 @@ public sealed class DeploymentWorkflowContractTests
         foreach (var (repositoryConstant, repository, tagConstant, tag, imageConstant, composeImage) in new[]
         {
             ("PostgreSqlRepository", "pgvector/pgvector", "PostgreSqlTag", "0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782", "PostgreSql", "image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782"),
-            ("RabbitMqRepository", "rabbitmq", "RabbitMqTag", "4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52", "RabbitMq", "image: rabbitmq:4.4.1-management@sha256:d74949457982b2e9d353f8c983f6b490b3b19b83c75209761c338df4c886fc52"),
-            ("SeaweedFsRepository", "chrislusf/seaweedfs", "SeaweedFsTag", "4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d", "SeaweedFs", "image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d"),
+            ("RabbitMqRepository", "rabbitmq", "RabbitMqTag", "4.4.1-management@sha256:73dca939cbad888a3111f3db20800f1d30d6c66cae55339423bbfa4e7a425fb7", "RabbitMq", "image: rabbitmq:4.4.1-management@sha256:73dca939cbad888a3111f3db20800f1d30d6c66cae55339423bbfa4e7a425fb7"),
+            ("SeaweedFsRepository", "chrislusf/seaweedfs", "SeaweedFsTag", "4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f", "SeaweedFs", "image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f"),
             ("MongoDbRepository", "mongo", "MongoDbTag", "8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa", "MongoDb", "image: mongo:8.3.17@sha256:a387ca714af4a646dc05ae2006998315875726f93be45fe83be5f7076b636afa"),
-            ("RedisRepository", "redis", "RedisTag", "8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96", "Redis", "image: redis:8.12.1@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96")
+            ("RedisRepository", "redis", "RedisTag", "8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030", "Redis", "image: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030")
         })
         {
             StringAssert.Contains(imageCatalog, $"public const string {repositoryConstant} = \"{repository}\";");
@@ -1060,12 +1074,12 @@ public sealed class DeploymentWorkflowContractTests
     {
         foreach (var (dockerfile, runtimeImage) in new[]
         {
-            ("src/Host/TaskFlow.Gateway/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled@sha256:7c625e44e5d588b4d7b2a913e94ca4bd5098ce47442da404829e4c7936a764e1"),
-            ("src/Host/TaskFlow.Api/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra@sha256:cae5b962bfb786606def03d250c6a645cc98839095c89e806e4bd8978a68115b"),
-            ("src/Host/TaskFlow.Scheduler/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra@sha256:cae5b962bfb786606def03d250c6a645cc98839095c89e806e4bd8978a68115b"),
-            ("src/Host/TaskFlow.DatabaseMigrator/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra@sha256:cae5b962bfb786606def03d250c6a645cc98839095c89e806e4bd8978a68115b"),
-            ("src/Host/TaskFlow.Functions/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra@sha256:cae5b962bfb786606def03d250c6a645cc98839095c89e806e4bd8978a68115b"),
-            ("src/UI/TaskFlow.Blazor/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.15-noble-chiseled-extra@sha256:cae5b962bfb786606def03d250c6a645cc98839095c89e806e4bd8978a68115b")
+            ("src/Host/TaskFlow.Gateway/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled@sha256:2721816bf06e13da5a162a9e3ee759ae475697f75730e25cca647976034896e0"),
+            ("src/Host/TaskFlow.Api/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
+            ("src/Host/TaskFlow.Scheduler/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
+            ("src/Host/TaskFlow.DatabaseMigrator/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
+            ("src/Host/TaskFlow.Functions/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
+            ("src/UI/TaskFlow.Blazor/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e")
         })
         {
             var content = File.ReadAllText(RepoRoot.Combine(dockerfile.Split('/')));
