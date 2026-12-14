@@ -1993,13 +1993,13 @@ dotnet run --project src/Host/Aspire/AppHost
 GW=&quot;https://localhost:&lt;gateway-port&gt;&quot;
 
 # 1. List the four seeded workflow definitions and their statuses
-curl -sk &quot;$GW/api/flowengine/admin/workflows&quot; | jq &#39;.[] | { id, version, status }&#39;
+curl -fskS &quot;$GW/api/flowengine/admin/workflows&quot; | jq &#39;.[] | { id, version, status }&#39;
 
 # 2. Verify the instance list is reachable
 curl -fskS &quot;$GW/api/flowengine/admin/instances?Status=Running&quot; | jq -e &#39;.items | length&#39;
 
 # 3. Start a manual triage run
-curl -sk -X POST &quot;$GW/api/flowengine/admin/instances/start&quot; -H &quot;Content-Type: application/json&quot; -d &#39;{
+curl -fskS -X POST &quot;$GW/api/flowengine/admin/instances/start&quot; -H &quot;Content-Type: application/json&quot; -d &#39;{
   &quot;workflowId&quot;: &quot;ai-task-triage&quot;,
   &quot;params&quot;: {
     &quot;tenantId&quot;:    &quot;11111111-1111-1111-1111-111111111111&quot;,
@@ -2011,15 +2011,9 @@ curl -sk -X POST &quot;$GW/api/flowengine/admin/instances/start&quot; -H &quot;C
 
 # 4. Inspect instance state
 INSTANCE_ID=&quot;&lt;paste from step 3&gt;&quot;
-curl -sk &quot;$GW/api/flowengine/admin/instances/$INSTANCE_ID&quot; | jq &#39;{ status, history }&#39;
+curl -fskS &quot;$GW/api/flowengine/admin/instances/$INSTANCE_ID&quot; | jq &#39;{ status, history }&#39;
 </code></pre>
-<p>Browser verification (Blazor + Dashboard, run separately from AppHost):</p>
-<ol>
-<li><code>https://&lt;blazor-host&gt;/workflows/registry</code> - three workflows Active.</li>
-<li><code>/workflows/new</code> - drag a few tiles; Import JSON of <code>ai-task-triage.json</code> and confirm parse.</li>
-<li><code>/workflows/run</code> - pick <code>ai-task-triage</code>, paste params, fire; see it appear under <code>/instances</code>.</li>
-<li><code>/human-tasks</code> - only populated once an instance reaches a <code>human</code> node (the Critical branch of triage, or the optional review in decomposer). Requires a real Azure or OpenAI-compatible model for the upstream <code>agent</code> step to produce schema-valid output.</li>
-</ol>
+<p>Browser verification requires the Blazor host to map pages for the Dashboard components.</p>
 <p><strong>Without a real model wired</strong>, the no-op <code>IChatClient</code> response is not schema-valid for <code>n-classify</code>, so the instance lands at <code>n-faulted</code> immediately. That is the expected no-AI scaffold posture and matches the reference app&#39;s no-op stub pattern.</p>
 <p>D4/D5/D6/D9 exercise write or enqueue paths. Local scaffold auth supplies a predictable development tenant and admin/member roles, but persistent side-effect verification in production should use a real authenticated tenant context so the tenant-boundary validator and audit path are exercised.</p>
 <hr>
