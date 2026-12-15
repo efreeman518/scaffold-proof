@@ -166,7 +166,7 @@ jobs:
           --results-directory ./tests/TestResults/Test.Integration.FlowEngine
 
       # These checks construct the resource graph and exercise the client policy without starting the AppHost.
-      - name: Offline Aspire contracts
+      - name: Aspire lane topology contracts
         run: >
           dotnet test tests/Test.Aspire/Test.Aspire.csproj
           --no-build --configuration Release

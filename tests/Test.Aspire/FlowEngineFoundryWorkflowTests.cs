@@ -111,7 +111,7 @@ public sealed class FlowEngineFoundryWorkflowTests
 
     internal static IHttpClientBuilder AddApiClient(IServiceCollection services)
     {
-        var client = services.AddHttpClient(ApiClientName, client => client.Timeout = TimeSpan.FromMinutes(5));
+        var client = services.AddHttpClient(ApiClientName);
         // Replaying a workflow start after a transient failure can create a second instance.
 #pragma warning disable EXTEXP0001
         client.RemoveAllResilienceHandlers();

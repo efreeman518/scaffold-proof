@@ -39,6 +39,13 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(workflow, "released-package.zip");
         Assert.IsFalse(workflow.Contains("azure/functions-action", StringComparison.Ordinal));
 
+        var functionsUpload = workflow[
+            workflow.IndexOf("      - id: functions", StringComparison.Ordinal)..
+            workflow.IndexOf("      - id: uno", StringComparison.Ordinal)];
+        StringAssert.Matches(functionsUpload, new Regex(@"actions/upload-artifact@[0-9a-f]{40}\b"));
+        StringAssert.Contains(functionsUpload, "path: ./release/functions");
+        StringAssert.Contains(functionsUpload, "include-hidden-files: true");
+
         var stableImageLookup = workflow[
             workflow.IndexOf("name: Keep current runtime images", StringComparison.Ordinal)..
             workflow.IndexOf("      - id: deploy", StringComparison.Ordinal)];
@@ -302,6 +309,7 @@ public sealed class DeploymentWorkflowContractTests
         var topologyStep = workflow[topologyStart..meshStart];
         StringAssert.Contains(topologyStep, "FullyQualifiedName~AppHostLaneTopologyTests");
         StringAssert.Contains(topologyStep, "FullyQualifiedName~AppHostMigratorTopologyTests");
+        StringAssert.Contains(topologyStep, "FullyQualifiedName~FoundryWorkflowClientTests");
         Assert.IsFalse(topologyStep.Contains("if:", StringComparison.Ordinal),
             "Deterministic graph contracts must run on pull requests.");
 
