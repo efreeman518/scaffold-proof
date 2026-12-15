@@ -42,9 +42,9 @@ public sealed class DeploymentWorkflowContractTests
         var functionsUpload = workflow[
             workflow.IndexOf("      - id: functions", StringComparison.Ordinal)..
             workflow.IndexOf("      - id: uno", StringComparison.Ordinal)];
-        StringAssert.Matches(functionsUpload, new Regex(@"actions/upload-artifact@[0-9a-f]{40}\b"));
-        StringAssert.Contains(functionsUpload, "path: ./release/functions");
-        StringAssert.Contains(functionsUpload, "include-hidden-files: true");
+        StringAssert.Matches(functionsUpload, new Regex(@"(?m)^        uses: actions/upload-artifact@[0-9a-f]{40}(?:[ \t]+#[^\r\n]*)?[ \t]*\r?$"));
+        StringAssert.Matches(functionsUpload, new Regex(@"(?m)^          path: \./release/functions[ \t]*\r?$"));
+        StringAssert.Matches(functionsUpload, new Regex(@"(?m)^          include-hidden-files: true[ \t]*\r?$"));
 
         var stableImageLookup = workflow[
             workflow.IndexOf("name: Keep current runtime images", StringComparison.Ordinal)..
@@ -309,7 +309,7 @@ public sealed class DeploymentWorkflowContractTests
         var topologyStep = workflow[topologyStart..meshStart];
         StringAssert.Contains(topologyStep, "FullyQualifiedName~AppHostLaneTopologyTests");
         StringAssert.Contains(topologyStep, "FullyQualifiedName~AppHostMigratorTopologyTests");
-        StringAssert.Contains(topologyStep, "FullyQualifiedName~FoundryWorkflowClientTests");
+        StringAssert.Matches(topologyStep, new Regex(@"(?m)^          --filter ""[^""\r\n]*\|FullyQualifiedName~FoundryWorkflowClientTests""[ \t]*\r?$"));
         Assert.IsFalse(topologyStep.Contains("if:", StringComparison.Ordinal),
             "Deterministic graph contracts must run on pull requests.");
 
