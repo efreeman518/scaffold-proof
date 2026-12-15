@@ -165,13 +165,12 @@ jobs:
           --report-trx --report-trx-filename flowengine-results.trx
           --results-directory ./tests/TestResults/Test.Integration.FlowEngine
 
-      # Deterministic graph construction only. This proves exact resource membership without claiming the
-      # containers or hosts started; the manual full-lane-acceptance job below owns runnable full-lane proof.
+      # These checks construct the resource graph and exercise the client policy without starting the AppHost.
       - name: Aspire lane topology contracts
         run: >
           dotnet test --project tests/Test.Aspire/Test.Aspire.csproj
           --no-build --configuration Release
-          --filter "FullyQualifiedName~AppHostLaneTopologyTests|FullyQualifiedName~AppHostMigratorTopologyTests"
+          --filter "FullyQualifiedName~AppHostLaneTopologyTests|FullyQualifiedName~AppHostMigratorTopologyTests|FullyQualifiedName~FoundryWorkflowClientTests"
           --report-trx --report-trx-filename aspire-topology-results.trx
           --results-directory ./tests/TestResults/Test.Aspire
 
