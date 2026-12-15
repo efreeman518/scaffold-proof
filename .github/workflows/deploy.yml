@@ -154,6 +154,7 @@ jobs:
         with:
           name: taskflow-functions-${{ needs.validate-entry.outputs.sha }}
           path: ./release/functions
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
       - id: uno

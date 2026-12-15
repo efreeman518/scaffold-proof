@@ -175,6 +175,8 @@ internal static class AspireTestHost
                 cancellationToken: token),
             ct);
 
+        FlowEngineFoundryWorkflowTests.AddApiClient(builder.Services);
+
         // Surface app-level diagnostics at Information while filtering out the noisy framework categories
         // (AspNetCore request logs, Aspire DCP/orchestration chatter). Drop the filters when debugging startup.
         builder.Services.AddLogging(logging =>
