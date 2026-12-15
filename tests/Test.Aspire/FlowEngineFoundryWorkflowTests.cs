@@ -1,4 +1,6 @@
 using Aspire.Hosting.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -16,6 +18,7 @@ namespace Test.Aspire;
 [DoNotParallelize]
 public sealed class FlowEngineFoundryWorkflowTests
 {
+    internal const string ApiClientName = "FoundryWorkflowApi";
     private static readonly Guid TenantId = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private static readonly TimeSpan PollTimeout = TimeSpan.FromMinutes(3);
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
@@ -106,11 +109,24 @@ public sealed class FlowEngineFoundryWorkflowTests
             "Expected the decomposer to reach a terminal output node (decomposed, rejected, or failed).");
     }
 
+    internal static IHttpClientBuilder AddApiClient(IServiceCollection services)
+    {
+        var client = services.AddHttpClient(ApiClientName, client => client.Timeout = TimeSpan.FromMinutes(5));
+        // Replaying a workflow start after a transient failure can create a second instance.
+#pragma warning disable EXTEXP0001
+        client.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+        client.AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());
+        return client;
+    }
+
     private static async Task<HttpClient> CreateApiClientAsync(CancellationToken ct)
     {
         await AspireTestHost.WaitForResourceHealthyAsync("taskflowapi", ct);
-        var client = AspireTestHost.AspireApp!.CreateHttpClient("taskflowapi", "http");
-        client.Timeout = TimeSpan.FromMinutes(5);
+        var app = AspireTestHost.AspireApp!;
+        var endpoint = app.GetEndpoint("taskflowapi", "http");
+        var client = app.Services.GetRequiredService<IHttpClientFactory>().CreateClient(ApiClientName);
+        client.BaseAddress = endpoint;
         return client;
     }
 
