@@ -3,6 +3,7 @@ using EF.FlowEngine.Definition;
 using EF.FlowEngine.Engine;
 using EF.FlowEngine.Impl;
 using EF.FlowEngine.Model;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,18 @@ public sealed class FlowEngineRevisionEndpointTests
         var retained = await registry.GetRevisionAsync(WorkflowId, Version, draft.RevisionId, TestContext.CancellationToken);
         Assert.IsNotNull(retained);
         Assert.AreEqual(draft.Label, retained.Label);
+    }
+
+    [TestMethod]
+    public async Task AntiforgeryTokenRoute_IsUnavailableInProduction()
+    {
+        using var apiFactory = new CustomApiFactory();
+        using var api = apiFactory.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = api.CreateClient();
+
+        using var response = await client.GetAsync("/api/flowengine/admin/antiforgery", TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [TestMethod]
