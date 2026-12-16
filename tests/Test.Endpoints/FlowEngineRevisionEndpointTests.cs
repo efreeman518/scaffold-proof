@@ -56,7 +56,9 @@ public sealed class FlowEngineRevisionEndpointTests
     public async Task AntiforgeryTokenRoute_IsUnavailableInProduction()
     {
         using var apiFactory = new CustomApiFactory();
-        using var api = apiFactory.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var api = apiFactory.WithWebHostBuilder(builder => builder
+            .UseEnvironment("Production")
+            .UseSetting("Cors:AllowedOrigins:0", "http://localhost"));
         using var client = api.CreateClient();
 
         using var response = await client.GetAsync("/api/flowengine/admin/antiforgery", TestContext.CancellationToken);
