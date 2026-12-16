@@ -6,9 +6,7 @@
     "Hosting__Lane": "Azure",
     "AttachmentBlobContainer": "attachments",
     "ServiceBus1": "",
-    "DomainEventsTopic": "DomainEvents"
-  },
-  "ConnectionStrings": {
+    "DomainEventsTopic": "DomainEvents",
     "TableStorage1": "UseDevelopmentStorage=true"
   }
 }
