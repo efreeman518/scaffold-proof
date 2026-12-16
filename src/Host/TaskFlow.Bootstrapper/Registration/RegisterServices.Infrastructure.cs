@@ -29,10 +29,11 @@ public static partial class RegisterServices
     /// </summary>
     private static void AddTableStorageServices(IServiceCollection services, IConfiguration config)
     {
+        // Aspire assigns Azurite a dynamic port. Prefer it to the standalone Functions default.
         var connection = config.ResolveConnection(
             "TableStorage1",
-            "Values:TableStorage1",
-            "Aspire:Azure:Data:Tables:TableStorage1:ConnectionString");
+            "Aspire:Azure:Data:Tables:TableStorage1:ConnectionString",
+            "Values:TableStorage1");
         if (string.IsNullOrEmpty(connection))
             throw new InvalidOperationException(
                 $"{AuditProviderConfigKey}=AzureTable requires the TableStorage1 endpoint or connection string.");
