@@ -35,10 +35,12 @@ public sealed class FlowEngineRevisionEndpointTests
 
         using var apiFactory = new CustomApiFactory();
         using var api = WithRegistry(apiFactory, registry);
-        using var client = api.CreateClient();
-        await FlowEngineAdminTestAuthentication.AddAntiforgeryAsync(client, api.Services);
-
+        using var client = api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
         var path = $"{RegistryPath}/by-key/definition/actions/{action}?workflowId={WorkflowId}&version={Version}";
+        using var noToken = await client.PostAsync($"{path}&expectedRevisionId={replacement.RevisionId}", null, TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.BadRequest, noToken.StatusCode);
+
+        await FlowEngineAdminTestAuthentication.AddAntiforgeryAsync(client, TestContext.CancellationToken);
         using var stale = await client.PostAsync($"{path}&expectedRevisionId={draft.RevisionId}", null, TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.Conflict, stale.StatusCode, await stale.Content.ReadAsStringAsync(TestContext.CancellationToken));
 

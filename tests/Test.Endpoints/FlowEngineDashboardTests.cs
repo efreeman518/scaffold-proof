@@ -29,6 +29,7 @@ public sealed class FlowEngineDashboardTests
     [DataRow("/human-tasks")]
     [DataRow("/instances")]
     [DataRow("/instances/probe")]
+    [DataRow("/workflows/run")]
     public async Task DashboardPage_RequiresSignInInScaffoldMode(string path)
     {
         using var factory = new WebApplicationFactory<BlazorApp>();
@@ -78,6 +79,9 @@ public sealed class FlowEngineDashboardTests
     [DataRow("/workflows/registry", FlowEngineAdminApiExtensions.PlatformPolicy)]
     [DataRow("/circuit-breakers", FlowEngineAdminApiExtensions.AdminPolicy)]
     [DataRow("/human-tasks", FlowEngineAdminApiExtensions.AdminPolicy)]
+    [DataRow("/instances", FlowEngineAdminApiExtensions.HumanTaskPolicy)]
+    [DataRow("/instances/probe", FlowEngineAdminApiExtensions.PlatformPolicy)]
+    [DataRow("/workflows/run", FlowEngineAdminApiExtensions.PlatformPolicy)]
     public async Task DashboardPage_RejectsSignedInUserWithoutTheRequiredPolicy(string path, string grantedPolicy)
     {
         using var factory = new WebApplicationFactory<BlazorApp>();

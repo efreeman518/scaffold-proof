@@ -4,6 +4,7 @@ using Microsoft.Extensions.Http.Resilience;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Test.Support.Hosting;
 
 namespace Test.Aspire;
 
@@ -111,7 +112,8 @@ public sealed class FlowEngineFoundryWorkflowTests
 
     internal static IHttpClientBuilder AddApiClient(IServiceCollection services)
     {
-        var client = services.AddHttpClient(ApiClientName);
+        var client = services.AddHttpClient(ApiClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
         // Replaying a workflow start after a transient failure can create a second instance.
 #pragma warning disable EXTEXP0001
         client.RemoveAllResilienceHandlers();
@@ -127,7 +129,16 @@ public sealed class FlowEngineFoundryWorkflowTests
         var endpoint = app.GetEndpoint("taskflowapi", "http");
         var client = app.Services.GetRequiredService<IHttpClientFactory>().CreateClient(ApiClientName);
         client.BaseAddress = endpoint;
-        return client;
+        try
+        {
+            await FlowEngineAdminTestAuthentication.AddAntiforgeryAsync(client, ct);
+            return client;
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
     }
 
     private static async Task<Guid> CreateTaskAsync(HttpClient client, string title, CancellationToken ct)

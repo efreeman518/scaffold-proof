@@ -148,7 +148,7 @@ public sealed partial class AiWorkflowIntegrationTests
         var ct = TestContext.CancellationToken;
         var connectionString = await IsolatedMigratedConnectionStringAsync(ct);
         using var factory = new FlowEngineWorkflowApiFactory(connectionString, _ => "{}", selfCallRelay: true);
-        using var client = await factory.CreateAdminClientAsync();
+        using var client = await factory.CreateAdminClientAsync(ct);
         await factory.Services.GetRequiredService<IWorkflowRegistry>().SaveAsync(TenantlessSelfCallProbe(), ct);
 
         var instanceId = await StartWorkflowAsync(client, TenantlessSelfCallProbeId, new Dictionary<string, object?>(), ct);
