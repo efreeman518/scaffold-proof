@@ -5,5 +5,5 @@
 @inject NavigationManager Navigation
 
 <DashboardPageAccess Policy="@FlowEngineAdminApiExtensions.AdminPolicy">
-    <InstanceList OnNavigateToDetail="@(id => Navigation.NavigateTo($"/instances/{Uri.EscapeDataString(id)}"))" />
+    <InstanceList OnNavigateToDetail="@(id => Navigation.NavigateTo($"instances/{Uri.EscapeDataString(id)}"))" />
 </DashboardPageAccess>

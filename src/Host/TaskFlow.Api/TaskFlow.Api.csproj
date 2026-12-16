@@ -46,8 +46,7 @@
     <!-- S10/S11: tenant-partitioned budgets, Redis-backed over the cache's shared connection when Redis is configured. -->
     <PackageReference Include="EF.RateLimiting.Redis" />
     <PackageReference Include="EF.Common" />
-    <!-- FlowEngine packages live in TaskFlow.Bootstrapper where DI registration happens.
-         Only AdminApi is referenced here for the pipeline mapping. -->
+    <!-- Admin API authorization and route mapping are composed in this host. -->
     <PackageReference Include="EF.FlowEngine.AdminApi" />
     <!-- Package request 29: EF.Grpc.ServiceErrorInterceptor replaces the app-local exception-to-status
          translation in TaskFlowReadGrpcService. -->
