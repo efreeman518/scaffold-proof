@@ -16,8 +16,12 @@ namespace Test.Architecture;
 [TestCategory("Architecture")]
 public class MigrationBaselineArchitectureTests : BaseTest
 {
-    private static readonly Type[] Contexts =
-        [typeof(TaskFlowDbContextTrxn), typeof(TaskFlowFlowEngineDbContext), typeof(TaskFlowSchedulerDbContext)];
+    private static readonly (Type Context, string[] Expected)[] MigrationChains =
+    [
+        (typeof(TaskFlowDbContextTrxn), ["InitialCreate"]),
+        (typeof(TaskFlowSchedulerDbContext), ["InitialScheduler"]),
+        (typeof(TaskFlowFlowEngineDbContext), ["InitialFlowEngine", "AddFlowEngineRevisionHistory"]),
+    ];
 
     /// <summary>The provider migration assemblies, one per <see cref="TaskFlowDbProvider"/>.</summary>
     public static IEnumerable<object[]> MigrationAssemblies() =>
@@ -38,18 +42,15 @@ public class MigrationBaselineArchitectureTests : BaseTest
 
         Assert.IsFalse(migrations.Any(m => m.Context is null),
             $"{assemblyName}: every migration must name its DbContext ({string.Join(", ", migrations.Where(m => m.Context is null).Select(m => m.Type.Name))}).");
-        foreach (var context in Contexts)
+        foreach (var (context, expected) in MigrationChains)
         {
             var names = migrations.Where(m => m.Context == context)
                 .Select(m => m.Type.GetCustomAttribute<MigrationAttribute>()!.Id)
                 .Order(StringComparer.Ordinal)
                 .Select(id => id[(id.IndexOf('_', StringComparison.Ordinal) + 1)..]).ToArray();
-            string[] expected = context == typeof(TaskFlowFlowEngineDbContext)
-                ? ["InitialFlowEngine", "AddFlowEngineRevisionHistory"]
-                : [context == typeof(TaskFlowDbContextTrxn) ? "InitialCreate" : "InitialScheduler"];
             CollectionAssert.AreEqual(expected, names, $"{assemblyName}: {context.Name}");
         }
-        Assert.IsTrue(migrations.All(m => Contexts.Contains(m.Context)),
+        Assert.IsTrue(migrations.All(m => MigrationChains.Any(chain => chain.Context == m.Context)),
             $"{assemblyName}: a migration targets a context this rule does not know; add the context to {nameof(Contexts)}.");
     }
 }

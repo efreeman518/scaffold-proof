@@ -49,7 +49,7 @@ public static class RegisterApiServices
         // Origins validated at registration: none, a trailing '/', a path, or '*' with credentials fails startup.
         services.AddCorsPolicyFromConfiguration("TaskFlowUi", config.GetSection("Cors"));
         AddAuthentication(services, config);
-        AddAuthorization(services, config);
+        AddAuthorization(services);
         AddExceptionHandling(services);
         AddRateLimiting(services, config);
         AddRequestTimeouts(services, config);
@@ -111,20 +111,15 @@ public static class RegisterApiServices
     }
 
     /// <summary>Registers authorization dependencies in the service container.</summary>
-    private static void AddAuthorization(IServiceCollection services, IConfiguration config)
+    private static void AddAuthorization(IServiceCollection services)
     {
         services.AddTaskFlowAuthorization();
         services.AddFlowEngineAdminApi();
-        services.AddFlowEngineAdminTenantPolicy(options =>
+        services.Configure<FlowEngineTenantPolicyOptions>(options =>
         {
-            if (string.Equals(config["AuthMode"] ?? "Scaffold", "Scaffold", StringComparison.OrdinalIgnoreCase))
-            {
-                options.TenantClaimType = "flowengine_tenant_id";
-                options.RequireTenant = false;
-                return;
-            }
-
-            options.TenantClaimType = "tenant_id";
+            // Scaffold presents a global operator for the reference app's Admin API.
+            options.TenantClaimType = "flowengine_tenant_id";
+            options.RequireTenant = false;
         });
     }
 
