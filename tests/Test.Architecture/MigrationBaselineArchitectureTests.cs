@@ -51,6 +51,6 @@ public class MigrationBaselineArchitectureTests : BaseTest
             CollectionAssert.AreEqual(expected, names, $"{assemblyName}: {context.Name}");
         }
         Assert.IsTrue(migrations.All(m => MigrationChains.Any(chain => chain.Context == m.Context)),
-            $"{assemblyName}: a migration targets a context this rule does not know; add the context to {nameof(Contexts)}.");
+            $"{assemblyName}: a migration targets a context this rule does not know; add the context to {nameof(MigrationChains)}.");
     }
 }
