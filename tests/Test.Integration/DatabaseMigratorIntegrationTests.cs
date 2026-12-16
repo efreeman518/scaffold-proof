@@ -98,7 +98,7 @@ public sealed class DatabaseMigratorIntegrationTests
 
         await db.Database.MigrateAsync(ct);
 
-        var execution = await store.LoadExactAsync("persisted-execution", ct);
+        var execution = await store.LoadAsync("persisted-execution", ct);
         Assert.IsNotNull(execution);
         Assert.AreEqual(ExecStatus.Suspended, execution.Status);
         var registry = new SqlWorkflowRegistry<TaskFlowFlowEngineDbContext>(factory);
