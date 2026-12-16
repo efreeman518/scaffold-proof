@@ -1,0 +1,8 @@
+@page "/human-tasks"
+@using EF.FlowEngine.AdminApi
+@using EF.FlowEngine.Dashboard
+@using EF.FlowEngine.Dashboard.Pages
+
+<DashboardPageAccess Policy="@FlowEngineAdminApiExtensions.HumanTaskPolicy">
+    <HumanTaskInbox />
+</DashboardPageAccess>

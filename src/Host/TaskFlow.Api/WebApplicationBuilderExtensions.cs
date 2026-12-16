@@ -1,4 +1,5 @@
-﻿using EF.AspNetCore.Correlation;
+using Microsoft.AspNetCore.Antiforgery;
+using EF.AspNetCore.Correlation;
 using EF.AspNetCore.Proxy;
 using EF.AspNetCore.Security;
 using EF.AspNetCore.Versioning;
@@ -122,6 +123,16 @@ public static class WebApplicationBuilderExtensions
         // EF.AspNetCore's group-name predicate; the published v1 contract is the domain API, not the
         // admin surface.
         app.MapFlowEngineAdmin(prefix: "/api/flowengine/admin");
+        if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+        {
+            app.MapGet("/api/flowengine/admin/antiforgery", (HttpContext context, IAntiforgery antiforgery) =>
+            {
+                var tokens = antiforgery.GetAndStoreTokens(context);
+                return Results.Ok(new { tokens.HeaderName, tokens.RequestToken });
+            })
+                .RequireAuthorization()
+                .ExcludeFromDescription();
+        }
 
         return app;
     }

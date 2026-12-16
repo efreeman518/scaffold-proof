@@ -53,7 +53,7 @@ public sealed partial class AiWorkflowIntegrationTests
         using var factory = new FlowEngineWorkflowApiFactory(
             connectionString,
             _ => """{"suggestedPriority":"High","suggestedCategory":"Bug","confidence":0.9}""");
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateAdminClientAsync(ct);
 
         var taskId = await CreateTaskAsync(client, "Triage integration task", priority: 1 /* Low */, ct);
         var priorityBefore = await ReadTaskPriorityAsync(client, taskId, ct);
@@ -83,7 +83,7 @@ public sealed partial class AiWorkflowIntegrationTests
         using var factory = new FlowEngineWorkflowApiFactory(
             connectionString,
             _ => """{"subtasks":[{"title":"Sub A","estimateHours":1},{"title":"Sub B","estimateHours":2}]}""");
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateAdminClientAsync(ct);
 
         var parentId = await CreateTaskAsync(client, "Decomposer integration task", priority: 2 /* Medium */, ct);
 
@@ -119,7 +119,7 @@ public sealed partial class AiWorkflowIntegrationTests
             connectionString,
             _ => "{}",
             selfCall => selfCall.AddHttpMessageHandler(() => new LoseFirstCommentResponse(lostResponse)));
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateAdminClientAsync(ct);
 
         var taskId = await CreateTaskAsync(client, "Keyed comment retry task", priority: 2 /* Medium */, ct);
         await factory.Services.GetRequiredService<IWorkflowRegistry>().SaveAsync(KeyedCommentProbe(), ct);
@@ -156,7 +156,7 @@ public sealed partial class AiWorkflowIntegrationTests
             connectionString,
             _ => """{"subtasks":[{"title":"Sub A","estimateHours":1},{"title":"Sub B","estimateHours":2},{"title":"Sub C","estimateHours":3}]}""",
             selfCall => selfCall.AddHttpMessageHandler(() => new LoseFirstCreateResponsePerKey(lostResponses)));
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateAdminClientAsync(ct);
 
         var parentId = await CreateTaskAsync(client, "Keyed loop-body retry task", priority: 2 /* Medium */, ct);
         var instanceId = await StartWorkflowAsync(client, "ai-task-decomposer", new Dictionary<string, object?>
@@ -393,7 +393,7 @@ public sealed partial class AiWorkflowIntegrationTests
                 return """{"status":"expiringSoon","summary":"expires next week"}""";
             },
             configureServices: services => RecordDocumentReads(services, reads));
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateAdminClientAsync(ct);
         var task = await CreateTaskAsync(client, "Compliance task", priority: 2 /* Medium */, ct);
         var evidence = await UploadAttachmentAsync(client, task, "evidence.txt", "text/plain", "certificate expires next week", ct);
 
@@ -685,7 +685,7 @@ public sealed partial class AiWorkflowIntegrationTests
         var ct = TestContext.CancellationToken;
         var connectionString = await IsolatedMigratedConnectionStringAsync(ct);
         using var factory = new FlowEngineWorkflowApiFactory(connectionString, _ => "{}");
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateAdminClientAsync(ct);
         await factory.Services.GetRequiredService<IWorkflowRegistry>().SaveAsync(SuspendResumeProbe(), ct);
 
         var instanceId = await StartWorkflowAsync(client, SuspendResumeProbeId, new Dictionary<string, object?> { ["key"] = "probe" }, ct);

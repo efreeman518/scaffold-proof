@@ -1,3 +1,4 @@
+using EF.FlowEngine.AdminApi;
 using Microsoft.AspNetCore.Authorization;
 using TaskFlow.Application.Contracts;
 
@@ -10,9 +11,6 @@ public static class AuthorizationPolicies
     public const string TenantAdmin = "TenantAdmin";
     public const string GlobalAdmin = "GlobalAdmin";
     public const string StatusTransition = "StatusTransition";
-    private const string FlowEngineAdmin = "FlowEngine.Admin";
-    private const string FlowEngineHumanTask = "FlowEngine.HumanTask";
-    private const string FlowEnginePlatform = "FlowEngine.Platform";
 
     /// <summary>Registers task flow authorization dependencies in the service container.</summary>
     public static IServiceCollection AddTaskFlowAuthorization(this IServiceCollection services)
@@ -26,14 +24,14 @@ public static class AuthorizationPolicies
             .SetDefaultPolicy(authenticatedUserPolicy)
             .AddPolicy(GlobalAdmin, policy =>
                 policy.RequireRole(AppConstants.ROLE_GLOBAL_ADMIN))
-            .AddPolicy(FlowEngineAdmin, policy =>
+            .AddPolicy(FlowEngineAdminApiExtensions.AdminPolicy, policy =>
                 policy.RequireRole(AppConstants.ROLE_GLOBAL_ADMIN))
-            .AddPolicy(FlowEnginePlatform, policy =>
+            .AddPolicy(FlowEngineAdminApiExtensions.PlatformPolicy, policy =>
                 policy.RequireRole(AppConstants.ROLE_GLOBAL_ADMIN))
-            .AddPolicy(FlowEngineHumanTask, policy =>
+            .AddPolicy(FlowEngineAdminApiExtensions.HumanTaskPolicy, policy =>
                 policy.RequireAssertion(context =>
                     context.User.IsInRole(AppConstants.ROLE_GLOBAL_ADMIN)
-                    || context.User.IsInRole("TenantAdmin")
+                    || context.User.IsInRole(AppConstants.ROLE_TENANT_ADMIN)
                     || context.User.IsInRole("TenantMember")))
             .AddPolicy(TenantMatch, policy =>
                 policy.RequireAuthenticatedUser()
@@ -45,7 +43,7 @@ public static class AuthorizationPolicies
 
                           // TenantMember or TenantAdmin required, plus tenant_id claim must be present
                           var hasTenantRole = context.User.IsInRole("TenantMember")
-                                          || context.User.IsInRole("TenantAdmin");
+                                          || context.User.IsInRole(AppConstants.ROLE_TENANT_ADMIN);
                           var hasTenantClaim = context.User.HasClaim(c => c.Type == "tenant_id");
                           return hasTenantRole && hasTenantClaim;
                       }))
@@ -53,12 +51,12 @@ public static class AuthorizationPolicies
                 policy.RequireAuthenticatedUser()
                       .RequireAssertion(context =>
                           context.User.IsInRole(AppConstants.ROLE_GLOBAL_ADMIN)
-                          || context.User.IsInRole("TenantAdmin")))
+                          || context.User.IsInRole(AppConstants.ROLE_TENANT_ADMIN)))
             .AddPolicy(StatusTransition, policy =>
                 policy.RequireAuthenticatedUser()
                       .RequireAssertion(context =>
                           context.User.IsInRole(AppConstants.ROLE_GLOBAL_ADMIN)
-                          || context.User.IsInRole("TenantAdmin")
+                          || context.User.IsInRole(AppConstants.ROLE_TENANT_ADMIN)
                           || context.User.IsInRole("TenantMember")));
 
         return services;

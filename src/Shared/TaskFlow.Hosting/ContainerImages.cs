@@ -15,7 +15,7 @@ public static class ContainerImages
 
     public const string ServiceBusSqlServerRepository = "mssql/server";
     // MCR publishes CU28-GDR1 as a linux/amd64 manifest. Replace this digest when MCR adds arm64.
-    public const string ServiceBusSqlServerTag = "2022-CU28-GDR1-ubuntu-22.04@sha256:f30bcdd9ede0bc9edcea5423ce88a9aa1d67dd9ff91d0fd69b137a902b27acbb";
+    public const string ServiceBusSqlServerTag = "2022-CU28-GDR1-ubuntu-22.04@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff";
     public const string ServiceBusSqlServer = $"{MicrosoftContainerRegistry}/{ServiceBusSqlServerRepository}:{ServiceBusSqlServerTag}";
 
     public const string AzuriteRepository = "azure-storage/azurite";

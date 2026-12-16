@@ -29,7 +29,12 @@ public static partial class RegisterServices
     /// </summary>
     private static void AddTableStorageServices(IServiceCollection services, IConfiguration config)
     {
+        // Core Tools exports local.settings.json Values as top-level settings, so a standalone Functions run
+        // supplies "TableStorage1" there. It must not use a ConnectionStrings entry: Core Tools sets
+        // "ConnectionStrings:TableStorage1" without seeing Aspire's "ConnectionStrings__TableStorage1", and the
+        // worker then reads whichever of the two it enumerates last.
         var connection = config.ResolveConnection(
+            "TableStorage1",
             "TableStorage1",
             "Values:TableStorage1",
             "Aspire:Azure:Data:Tables:TableStorage1:ConnectionString");

@@ -1,3 +1,4 @@
+using EF.FlowEngine.AdminApi;
 using EF.Auth.Fixed;
 using TaskFlow.Application.Contracts;
 
@@ -15,7 +16,16 @@ public static class AuthConfiguration
     /// </summary>
     public static IServiceCollection AddTaskFlowAuth(this IServiceCollection services, IConfiguration config)
     {
-        _ = AuthModeResolver.Resolve(config[AuthModeResolver.ConfigKey]);
+        var configuredMode = config[AuthModeResolver.ConfigKey];
+        _ = AuthModeResolver.Resolve(configuredMode);
+
+        // Keep a blank override tenant-scoped even though it selects the default Scaffold identity.
+        var globalScaffoldOperator = configuredMode is null || !string.IsNullOrWhiteSpace(configuredMode);
+        services.Configure<FlowEngineTenantPolicyOptions>(options =>
+        {
+            options.TenantClaimType = globalScaffoldOperator ? "flowengine_tenant_id" : "tenant_id";
+            options.RequireTenant = !globalScaffoldOperator;
+        });
 
         services.AddAuthentication(ScaffoldPrincipal.SchemeName)
             .AddFixedPrincipal(ScaffoldPrincipal.SchemeName, ConfigureScaffoldPrincipal);

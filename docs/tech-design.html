@@ -468,7 +468,7 @@
 <p>All four contexts (Trxn, Query, FlowEngine, Scheduler) and the four <code>DatabaseMigrator</code> design-time factories call this same extension; no other file checks the provider. <code>TaskFlowDbContextQuery</code> keeps its own connection string on both providers (D-027): SQL Server appends <code>ApplicationIntent=ReadOnly</code> for the Hyperscale HA secondary, PostgreSQL points it at the Flexible Server read replica.</p>
 <p><strong>UTC normalization</strong> (D-024): <code>EF.Data</code> <code>RegisterUtcTemporalConversions()</code> is called once in <code>TaskFlowDbContextBase.ConfigureConventions</code> and registers <code>UtcDateTimeOffsetConverter</code>/<code>UtcDateTimeConverter</code> for every <code>DateTimeOffset</code>/<code>DateTime</code> property (an <code>Unspecified</code> <code>DateTime</code> is taken as UTC) - required because Npgsql&#39;s <code>timestamptz</code> rejects a non-zero offset on write.</p>
 <p><strong>Column encryption and blind index</strong> (D-023, supersedes D-019 Always Encrypted): <code>Infrastructure.Data/Encryption/</code> holds a provider-neutral <code>IColumnEncryptor</code> (<code>AesGcmColumnEncryptor</code>: AES-256-GCM, <code>nonce(12) || ciphertext || tag(16)</code>) plus <code>BlindIndex</code> (HMAC-SHA256 into a shadow column, indexed, for equality search on an otherwise-randomized encrypted column) and a <code>ColumnEncryptionOptionsExtension</code> wired through <code>UseColumnEncryption</code>/<code>AddColumnEncryption(config, "Database:Encryption")</code>. Config keys: <code>Database:Encryption:{Enabled, LocalKeyBase64, BlindIndexKeyBase64, KeyVaultKeyUrl, WrappedDekBase64}</code>. SQL Server Always Encrypted (D-019) is kept only as a documented alternative in a code comment at the converter registration (<code>Configurations/TaskItemConfiguration.cs</code>) - it is not implemented, because it has no PostgreSQL equivalent.</p>
-<p><strong>Migrations</strong> (D-025): exactly one initial migration per (context x provider) - six in total, and a schema change regenerates the context's initial migration instead of adding one - lives in two migration assemblies, <code>TaskFlow.Infrastructure.Data.Migrations.SqlServer</code> and <code>...Migrations.PostgreSql</code>, each with <code>Migrations/{TaskFlow,FlowEngine,Scheduler}/</code>. <code>TaskFlow.DatabaseMigrator</code>&#39;s design-time factories resolve the provider the same way as runtime and apply targets in order Trxn -&gt; FlowEngine -&gt; Scheduler, each keeping its own migration history table even when local Aspire maps all three onto one database.</p>
+<p><strong>Migrations</strong> (D-025): an initial migration per (context x provider), with an additive FlowEngine migration for revision history and terminal task cleanup receipts, lives in two migration assemblies, <code>TaskFlow.Infrastructure.Data.Migrations.SqlServer</code> and <code>...Migrations.PostgreSql</code>, each with <code>Migrations/{TaskFlow,FlowEngine,Scheduler}/</code>. <code>TaskFlow.DatabaseMigrator</code>&#39;s design-time factories resolve the provider the same way as runtime and apply targets in order Trxn -&gt; FlowEngine -&gt; Scheduler, each keeping its own migration history table even when local Aspire maps all three onto one database.</p>
 <p><strong>Provider-matrixed tests</strong>: <code>TASKFLOW_LANE=Azure|NonAzure</code> selects the container-backed test topology. <code>Test.Support/Hosting/TestDatabaseContainer.cs</code> wraps either SQL Server 2025 or PostgreSQL (<code>pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782</code>) behind one facade, consumed by <code>Test.Integration/Infrastructure/DbContainerFixture.cs</code> and <code>Test.E2E/DbApiFactory.cs</code>. Manual CI and local acceptance run the same assemblies against each selected lane rather than parameterizing individual test cases.</p>
 <p><strong>Read-model and audit-sink arms</strong> (D-038, D-039, D-060): Azure selects Cosmos and Azure Table. NonAzure defaults the read model to <code>PostgreSqlJsonb</code> and audit to <code>Relational</code>; <code>MongoDb</code> is the explicit NonAzure read-model alternative. The PostgreSQL read model is a <code>TaskView</code> table in the <code>taskflow</code> schema, PK <code>(TenantId, Id)</code>, index <code>(TenantId, LastModifiedUtc desc, Id desc)</code>, with its serialized body mapped to native <code>jsonb</code>. The MongoDB adapter stores the same projection contract and provisions tenant-first query indexes before consumers start. Counters patch atomically; paging uses an opaque, tenant-bound, schema-versioned keyset continuation token so <code>TaskViewEndpoints</code> never sees provider-specific cursor shape. The relational audit sink is keyed <code>(TenantId, RecordedUtc, Id)</code> with retention via <code>ExecuteDeleteBatchedAsync</code>. Neither relational arm is an <code>ITenantEntity</code> - tenant id is passed explicitly, matching the Cosmos partition-key boundary.</p>
 <p><strong>pgvector semantic search</strong> (D-040): <code>Search:Provider = AzureAiSearch | PgVector | Sql</code> (env <code>TASKFLOW_SEARCH_PROVIDER</code>) adds a Postgres-native similarity-search arm. <code>PgVector</code> requires the NonAzure PostgreSQL lane and fails startup immediately otherwise; it also fails startup if <code>Search:PgVector:Dimensions</code> is configured to anything other than the fixed <code>1536</code>-dimension model the embedding consumer writes. <code>TaskItemEmbedding</code> (<code>TenantId, TaskItemId, Embedding vector(1536), ModelId, UpdatedUtc</code>) with an HNSW cosine index is mapped in <code>OnModelCreating</code> only when the active provider is Npgsql - the one provider-forced branch this refactor added (D-030) - and its migration lives only in the PostgreSql migration assembly. <code>TaskItemContentChangedEvent</code> drives a dedicated embedding consumer over its own RabbitMQ queue when PgVector is selected. Both lanes default search to <code>Sql</code>; <code>AzureAiSearch</code> is an Azure opt-in and <code>PgVector</code> is a NonAzure opt-in.</p>
@@ -965,7 +965,7 @@ TASKFLOW_LANE=Azure dotnet run --project src/Host/Aspire/AppHost/AppHost.csproj
 <td>Per-key breaker state (closed / half-open / open)</td>
 </tr>
 </tbody></table>
-<p>The dashboard talks to the API over HTTPS via the gateway (<code>/api/flowengine/admin/*</code>). Page routes are contributed by the <code>EF.FlowEngine.Dashboard</code> assembly through <code>Routes.razor</code>&#39;s <code>AdditionalAssemblies</code>.</p>
+<p>The dashboard talks to the API over HTTPS via the gateway (<code>/api/flowengine/admin/*</code>). TaskFlow registers the package workflow pages with the router and Razor component endpoints, and hosts the instance, human-task, and circuit-breaker views. The Dashboard evaluates Admin, Platform, and HumanTask policies against a verified user ticket. The login-free reference host presents a sign-in message. A host that enables Dashboard operations supplies sign-in, trusted policy grants, and delegated Admin API credentials for writes and user-scoped operations. Workflow edits and status changes use exact definition versions and revision preconditions. A stale operation returns HTTP 409. Saving, creating or publishing a definition that contains scripted content (a <code>compute</code> node, an edge <code>when</code> expression, a <code>correlationKeyExpression</code> or a <code>workflowIdExpression</code>) also needs the Admin grant and otherwise returns HTTP 403. TaskFlow maps Admin and Platform to the same GlobalAdmin role, so its callers hold both.</p>
 <hr>
 <h2 id="11-audit-strategy">11. Audit Strategy</h2>
 <h3 id="111-overview">11.1 Overview</h3>
@@ -1961,7 +1961,7 @@ dotnet run --project src/Host/Aspire/AppHost
 </thead>
 <tbody><tr>
 <td><code>/api/flowengine/admin/workflows</code></td>
-<td>List, get, save, copy, publish, unpublish, and delete eligible workflow definitions</td>
+<td>Read a catalog page at <code>/workflows/catalog/page</code>, get an exact version at <code>/workflows/by-key/definition</code>, and save, copy, publish, unpublish or delete eligible definitions.</td>
 </tr>
 <tr>
 <td><code>/api/flowengine/admin/instances</code></td>
@@ -1976,7 +1976,7 @@ dotnet run --project src/Host/Aspire/AppHost
 <td>Inspect breaker state per key; manual reset</td>
 </tr>
 </tbody></table>
-<p>The Blazor Dashboard calls the API through the gateway. The reference app uses the fixed Scaffold principal described in the <a href="../infra/README.md#authentication-posture">deployment authentication posture</a>. <code>AddFlowEngineAdminPolicies()</code> registers the policy names used by the package&#39;s endpoint metadata.</p>
+<p>The API maps FlowEngine permissions to TaskFlow roles through <code>AddTaskFlowAuthorization</code> and registers the package endpoints through <code>AddFlowEngineAdminApi</code>. The reference API uses the fixed Scaffold identity in the <a href="../infra/README.md#authentication-posture">deployment authentication posture</a>. The Blazor host evaluates the FlowEngine policies for the authenticated Dashboard user and calls the API through the gateway. Development and Testing hosts expose <code>GET /api/flowengine/admin/antiforgery</code> for local API exercises. Send the returned cookie and named header with Admin API writes. A deployed cookie-authenticated application issues its request token through its signed-in UI.</p>
 <h3 id="148-operational-notes">14.8 Operational Notes</h3>
 <ul>
 <li><strong>First-instance-start gotcha.</strong> Workflow JSON connector references are validated when an instance starts. The <code>ai-agent</code> connector is always registered through <code>IChatClient</code>, but schema-constrained output only succeeds with a real model. The <code>Test.Integration.FlowEngine</code> suite validates definition shape but cannot validate live connector behavior - that requires a live AppHost. Confirm via the demo verification checklist in Section 14.9.</li>
@@ -1993,27 +1993,12 @@ dotnet run --project src/Host/Aspire/AppHost
 GW=&quot;https://localhost:&lt;gateway-port&gt;&quot;
 
 # 1. List the four seeded workflow definitions and their statuses
-curl -fskS &quot;$GW/api/flowengine/admin/workflows&quot; | jq &#39;.[] | { id, version, status }&#39;
+curl -fskS &quot;$GW/api/flowengine/admin/workflows/catalog/page&quot; | jq &#39;.items[] | { id, version, status }&#39;
 
 # 2. Verify the instance list is reachable
 curl -fskS &quot;$GW/api/flowengine/admin/instances?Status=Running&quot; | jq -e &#39;.items | length&#39;
 
-# 3. Start a manual triage run
-curl -fskS -X POST &quot;$GW/api/flowengine/admin/instances/start&quot; -H &quot;Content-Type: application/json&quot; -d &#39;{
-  &quot;workflowId&quot;: &quot;ai-task-triage&quot;,
-  &quot;params&quot;: {
-    &quot;tenantId&quot;:    &quot;11111111-1111-1111-1111-111111111111&quot;,
-    &quot;taskId&quot;:      &quot;22222222-2222-2222-2222-222222222222&quot;,
-    &quot;description&quot;: &quot;Sample triage task for the demo run&quot;
-  },
-  &quot;tenantId&quot;: &quot;11111111-1111-1111-1111-111111111111&quot;
-}&#39; | jq
-
-# 4. Inspect instance state
-INSTANCE_ID=&quot;&lt;paste from step 3&gt;&quot;
-curl -fskS &quot;$GW/api/flowengine/admin/instances/$INSTANCE_ID&quot; | jq &#39;{ status, history }&#39;
-</code></pre>
-<p>Browser verification requires the Blazor host to map pages for the Dashboard components.</p>
+</code></pre><p>To start a triage run in the browser, sign in to a configured Blazor host with the Admin grant and a delegated Admin API credential. Open <code>/workflows/run</code> and select <code>ai-task-triage</code>. Supply the tenant and task IDs and a description. Use <code>/instances</code> to inspect the run.</p>
 <p><strong>Without a real model wired</strong>, the no-op <code>IChatClient</code> response is not schema-valid for <code>n-classify</code>, so the instance lands at <code>n-faulted</code> immediately. That is the expected no-AI scaffold posture and matches the reference app&#39;s no-op stub pattern.</p>
 <p>D4/D5/D6/D9 exercise write or enqueue paths. Local scaffold auth supplies a predictable development tenant and admin/member roles, but persistent side-effect verification in production should use a real authenticated tenant context so the tenant-boundary validator and audit path are exercised.</p>
 <hr>

@@ -8,16 +8,20 @@ using TaskFlow.Infrastructure.Data.Provider;
 namespace Test.Architecture;
 
 /// <summary>
-/// D-025: TaskFlow is the baseline new apps start from, so it never carries migration history. Every DbContext has
-/// exactly one initial migration per provider, and a schema change regenerates that migration instead of adding one.
+/// D-025: each provider starts with an initial migration per context. The FlowEngine
+/// revision migration preserves existing workflow and execution data.
 /// Pure-unit tier: reflection over the two provider migration assemblies.
 /// </summary>
 [TestClass]
 [TestCategory("Architecture")]
 public class MigrationBaselineArchitectureTests : BaseTest
 {
-    private static readonly Type[] Contexts =
-        [typeof(TaskFlowDbContextTrxn), typeof(TaskFlowFlowEngineDbContext), typeof(TaskFlowSchedulerDbContext)];
+    private static readonly (Type Context, string[] Expected)[] MigrationChains =
+    [
+        (typeof(TaskFlowDbContextTrxn), ["InitialCreate"]),
+        (typeof(TaskFlowSchedulerDbContext), ["InitialScheduler"]),
+        (typeof(TaskFlowFlowEngineDbContext), ["InitialFlowEngine", "AddFlowEngineRevisionHistory"]),
+    ];
 
     /// <summary>The provider migration assemblies, one per <see cref="TaskFlowDbProvider"/>.</summary>
     public static IEnumerable<object[]> MigrationAssemblies() =>
@@ -26,10 +30,10 @@ public class MigrationBaselineArchitectureTests : BaseTest
         [TaskFlowDbProviderSelector.PostgreSqlMigrationsAssembly],
     ];
 
-    /// <summary>Each context has exactly one migration in each provider assembly.</summary>
+    /// <summary>Each context has the expected migration chain in each provider assembly.</summary>
     [TestMethod]
     [DynamicData(nameof(MigrationAssemblies))]
-    public void Given_ProviderMigrationAssembly_When_MigrationsCounted_Then_EachContextHasExactlyOne(string assemblyName)
+    public void ProviderMigrationAssembly_ContainsTheExpectedMigrationChains(string assemblyName)
     {
         var migrations = Assembly.Load(assemblyName).GetTypes()
             .Where(t => typeof(Migration).IsAssignableFrom(t) && !t.IsAbstract)
@@ -38,15 +42,15 @@ public class MigrationBaselineArchitectureTests : BaseTest
 
         Assert.IsFalse(migrations.Any(m => m.Context is null),
             $"{assemblyName}: every migration must name its DbContext ({string.Join(", ", migrations.Where(m => m.Context is null).Select(m => m.Type.Name))}).");
-        foreach (var context in Contexts)
+        foreach (var (context, expected) in MigrationChains)
         {
-            var names = migrations.Where(m => m.Context == context).Select(m => m.Type.Name).ToList();
-            Assert.HasCount(1, names,
-                $"{assemblyName}: {context.Name} must have exactly one initial migration; regenerate it instead of adding one ({string.Join(", ", names)}).");
+            var names = migrations.Where(m => m.Context == context)
+                .Select(m => m.Type.GetCustomAttribute<MigrationAttribute>()!.Id)
+                .Order(StringComparer.Ordinal)
+                .Select(id => id[(id.IndexOf('_', StringComparison.Ordinal) + 1)..]).ToArray();
+            CollectionAssert.AreEqual(expected, names, $"{assemblyName}: {context.Name}");
         }
-
-        Assert.AreEqual("InitialCreate", migrations.Single(m => m.Context == typeof(TaskFlowDbContextTrxn)).Type.Name);
-        Assert.IsTrue(migrations.All(m => Contexts.Contains(m.Context)),
-            $"{assemblyName}: a migration targets a context this rule does not know; add the context to {nameof(Contexts)}.");
+        Assert.IsTrue(migrations.All(m => MigrationChains.Any(chain => chain.Context == m.Context)),
+            $"{assemblyName}: a migration targets a context this rule does not know; add the context to {nameof(MigrationChains)}.");
     }
 }
