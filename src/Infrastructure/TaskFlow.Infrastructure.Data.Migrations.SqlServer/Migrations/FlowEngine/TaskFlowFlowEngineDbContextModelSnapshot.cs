@@ -18,7 +18,7 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("flowengine")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -338,6 +338,49 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                     b.ToTable("HumanTasks", "flowengine");
                 });
 
+            modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineTerminalTaskCleanupRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("InstanceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long>("ObservedVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("ReplayId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FlowEngineTerminalTaskCleanupReceipts", "flowengine");
+                });
+
+            modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRevisionRow", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(65)
+                        .HasColumnType("nvarchar(65)");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("FlowEngineWorkflowRevisions", "flowengine");
+                });
+
             modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRow", b =>
                 {
                     b.Property<string>("CompositeKey")
@@ -349,6 +392,7 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<long>("Revision")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
                     b.Property<int>("Status")
@@ -360,6 +404,10 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                         .HasColumnType("nvarchar(128)");
 
                     b.HasKey("CompositeKey");
+
+                    b.HasIndex("Status", "CompositeKey");
+
+                    b.HasIndex("WorkflowId", "Status");
 
                     b.ToTable("Workflows", "flowengine");
                 });

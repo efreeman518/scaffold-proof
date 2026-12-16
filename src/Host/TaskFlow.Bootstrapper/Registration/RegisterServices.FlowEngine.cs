@@ -3,7 +3,6 @@ using EF.Auth.Relay;
 using EF.Auth.Tokens;
 using EF.FlowEngine;
 using EF.FlowEngine.Abstractions;
-using EF.FlowEngine.AdminApi;
 using EF.FlowEngine.Clients;
 using EF.FlowEngine.Clients.AI;
 using EF.FlowEngine.Clients.Http;
@@ -35,7 +34,7 @@ public static partial class RegisterServices
     // The Dashboard + Designer live in TaskFlow.Blazor and call into MapFlowEngineAdmin via the gateway.
     /// <summary>
     /// Wires FlowEngine runtime state, locks, registry, human tasks, outbox, circuit breaker,
-    /// connector clients, JSON workflow seeding, and admin policies. It is registered after AI
+    /// connector clients, and JSON workflow seeding. It is registered after AI
     /// services so agent connectors can resolve the Aspire-wired chat client.
     /// </summary>
     private static void AddFlowEngineServices(IServiceCollection services, IConfiguration config)
@@ -71,19 +70,6 @@ public static partial class RegisterServices
 
         AddTaskFlowConnectorClients(fe, services, config);
         AddWorkflowJsonSeeding(fe);
-
-        services.AddFlowEngineAdminPolicies();
-        services.AddFlowEngineAdminTenantPolicy(options =>
-        {
-            if (string.Equals(config["AuthMode"] ?? "Scaffold", "Scaffold", StringComparison.OrdinalIgnoreCase))
-            {
-                options.TenantClaimType = "flowengine_tenant_id";
-                options.RequireTenant = false;
-                return;
-            }
-
-            options.TenantClaimType = "tenant_id";
-        });
     }
 
     /// <summary>
