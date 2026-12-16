@@ -53,6 +53,32 @@ public sealed class FlowEngineRevisionEndpointTests
     }
 
     [TestMethod]
+    public async Task ScriptedDefinitionPublish_IsAllowedForTheAdminMappedPrincipal()
+    {
+        // EF.FlowEngine requires the Admin grant to publish scripted content; TaskFlow maps Admin to the role the
+        // scaffold principal holds, so its operators keep publishing compute-node workflows.
+        var registry = new InMemoryWorkflowRegistry();
+        var scripted = WorkflowDefinitionBuilder.Create(WorkflowId, Version).WithStatus(DefinitionStatus.Draft)
+            .WithEntryNode("calc")
+            .AddNode("calc", "compute", new { expression = "1 + 1" }).ThenUnconditional("output").Done()
+            .AddNode("output", "output", new { }).Done().Build();
+        var draft = await registry.CreateAsync(scripted, TestContext.CancellationToken);
+
+        using var apiFactory = new CustomApiFactory();
+        using var api = WithRegistry(apiFactory, registry);
+        using var client = api.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        await FlowEngineAdminTestAuthentication.AddAntiforgeryAsync(client, TestContext.CancellationToken);
+        using var response = await client.PostAsync(
+            $"{RegistryPath}/by-key/definition/actions/publish?workflowId={WorkflowId}&version={Version}&expectedRevisionId={draft.RevisionId}",
+            null,
+            TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+        var published = await registry.GetAsync(WorkflowId, Version, TestContext.CancellationToken);
+        Assert.AreEqual(DefinitionStatus.Active, published?.Status);
+    }
+
+    [TestMethod]
     public async Task AntiforgeryTokenRoute_IsUnavailableInProduction()
     {
         using var apiFactory = new CustomApiFactory();
