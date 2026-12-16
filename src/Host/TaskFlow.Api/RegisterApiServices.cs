@@ -6,6 +6,7 @@ using EF.Common.Exceptions;
 using EF.Data.Contracts;
 using EF.AspNetCore.Versioning;
 using EF.Grpc;
+using EF.FlowEngine.AdminApi;
 using EF.RateLimiting;
 using EF.RateLimiting.Redis;
 using EF.Auth.Relay;
@@ -113,6 +114,7 @@ public static class RegisterApiServices
     private static void AddAuthorization(IServiceCollection services)
     {
         services.AddTaskFlowAuthorization();
+        services.AddFlowEngineAdminApi();
     }
 
     /// <summary>

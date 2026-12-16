@@ -1,5 +1,7 @@
 using EF.AspNetCore.Proxy;
+using EF.FlowEngine.AdminApi;
 using EF.FlowEngine.Dashboard;
+using Microsoft.AspNetCore.Components.Authorization;
 using EF.Http.Resilience;
 using MudBlazor;
 using MudBlazor.Services;
@@ -152,6 +154,10 @@ aiClient.RemoveAllResilienceHandlers();
 // The Dashboard client appends /flowengine/admin to this API base.
 var flowEngineAdminBaseUrl = builder.Configuration["FlowEngine:AdminApiBaseUrl"]
     ?? new Uri(new Uri(gatewayBaseUrl), "/api/").ToString();
+// The login-free reference host has no user scheme. A template that enables the Dashboard
+// supplies a real authentication scheme and a delegated credential for the signed-in user.
+builder.Services.AddFlowEngineAdminPolicies();
+builder.Services.AddScoped<AuthenticationStateProvider, DashboardServerAuthenticationStateProvider>();
 builder.Services.AddFlowEngineDashboard(adminApiBaseUrl: flowEngineAdminBaseUrl);
 
 var app = builder.Build();
@@ -169,9 +175,12 @@ if (!app.Environment.IsDevelopment())
 // ingress in the Azure lane, Caddy in the NonAzure lane, D-036/D-049), so this container only ever serves
 // plain http, same as the Api and Gateway hosts.
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode()
+    .AddAdditionalAssemblies(typeof(DashboardServiceExtensions).Assembly);
 
 app.Run();
