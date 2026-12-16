@@ -95,6 +95,21 @@ internal sealed class FlowEngineWorkflowApiFactory : WebApplicationFactory<Progr
         ConfigureStrictLaneEnvironment();
     }
 
+    public async Task<HttpClient> CreateAdminClientAsync()
+    {
+        var client = CreateClient();
+        try
+        {
+            await FlowEngineAdminTestAuthentication.AddAntiforgeryAsync(client, Services);
+            return client;
+        }
+        catch
+        {
+            client.Dispose();
+            throw;
+        }
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Development so the migration startup tasks actually run (they are gated to Development/Aspire).

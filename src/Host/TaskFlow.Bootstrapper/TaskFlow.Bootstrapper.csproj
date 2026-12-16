@@ -50,7 +50,6 @@
     <PackageReference Include="EF.FlowEngine.Clients.Http" />
     <PackageReference Include="EF.FlowEngine.Clients.AI" />
     <PackageReference Include="EF.FlowEngine.Clients.ServiceBus" />
-    <PackageReference Include="EF.FlowEngine.AdminApi" />
     <PackageReference Include="Aspire.Azure.AI.Inference" />
     <!-- D-042: Microsoft.FeatureManagement; Azure App Configuration comes from EF.Host. -->
     <PackageReference Include="Microsoft.FeatureManagement.AspNetCore" />

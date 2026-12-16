@@ -1,9 +1,11 @@
 extern alias BlazorHost;
 
+using EF.Auth.Fixed;
 using EF.FlowEngine.Abstractions;
-using EF.FlowEngine.Dashboard;
-using EF.FlowEngine.Definition;
+using EF.FlowEngine.AdminApi;
+using EF.FlowEngine.Model;
 using Microsoft.AspNetCore.Mvc.Testing;
+using System.Security.Claims;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,11 +23,31 @@ public sealed class FlowEngineDashboardTests
 
     [TestMethod]
     [TestCategory("Endpoint")]
-    public async Task DefaultDashboardClient_ReadsRegistryFromMappedApiRoute()
+    [DataRow("/workflows/registry")]
+    [DataRow("/workflows/new")]
+    [DataRow("/circuit-breakers")]
+    [DataRow("/human-tasks")]
+    [DataRow("/instances")]
+    [DataRow("/instances/probe")]
+    public async Task DashboardPage_RequiresSignInInScaffoldMode(string path)
+    {
+        using var factory = new WebApplicationFactory<BlazorApp>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(path, TestContext.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        StringAssert.Contains(await response.Content.ReadAsStringAsync(TestContext.CancellationToken),
+            "Sign in to use the workflow dashboard.");
+    }
+
+    [TestMethod]
+    [TestCategory("Endpoint")]
+    public async Task SignedInAdmin_ReadsRegistryFromMappedApiRoute()
     {
         var admin = new Mock<IFlowEngineAdminApi>();
-        admin.Setup(service => service.ListWorkflowsAsync(null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<WorkflowDefinition>());
+        admin.Setup(service => service.GetWorkflowRegistryPageAsync(null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkflowRegistryPageResult { Items = [] });
 
         using var apiFactory = new CustomApiFactory();
         using var api = apiFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
@@ -35,16 +57,48 @@ public sealed class FlowEngineDashboardTests
         }));
         using var blazorFactory = new WebApplicationFactory<BlazorApp>();
         using var blazor = blazorFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            AddDashboardUser(services, FlowEngineAdminApiExtensions.AdminPolicy);
             services.PostConfigureAll<HttpClientFactoryOptions>(options =>
-                options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = api.Server.CreateHandler()))));
-        using var scope = blazor.Services.CreateScope();
-        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
+                options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = api.Server.CreateHandler()));
+        }));
+        var configuration = blazor.Services.GetRequiredService<IConfiguration>();
         Assert.IsNull(configuration["FlowEngine:AdminApiBaseUrl"], "This test exercises the default Dashboard URL.");
-        var client = scope.ServiceProvider.GetRequiredService<IFlowEngineAdminClient>();
+        using var client = blazor.CreateClient();
 
-        var workflows = await client.ListWorkflowsAsync(ct: TestContext.CancellationToken);
+        using var response = await client.GetAsync("/workflows/registry", TestContext.CancellationToken);
 
-        Assert.IsEmpty(workflows);
-        admin.Verify(service => service.ListWorkflowsAsync(null, It.IsAny<CancellationToken>()), Times.Once);
+        response.EnsureSuccessStatusCode();
+        admin.Verify(service => service.GetWorkflowRegistryPageAsync(null, null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    [TestCategory("Endpoint")]
+    [DataRow("/workflows/new", FlowEngineAdminApiExtensions.AdminPolicy)]
+    [DataRow("/workflows/registry", FlowEngineAdminApiExtensions.PlatformPolicy)]
+    [DataRow("/circuit-breakers", FlowEngineAdminApiExtensions.AdminPolicy)]
+    [DataRow("/human-tasks", FlowEngineAdminApiExtensions.AdminPolicy)]
+    public async Task DashboardPage_RejectsSignedInUserWithoutTheRequiredPolicy(string path, string grantedPolicy)
+    {
+        using var factory = new WebApplicationFactory<BlazorApp>();
+        using var blazor = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            AddDashboardUser(services, grantedPolicy)));
+        using var client = blazor.CreateClient();
+
+        using var response = await client.GetAsync(path, TestContext.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        StringAssert.Contains(await response.Content.ReadAsStringAsync(TestContext.CancellationToken),
+            "You do not have permission to view this dashboard page.");
+    }
+
+    private static void AddDashboardUser(IServiceCollection services, string policy)
+    {
+        const string scheme = "DashboardTest";
+        services.AddAuthentication(scheme).AddFixedPrincipal(scheme, options =>
+        {
+            options.AllowedEnvironments = ["Development"];
+            options.Claims = [new FixedClaim(ClaimTypes.NameIdentifier, "dashboard-user"), new FixedClaim("scope", policy)];
+        });
     }
 }

@@ -1,0 +1,13 @@
+@page "/instances/{InstanceId}"
+@using EF.FlowEngine.AdminApi
+@using EF.FlowEngine.Dashboard
+@using EF.FlowEngine.Dashboard.Pages
+
+<DashboardPageAccess Policy="@FlowEngineAdminApiExtensions.AdminPolicy">
+    <InstanceDetail InstanceId="@InstanceId" />
+</DashboardPageAccess>
+
+@code {
+    [Parameter]
+    public string InstanceId { get; set; } = "";
+}

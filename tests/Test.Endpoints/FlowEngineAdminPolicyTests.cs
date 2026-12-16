@@ -50,7 +50,7 @@ public sealed class FlowEngineAdminPolicyTests
 
     [TestMethod]
     [TestCategory("Endpoint")]
-    [DataRow("GET", "/api/flowengine/admin/workflows")]
+    [DataRow("GET", "/api/flowengine/admin/workflows/catalog/page")]
     [DataRow("PUT", "/api/flowengine/admin/workflows")]
     [DataRow("GET", "/api/flowengine/admin/circuit-breakers/test-breaker")]
     public async Task AdminRoutes_RejectAuthenticatedTenantMembers(string method, string path)

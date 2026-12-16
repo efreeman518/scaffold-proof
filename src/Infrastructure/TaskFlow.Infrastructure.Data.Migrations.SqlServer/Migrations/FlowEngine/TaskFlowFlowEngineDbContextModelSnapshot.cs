@@ -16,14 +16,14 @@ partial class TaskFlowFlowEngineDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205232113_InitialFlowEngine";
+    public override string LastMigrationId => "20261215234951_AddFlowEngineRevisionHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("flowengine")
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -347,6 +347,49 @@ partial class TaskFlowFlowEngineDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("HumanTasks", "flowengine");
             });
 
+        modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineTerminalTaskCleanupRow", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(64)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("InstanceId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<long>("ObservedVersion")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid?>("ReplayId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("TenantId")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.HasKey("Id");
+
+                b.ToTable("FlowEngineTerminalTaskCleanupReceipts", "flowengine");
+            });
+
+        modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRevisionRow", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(65)
+                    .HasColumnType("nvarchar(65)");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("Key");
+
+                b.ToTable("FlowEngineWorkflowRevisions", "flowengine");
+            });
+
         modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRow", b =>
             {
                 b.Property<string>("CompositeKey")
@@ -358,6 +401,7 @@ partial class TaskFlowFlowEngineDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(max)");
 
                 b.Property<long>("Revision")
+                    .IsConcurrencyToken()
                     .HasColumnType("bigint");
 
                 b.Property<int>("Status")
@@ -369,6 +413,10 @@ partial class TaskFlowFlowEngineDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(128)");
 
                 b.HasKey("CompositeKey");
+
+                b.HasIndex("Status", "CompositeKey");
+
+                b.HasIndex("WorkflowId", "Status");
 
                 b.ToTable("Workflows", "flowengine");
             });
