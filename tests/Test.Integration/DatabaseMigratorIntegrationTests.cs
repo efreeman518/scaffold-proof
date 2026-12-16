@@ -63,7 +63,7 @@ public sealed class DatabaseMigratorIntegrationTests
 
     [TestMethod]
     [Timeout(120000, CooperativeCancellation = true)]
-    public async Task FlowEngineUpgrade_RetainsTheDefinitionForAnExistingExecution()
+    public async Task FlowEngineUpgrade_RegistryRetainsThePreUpgradeRevision()
     {
         var ct = TestContext.CancellationToken;
         var connectionString = await DbContainerFixture.CreateEmptyDatabaseConnectionStringAsync("FlowEngineRevisionUpgrade", ct);

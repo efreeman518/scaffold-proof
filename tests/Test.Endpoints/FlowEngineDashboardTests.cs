@@ -96,6 +96,37 @@ public sealed class FlowEngineDashboardTests
             "You do not have permission to view this dashboard page.");
     }
 
+    [TestMethod]
+    [TestCategory("Endpoint")]
+    [DataRow("/circuit-breakers", FlowEngineAdminApiExtensions.PlatformPolicy)]
+    [DataRow("/human-tasks", FlowEngineAdminApiExtensions.HumanTaskPolicy)]
+    [DataRow("/instances", FlowEngineAdminApiExtensions.AdminPolicy)]
+    [DataRow("/instances/probe", FlowEngineAdminApiExtensions.AdminPolicy)]
+    public async Task TaskFlowDashboardPage_RendersForTheRequiredPolicy(string path, string grantedPolicy)
+    {
+        // The rejection rows grant one other policy each; this pins the policy each TaskFlow-hosted page requires.
+        using var apiFactory = new CustomApiFactory();
+        using var api = apiFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IFlowEngineAdminApi>();
+            services.AddSingleton(new Mock<IFlowEngineAdminApi> { DefaultValue = DefaultValue.Mock }.Object);
+        }));
+        using var factory = new WebApplicationFactory<BlazorApp>();
+        using var blazor = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            AddDashboardUser(services, grantedPolicy);
+            services.PostConfigureAll<HttpClientFactoryOptions>(options =>
+                options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = api.Server.CreateHandler()));
+        }));
+        using var client = blazor.CreateClient();
+
+        using var response = await client.GetAsync(path, TestContext.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.DoesNotContain("You do not have permission to view this dashboard page.",
+            await response.Content.ReadAsStringAsync(TestContext.CancellationToken));
+    }
+
     private static void AddDashboardUser(IServiceCollection services, string policy)
     {
         const string scheme = "DashboardTest";
