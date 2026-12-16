@@ -1,9 +1,12 @@
 using System.Net;
 using System.Security.Claims;
 using EF.Auth.Fixed;
+using EF.FlowEngine.AdminApi;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using TaskFlow.Application.Contracts;
 
 namespace Test.Endpoints;
@@ -68,6 +71,21 @@ public sealed class FlowEngineAdminPolicyTests
         using var response = await client.SendAsync(request, TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, Why);
+    }
+
+    [TestMethod]
+    [TestCategory("Endpoint")]
+    [DataRow("Scaffold", false)]
+    [DataRow(" ", true)]
+    public void FlowEngineScaffoldTenantPolicy_PreservesTheConfiguredScope(string mode, bool requireTenant)
+    {
+        using var factory = new CustomApiFactory();
+        using var api = factory.WithWebHostBuilder(builder => builder.UseSetting(AuthModeResolver.ConfigKey, mode));
+
+        var options = api.Services.GetRequiredService<IOptions<FlowEngineTenantPolicyOptions>>().Value;
+
+        Assert.AreEqual(requireTenant, options.RequireTenant);
+        Assert.AreEqual(requireTenant ? "tenant_id" : "flowengine_tenant_id", options.TenantClaimType);
     }
 
     private static ClaimsPrincipal Principal(string role, params Claim[] extra) =>
