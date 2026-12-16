@@ -123,13 +123,16 @@ public static class WebApplicationBuilderExtensions
         // EF.AspNetCore's group-name predicate; the published v1 contract is the domain API, not the
         // admin surface.
         app.MapFlowEngineAdmin(prefix: "/api/flowengine/admin");
-        app.MapGet("/api/flowengine/admin/antiforgery", (HttpContext context, IAntiforgery antiforgery) =>
+        if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
         {
-            var tokens = antiforgery.GetAndStoreTokens(context);
-            return Results.Ok(new { tokens.HeaderName, tokens.RequestToken });
-        })
-            .RequireAuthorization()
-            .ExcludeFromDescription();
+            app.MapGet("/api/flowengine/admin/antiforgery", (HttpContext context, IAntiforgery antiforgery) =>
+            {
+                var tokens = antiforgery.GetAndStoreTokens(context);
+                return Results.Ok(new { tokens.HeaderName, tokens.RequestToken });
+            })
+                .RequireAuthorization()
+                .ExcludeFromDescription();
+        }
 
         return app;
     }
