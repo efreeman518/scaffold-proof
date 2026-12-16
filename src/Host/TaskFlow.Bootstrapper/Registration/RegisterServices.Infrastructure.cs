@@ -29,12 +29,10 @@ public static partial class RegisterServices
     /// </summary>
     private static void AddTableStorageServices(IServiceCollection services, IConfiguration config)
     {
-        // Aspire supplies the Functions worker with the table connection as a top-level setting.
         var connection = config.ResolveConnection(
             "TableStorage1",
-            "TableStorage1",
-            "Aspire:Azure:Data:Tables:TableStorage1:ConnectionString",
-            "Values:TableStorage1");
+            "Values:TableStorage1",
+            "Aspire:Azure:Data:Tables:TableStorage1:ConnectionString");
         if (string.IsNullOrEmpty(connection))
             throw new InvalidOperationException(
                 $"{AuditProviderConfigKey}=AzureTable requires the TableStorage1 endpoint or connection string.");

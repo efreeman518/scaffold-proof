@@ -104,27 +104,6 @@ public sealed class AzureIdentityEndpointRegistrationTests
     }
 
     [TestMethod]
-    [DataRow("TableStorage1")]
-    [DataRow("Aspire:Azure:Data:Tables:TableStorage1:ConnectionString")]
-    public void FunctionsAuditTable_PrefersAspireEmulatorToStandaloneDefault(string aspireKey)
-    {
-        var configuration = BuildAzureConfiguration();
-        configuration["ConnectionStrings:TableStorage1"] = null;
-        configuration["Values:TableStorage1"] = "UseDevelopmentStorage=true";
-        configuration[aspireKey] = "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
-            + "AccountKey=AA==;TableEndpoint=http://127.0.0.1:52222/devstoreaccount1;";
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.RegisterInfrastructureServices(configuration);
-
-        using var provider = services.BuildServiceProvider();
-        var table = provider.GetRequiredService<IAzureClientFactory<TableServiceClient>>()
-            .CreateClient("TaskFlowTableClient");
-
-        Assert.AreEqual(52222, table.Uri.Port);
-    }
-
-    [TestMethod]
     public void FunctionsBlobIdentityPrefix_RegistersManagedIdentityObjectStorageClient()
     {
         var configuration = BuildAzureConfiguration("BlobStorage1:blobServiceUri");
