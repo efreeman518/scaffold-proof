@@ -104,6 +104,42 @@ public sealed class AzureIdentityEndpointRegistrationTests
     }
 
     [TestMethod]
+    [DataRow(true, 52222)]
+    [DataRow(false, 10002)]
+    public void FunctionsAuditTable_PrefersConnectionStringToLocalSettingsValue(bool aspireSupplied, int expectedPort)
+    {
+        var configuration = BuildAzureConfiguration();
+        configuration["ConnectionStrings:TableStorage1"] = aspireSupplied
+            ? "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=AA==;"
+                + "TableEndpoint=http://127.0.0.1:52222/devstoreaccount1;"
+            : null;
+        configuration["TableStorage1"] = "UseDevelopmentStorage=true";
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.RegisterInfrastructureServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        var table = provider.GetRequiredService<IAzureClientFactory<TableServiceClient>>()
+            .CreateClient("TaskFlowTableClient");
+
+        Assert.AreEqual(expectedPort, table.Uri.Port);
+    }
+
+    [TestMethod]
+    public void FunctionsLocalSettings_DeclareNoConnectionStrings()
+    {
+        // Core Tools sets "ConnectionStrings:{name}" from this file unless that exact variable exists, so it would
+        // sit beside Aspire's "ConnectionStrings__{name}" and the worker could read the standalone emulator port.
+        using var settings = System.Text.Json.JsonDocument.Parse(
+            File.ReadAllText(RepoRoot.Combine("src", "Host", "TaskFlow.Functions", "local.settings.json")));
+
+        Assert.IsFalse(settings.RootElement.TryGetProperty("ConnectionStrings", out _));
+        Assert.AreEqual(
+            "UseDevelopmentStorage=true",
+            settings.RootElement.GetProperty("Values").GetProperty("TableStorage1").GetString());
+    }
+
+    [TestMethod]
     public void FunctionsBlobIdentityPrefix_RegistersManagedIdentityObjectStorageClient()
     {
         var configuration = BuildAzureConfiguration("BlobStorage1:blobServiceUri");
