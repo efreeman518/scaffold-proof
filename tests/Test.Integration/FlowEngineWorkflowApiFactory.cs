@@ -95,12 +95,12 @@ internal sealed class FlowEngineWorkflowApiFactory : WebApplicationFactory<Progr
         ConfigureStrictLaneEnvironment();
     }
 
-    public async Task<HttpClient> CreateAdminClientAsync()
+    public async Task<HttpClient> CreateAdminClientAsync(CancellationToken ct)
     {
-        var client = CreateClient();
+        var client = CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
         try
         {
-            await FlowEngineAdminTestAuthentication.AddAntiforgeryAsync(client, Services);
+            await FlowEngineAdminTestAuthentication.AddAntiforgeryAsync(client, ct);
             return client;
         }
         catch
