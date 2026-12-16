@@ -115,12 +115,6 @@ public static class RegisterApiServices
     {
         services.AddTaskFlowAuthorization();
         services.AddFlowEngineAdminApi();
-        services.Configure<FlowEngineTenantPolicyOptions>(options =>
-        {
-            // Scaffold presents a global operator for the reference app's Admin API.
-            options.TenantClaimType = "flowengine_tenant_id";
-            options.RequireTenant = false;
-        });
     }
 
     /// <summary>

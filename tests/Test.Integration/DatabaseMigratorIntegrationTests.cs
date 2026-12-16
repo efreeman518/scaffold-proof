@@ -84,10 +84,11 @@ public sealed class DatabaseMigratorIntegrationTests
         await db.SaveChangesAsync(ct);
 
         IExecutionStateStore store = new SqlExecutionStateStore<TaskFlowFlowEngineDbContext>(factory);
+        const string instanceId = "00000000000000000000000000000001";
         var now = DateTimeOffset.UtcNow;
         await store.SaveAsync(new ExecutionInstance
         {
-            InstanceId = "persisted-execution",
+            InstanceId = instanceId,
             WorkflowId = definition.Id,
             WorkflowVersion = definition.Version,
             Status = ExecStatus.Suspended,
@@ -98,7 +99,7 @@ public sealed class DatabaseMigratorIntegrationTests
 
         await db.Database.MigrateAsync(ct);
 
-        var execution = await store.LoadAsync("persisted-execution", ct);
+        var execution = await store.LoadAsync(instanceId, ct);
         Assert.IsNotNull(execution);
         Assert.AreEqual(ExecStatus.Suspended, execution.Status);
         var registry = new SqlWorkflowRegistry<TaskFlowFlowEngineDbContext>(factory);
