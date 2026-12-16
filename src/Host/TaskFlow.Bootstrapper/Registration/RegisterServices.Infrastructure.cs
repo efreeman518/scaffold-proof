@@ -29,8 +29,9 @@ public static partial class RegisterServices
     /// </summary>
     private static void AddTableStorageServices(IServiceCollection services, IConfiguration config)
     {
-        // Aspire assigns Azurite a dynamic port. Prefer it to the standalone Functions default.
+        // Aspire supplies the Functions worker with the table connection as a top-level setting.
         var connection = config.ResolveConnection(
+            "TableStorage1",
             "TableStorage1",
             "Aspire:Azure:Data:Tables:TableStorage1:ConnectionString",
             "Values:TableStorage1");
