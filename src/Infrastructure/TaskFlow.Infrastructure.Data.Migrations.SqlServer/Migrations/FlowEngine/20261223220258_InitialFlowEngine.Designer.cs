@@ -12,8 +12,8 @@ using TaskFlow.Infrastructure.Data;
 namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngine;
 
 [DbContext(typeof(TaskFlowFlowEngineDbContext))]
-[Migration("20261205232113_InitialFlowEngine")]
-partial class _20261205232113_InitialFlowEngine
+[Migration("20261223220258_InitialFlowEngine")]
+partial class _20261223220258_InitialFlowEngine
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -21,7 +21,7 @@ partial class _20261205232113_InitialFlowEngine
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("flowengine")
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -148,8 +148,8 @@ partial class _20261205232113_InitialFlowEngine
                     .HasMaxLength(64)
                     .HasColumnType("nvarchar(64)");
 
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("datetimeoffset");
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("bigint");
 
                 b.Property<string>("Data")
                     .IsRequired()
@@ -157,6 +157,11 @@ partial class _20261205232113_InitialFlowEngine
 
                 b.Property<DateTimeOffset?>("Deadline")
                     .HasColumnType("datetimeoffset");
+
+                b.Property<string>("DueKey")
+                    .HasMaxLength(275)
+                    .HasColumnType("nvarchar(275)")
+                    .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<string>("EventKey")
                     .HasMaxLength(257)
@@ -171,9 +176,6 @@ partial class _20261205232113_InitialFlowEngine
                 b.Property<string>("ParentInstanceId")
                     .HasMaxLength(64)
                     .HasColumnType("nvarchar(64)");
-
-                b.Property<DateTimeOffset>("ResumeAt")
-                    .HasColumnType("datetimeoffset");
 
                 b.Property<string>("StartKey")
                     .HasMaxLength(32)
@@ -192,11 +194,8 @@ partial class _20261205232113_InitialFlowEngine
                     .HasColumnType("nvarchar(129)")
                     .UseCollation("Latin1_General_100_BIN2");
 
-                b.Property<DateTimeOffset?>("TimeoutAt")
-                    .HasColumnType("datetimeoffset");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("datetimeoffset");
+                b.Property<long>("UpdatedAt")
+                    .HasColumnType("bigint");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -216,13 +215,14 @@ partial class _20261205232113_InitialFlowEngine
 
                 b.HasIndex("CorrelationId");
 
+                b.HasIndex("DueKey")
+                    .HasFilter("[DueKey] IS NOT NULL");
+
                 b.HasIndex("ParentInstanceId");
 
                 b.HasIndex("StartKey")
                     .IsUnique()
                     .HasFilter("[StartKey] IS NOT NULL");
-
-                b.HasIndex("WorkflowId");
 
                 b.HasIndex("UpdatedAt", "Id")
                     .IsDescending(true, false);
@@ -231,15 +231,19 @@ partial class _20261205232113_InitialFlowEngine
 
                 b.HasIndex("EventKey", "Status", "Id");
 
-                b.HasIndex("Status", "ResumeAt", "Id");
-
                 b.HasIndex("Status", "UpdatedAt", "Id")
                     .IsDescending(false, true, false);
 
                 b.HasIndex("TenantId", "UpdatedAt", "Id")
                     .IsDescending(false, true, false);
 
+                b.HasIndex("WorkflowId", "UpdatedAt", "Id")
+                    .IsDescending(false, true, false);
+
                 b.HasIndex("TenantId", "Status", "UpdatedAt", "Id")
+                    .IsDescending(false, false, true, false);
+
+                b.HasIndex("TenantId", "WorkflowId", "UpdatedAt", "Id")
                     .IsDescending(false, false, true, false);
 
                 b.HasIndex("TenantKey", "EventKey", "PairKey", "Status");
@@ -297,8 +301,10 @@ partial class _20261205232113_InitialFlowEngine
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
-                b.Property<DateTimeOffset?>("DueAt")
-                    .HasColumnType("datetimeoffset");
+                b.Property<string>("DueKey")
+                    .HasMaxLength(275)
+                    .HasColumnType("nvarchar(275)")
+                    .UseCollation("Latin1_General_100_BIN2");
 
                 b.Property<string>("InstanceId")
                     .IsRequired()
@@ -324,11 +330,11 @@ partial class _20261205232113_InitialFlowEngine
 
                 b.HasKey("Id");
 
-                b.HasIndex("DueAt")
-                    .HasFilter("[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
+                b.HasIndex("DueKey")
+                    .HasFilter("[DueKey] IS NOT NULL");
 
-                b.HasIndex("TenantKey", "DueAt")
-                    .HasFilter("[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
+                b.HasIndex("TenantKey", "DueKey")
+                    .HasFilter("[DueKey] IS NOT NULL");
 
                 b.HasIndex("AssignmentKey", "Status", "CreatedKey");
 
@@ -345,21 +351,70 @@ partial class _20261205232113_InitialFlowEngine
                 b.ToTable("HumanTasks", "flowengine");
             });
 
+        modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineTerminalTaskCleanupRow", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(64)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(64)")
+                    .UseCollation("Latin1_General_100_BIN2");
+
+                b.Property<string>("InstanceId")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<long>("ObservedVersion")
+                    .HasColumnType("bigint");
+
+                b.Property<Guid?>("ReplayId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("TenantId")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.HasKey("Id");
+
+                b.ToTable("FlowEngineTerminalTaskCleanupReceipts", "flowengine");
+            });
+
+        modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRevisionRow", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(33)
+                    .HasColumnType("nvarchar(33)");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("Key");
+
+                b.ToTable("FlowEngineWorkflowRevisions", "flowengine");
+            });
+
         modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRow", b =>
             {
                 b.Property<string>("CompositeKey")
-                    .HasMaxLength(256)
-                    .HasColumnType("nvarchar(256)");
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("Data")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
                 b.Property<long>("Revision")
+                    .IsConcurrencyToken()
                     .HasColumnType("bigint");
 
                 b.Property<int>("Status")
                     .HasColumnType("int");
+
+                b.Property<string>("Version")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("WorkflowId")
                     .IsRequired()
@@ -367,6 +422,10 @@ partial class _20261205232113_InitialFlowEngine
                     .HasColumnType("nvarchar(128)");
 
                 b.HasKey("CompositeKey");
+
+                b.HasIndex("Status", "CompositeKey");
+
+                b.HasIndex("WorkflowId", "Status", "Version");
 
                 b.ToTable("Workflows", "flowengine");
             });

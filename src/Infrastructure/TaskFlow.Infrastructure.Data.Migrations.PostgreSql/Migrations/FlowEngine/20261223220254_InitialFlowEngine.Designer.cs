@@ -12,8 +12,8 @@ using TaskFlow.Infrastructure.Data;
 namespace TaskFlow.Infrastructure.Data.Migrations.PostgreSql.Migrations.FlowEngine;
 
 [DbContext(typeof(TaskFlowFlowEngineDbContext))]
-[Migration("20261215235007_AddFlowEngineRevisionHistory")]
-partial class _20261215235007_AddFlowEngineRevisionHistory
+[Migration("20261223220254_InitialFlowEngine")]
+partial class _20261223220254_InitialFlowEngine
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -148,8 +148,8 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
+                b.Property<long>("CreatedAt")
+                    .HasColumnType("bigint");
 
                 b.Property<string>("Data")
                     .IsRequired()
@@ -157,6 +157,11 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
 
                 b.Property<DateTimeOffset?>("Deadline")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DueKey")
+                    .HasMaxLength(275)
+                    .HasColumnType("character varying(275)")
+                    .UseCollation("C");
 
                 b.Property<string>("EventKey")
                     .HasMaxLength(257)
@@ -171,9 +176,6 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
                 b.Property<string>("ParentInstanceId")
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
-
-                b.Property<DateTimeOffset>("ResumeAt")
-                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("StartKey")
                     .HasMaxLength(32)
@@ -192,11 +194,8 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
                     .HasColumnType("character varying(129)")
                     .UseCollation("C");
 
-                b.Property<DateTimeOffset?>("TimeoutAt")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
+                b.Property<long>("UpdatedAt")
+                    .HasColumnType("bigint");
 
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
@@ -216,12 +215,13 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
 
                 b.HasIndex("CorrelationId");
 
+                b.HasIndex("DueKey")
+                    .HasFilter("\"DueKey\" IS NOT NULL");
+
                 b.HasIndex("ParentInstanceId");
 
                 b.HasIndex("StartKey")
                     .IsUnique();
-
-                b.HasIndex("WorkflowId");
 
                 b.HasIndex("UpdatedAt", "Id")
                     .IsDescending(true, false);
@@ -232,15 +232,19 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
 
                 NpgsqlIndexBuilderExtensions.UseCollation(index, new[] { null, null, "C" });
 
-                b.HasIndex("Status", "ResumeAt", "Id");
-
                 b.HasIndex("Status", "UpdatedAt", "Id")
                     .IsDescending(false, true, false);
 
                 b.HasIndex("TenantId", "UpdatedAt", "Id")
                     .IsDescending(false, true, false);
 
+                b.HasIndex("WorkflowId", "UpdatedAt", "Id")
+                    .IsDescending(false, true, false);
+
                 b.HasIndex("TenantId", "Status", "UpdatedAt", "Id")
+                    .IsDescending(false, false, true, false);
+
+                b.HasIndex("TenantId", "WorkflowId", "UpdatedAt", "Id")
                     .IsDescending(false, false, true, false);
 
                 b.HasIndex("TenantKey", "EventKey", "PairKey", "Status");
@@ -295,8 +299,10 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
                     .IsRequired()
                     .HasColumnType("text");
 
-                b.Property<DateTimeOffset?>("DueAt")
-                    .HasColumnType("timestamp with time zone");
+                b.Property<string>("DueKey")
+                    .HasMaxLength(275)
+                    .HasColumnType("character varying(275)")
+                    .UseCollation("C");
 
                 b.Property<string>("InstanceId")
                     .IsRequired()
@@ -322,11 +328,11 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
 
                 b.HasKey("Id");
 
-                b.HasIndex("DueAt")
-                    .HasFilter("\"DueAt\" IS NOT NULL AND \"Status\" IN (0, 1)");
+                b.HasIndex("DueKey")
+                    .HasFilter("\"DueKey\" IS NOT NULL");
 
-                b.HasIndex("TenantKey", "DueAt")
-                    .HasFilter("\"DueAt\" IS NOT NULL AND \"Status\" IN (0, 1)");
+                b.HasIndex("TenantKey", "DueKey")
+                    .HasFilter("\"DueKey\" IS NOT NULL");
 
                 b.HasIndex("AssignmentKey", "Status", "CreatedKey");
 
@@ -374,8 +380,8 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
         modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRevisionRow", b =>
             {
                 b.Property<string>("Key")
-                    .HasMaxLength(65)
-                    .HasColumnType("character varying(65)");
+                    .HasMaxLength(33)
+                    .HasColumnType("character varying(33)");
 
                 b.Property<string>("Data")
                     .IsRequired()
@@ -389,8 +395,8 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
         modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRow", b =>
             {
                 b.Property<string>("CompositeKey")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<string>("Data")
                     .IsRequired()
@@ -403,16 +409,21 @@ partial class _20261215235007_AddFlowEngineRevisionHistory
                 b.Property<int>("Status")
                     .HasColumnType("integer");
 
-                b.Property<string>("WorkflowId")
+                b.Property<byte[]>("Version")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("bytea");
+
+                b.Property<byte[]>("WorkflowId")
                     .IsRequired()
                     .HasMaxLength(128)
-                    .HasColumnType("character varying(128)");
+                    .HasColumnType("bytea");
 
                 b.HasKey("CompositeKey");
 
                 b.HasIndex("Status", "CompositeKey");
 
-                b.HasIndex("WorkflowId", "Status");
+                b.HasIndex("WorkflowId", "Status", "Version");
 
                 b.ToTable("Workflows", "flowengine");
             });

@@ -1,6 +1,6 @@
 {
   "id": "ai-task-decomposer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "label": "AI Task Decomposer",
   "status": "Active",
   "intent": "Use the agent to decompose a long TaskItem into subtasks; optionally human-sanity-check; loop-create each child via the public API.",
@@ -17,7 +17,7 @@
         "clientRef": "ai-agent",
         "promptTemplate": "Decompose this task into actionable subtasks. Respond with ONLY minified JSON, no markdown, matching {\"subtasks\":[{\"title\":\"string\",\"estimateHours\":1}]}. Description: {{$.params.description}}.",
         "promptVersion": "decompose-v1",
-        "idempotencyKey": "$.params.taskId + '-decompose'"
+        "idempotencyKey": "{{$.params.taskId}}-decompose"
       },
       "storeAs": "proposal",
       "edges": [
@@ -89,7 +89,7 @@
             "EstimatedEffort": "$.context.currentItem.estimateHours"
           }
         },
-        "idempotencyKey": "$.params.taskId + '-subtask-' + $.context.currentIndex"
+        "idempotencyKey": "{{$.params.taskId}}-subtask-{{$.context.currentIndex}}"
       }
     },
     "n-publish-decomposed": {
@@ -101,7 +101,7 @@
         "clientRef": "integration-events",
         "subject": "taskitem.decomposed",
         "body": { "taskId": "$.params.taskId", "subtaskCount": "$.context.proposal.subtasks.Count" },
-        "idempotencyKey": "$.params.taskId + '-decomposed-event'"
+        "idempotencyKey": "{{$.params.taskId}}-decomposed-event"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-output-ok" }

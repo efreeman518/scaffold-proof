@@ -24,6 +24,7 @@
     <PackageReference Include="KubernetesClient" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>

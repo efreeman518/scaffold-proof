@@ -1,6 +1,6 @@
 {
   "id": "compliance-check-item",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "label": "Compliance Check Item",
   "status": "Active",
   "intent": "Child of compliance-check for one task (params.currentItem, a tenant-scoped task search result set by the parent loop): find the task's latest text attachment through the public API, read it as evidence text, classify it via agent, route to human review when expired and post a reminder when expiring soon. A task without an attachment has no finding and gets no action.",
@@ -23,7 +23,7 @@
           "pageSize": 1
         },
         "responseMapping": { "evidenceAttachments": "$.data" },
-        "idempotencyKey": "$.engine.instanceId + '-compliance-evidence-search'"
+        "idempotencyKey": "{{$.engine.instanceId}}-compliance-evidence-search"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-has-evidence" },
@@ -66,7 +66,7 @@
         "promptTemplate": "Read the evidence for task {{$.params.currentItem.title}}. Return JSON: {\"status\":\"expired|expiringSoon|ok\",\"summary\":\"<text>\"}. Evidence excerpt: {{$.context.evidence}}",
         "promptVersion": "compliance-extract-v1",
         "outputSchema": "{\"type\":\"object\",\"required\":[\"status\"],\"properties\":{\"status\":{\"type\":\"string\",\"enum\":[\"expired\",\"expiringSoon\",\"ok\"]},\"summary\":{\"type\":\"string\"}}}",
-        "idempotencyKey": "$.params.currentItem.id + '-compliance-extract'"
+        "idempotencyKey": "{{$.params.currentItem.id}}-compliance-extract"
       },
       "storeAs": "complianceFinding",
       "edges": [
@@ -116,7 +116,7 @@
         "idempotencyKeyHeader": "Idempotency-Key",
         "path": "/api/v1/task-items/{{$.params.currentItem.id}}/comments",
         "body": { "item": { "Body": "Compliance review complete: {{$.context._humanTaskResponse.notes}}" } },
-        "idempotencyKey": "$.params.currentItem.id + '-compliance-resolved'"
+        "idempotencyKey": "{{$.params.currentItem.id}}-compliance-resolved"
       },
       "edges": [ { "on": ["Match"], "nextNodeId": "n-done" }, { "on": ["Error"], "nextNodeId": "n-failed" } ]
     },
@@ -132,7 +132,7 @@
         "idempotencyKeyHeader": "Idempotency-Key",
         "path": "/api/v1/task-items/{{$.params.currentItem.id}}/comments",
         "body": { "item": { "Body": "Compliance evidence is expiring soon - please refresh." } },
-        "idempotencyKey": "$.params.currentItem.id + '-compliance-reminder'"
+        "idempotencyKey": "{{$.params.currentItem.id}}-compliance-reminder"
       },
       "edges": [ { "on": ["Match"], "nextNodeId": "n-done" }, { "on": ["Error"], "nextNodeId": "n-failed" } ]
     },
