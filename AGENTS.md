@@ -42,13 +42,7 @@ The `repo-refresh` skill updates owned pins subject to these holds.
 
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
 - Update `@types/node` within the runtime's pinned major.
-- Held: `OpenAI`
 - Held: `MessagePack`
-- Held: `Microsoft.Extensions.AI`
-- Held: `Microsoft.Extensions.AI.OpenAI`
-- Held: `Microsoft.Agents.AI` at 1.28.0 until the .NET extensions 11 upgrade.
-- Held: `Microsoft.Agents.AI.OpenAI` at 1.28.0 until the .NET extensions 11 upgrade.
-- Held: `Microsoft.Extensions.Http.Resilience`
 - Held: `Npgsql.EntityFrameworkCore.PostgreSQL`
 - Held: `typescript`
 - Held: `Node runtime` on major 26 LTS.

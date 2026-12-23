@@ -3,6 +3,7 @@ using EF.FlowEngine;
 using EF.FlowEngine.Abstractions;
 using EF.FlowEngine.Clients;
 using EF.FlowEngine.Clients.AI;
+using EF.FlowEngine.Definition;
 using EF.FlowEngine.Impl;
 using EF.FlowEngine.Model;
 using Microsoft.Extensions.AI;
@@ -230,16 +231,15 @@ public sealed class FlowEngineWorkflowTests
     // ── helpers ────────────────────────────────────────────────────────────────
 
     // Loads the shipped workflow JSON files from disk into the engine's in-memory registry.
-    // UseJsonFileWorkflowRegistry cannot be used directly because the engine pins to the versioned
-    // file ({id}@{version}.json) which only exists after SaveAsync writes it.
+    // JsonFileWorkflowRegistry cannot read them: it only finds files named {id}@{version}.json, which
+    // SaveAsync writes. The host seeds these files by content, whatever their name.
     private static async Task SeedWorkflowsAsync(IServiceProvider provider)
     {
-        var fileReg = new JsonFileWorkflowRegistry("Workflows");
         var engineReg = provider.GetRequiredService<IWorkflowRegistry>();
         foreach (var id in new[] { "ai-task-triage", "ai-task-decomposer" })
         {
-            var def = await fileReg.GetAsync(id, version: null);
-            if (def is not null) await engineReg.SaveAsync(def);
+            var json = await File.ReadAllTextAsync(Path.Combine("Workflows", $"{id}.json"));
+            await engineReg.SaveAsync(JsonSerializer.Deserialize<WorkflowDefinition>(json, WorkflowDefinitionJsonOptions.Default)!);
         }
     }
 

@@ -30,10 +30,10 @@ public class WorkflowDefinitionValidityTests
     /// <summary>Verifies all workflows behavior and protects the expected test contract.</summary>
     public static IEnumerable<object[]> AllWorkflows() =>
     [
-        ["ai-task-triage.json",      TriageId,      "1.0.1"],
-        ["ai-task-decomposer.json",  DecomposerId,  "1.0.0"],
-        ["compliance-check.json",    ComplianceId,  "1.0.0"],
-        ["compliance-check-item.json", "compliance-check-item", "1.0.1"],
+        ["ai-task-triage.json",      TriageId,      "1.0.2"],
+        ["ai-task-decomposer.json",  DecomposerId,  "1.0.1"],
+        ["compliance-check.json",    ComplianceId,  "1.0.1"],
+        ["compliance-check-item.json", "compliance-check-item", "1.0.2"],
     ];
 
     // Canonical options for FlowEngine workflow JSON - camelCase, string-named enums with
@@ -304,6 +304,25 @@ public class WorkflowDefinitionValidityTests
         string[] expected = ["ai-task-triage.json", "ai-task-decomposer.json", "compliance-check.json", "compliance-check-item.json"];
         foreach (var f in expected)
             Assert.IsTrue(File.Exists(Path.Combine(dir, f)), $"Missing workflow file: {f}");
+    }
+
+    /// <summary>
+    /// FlowEngine resolves an idempotencyKey as one context path or as a {{template}}. It does not evaluate
+    /// expressions, and definition validation accepts them: "$.params.taskId + '-x'" fails the node only at run time.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Integration")]
+    [DynamicData(nameof(AllWorkflows))]
+    public void IdempotencyKeys_ArePathsOrTemplates(string fileName, string workflowId, string version)
+    {
+        using var document = JsonDocument.Parse(ReadWorkflowFile(fileName));
+        foreach (var node in document.RootElement.GetProperty("nodes").EnumerateObject())
+        {
+            if (!node.Value.TryGetProperty("config", out var config) || !config.TryGetProperty("idempotencyKey", out var key)) continue;
+            var value = key.GetString()!;
+            Assert.IsTrue(!value.StartsWith("$.", StringComparison.Ordinal) || value.IndexOfAny([' ', '+', '\'']) < 0,
+                $"{workflowId}@{version} {node.Name}: '{value}' is an expression; use a {{{{path}}}} template.");
+        }
     }
 
     /// <summary>

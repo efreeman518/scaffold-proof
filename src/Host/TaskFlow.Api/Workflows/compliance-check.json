@@ -1,6 +1,6 @@
 {
   "id": "compliance-check",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "label": "Recurring Compliance Check",
   "status": "Active",
   "intent": "Find params.tenantId's tasks tagged \"compliance\" and due before params.dueBefore, and run compliance-check-item for each: find the task's latest attachment, read it as evidence text, classify it via agent, route to human review when expired and post a reminder when expiring soon.",
@@ -19,7 +19,7 @@
         "path": "/api/v1/task-items/search",
         "body": { "filter": { "tenantId": "$.params.tenantId", "dueBefore": "$.params.dueBefore", "tagName": "compliance" }, "sortMode": "DueDateAsc", "pageSize": 50 },
         "responseMapping": { "dueTasks": "$.items" },
-        "idempotencyKey": "$.engine.instanceId + '-compliance-search'"
+        "idempotencyKey": "{{$.engine.instanceId}}-compliance-search"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-loop-each" },
@@ -51,7 +51,7 @@
         "clientRef": "integration-events",
         "subject": "compliance.swept",
         "body": { "tenantId": "$.params.tenantId", "scannedCount": "$.context.dueTasks.Count" },
-        "idempotencyKey": "$.engine.instanceId + '-compliance-summary'"
+        "idempotencyKey": "{{$.engine.instanceId}}-compliance-summary"
       },
       "edges": [ { "on": ["Match"], "nextNodeId": "n-output-ok" } ]
     },

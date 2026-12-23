@@ -8,8 +8,7 @@ using TaskFlow.Infrastructure.Data.Provider;
 namespace Test.Architecture;
 
 /// <summary>
-/// D-025: each provider starts with an initial migration per context. The FlowEngine
-/// revision migration preserves existing workflow and execution data.
+/// D-025: each provider has exactly one initial migration per context.
 /// Pure-unit tier: reflection over the two provider migration assemblies.
 /// </summary>
 [TestClass]
@@ -20,7 +19,7 @@ public class MigrationBaselineArchitectureTests : BaseTest
     [
         (typeof(TaskFlowDbContextTrxn), ["InitialCreate"]),
         (typeof(TaskFlowSchedulerDbContext), ["InitialScheduler"]),
-        (typeof(TaskFlowFlowEngineDbContext), ["InitialFlowEngine", "AddFlowEngineRevisionHistory"]),
+        (typeof(TaskFlowFlowEngineDbContext), ["InitialFlowEngine"]),
     ];
 
     /// <summary>The provider migration assemblies, one per <see cref="TaskFlowDbProvider"/>.</summary>

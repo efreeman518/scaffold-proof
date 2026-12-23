@@ -30,11 +30,12 @@ public sealed class FlowEngineClientRegistrationTests
     {
         await using var provider = BuildProvider(lane);
         var clients = provider.GetRequiredService<IClientRegistry>();
-        var definitions = new JsonFileWorkflowRegistry("Workflows");
 
         foreach (var id in ShippedWorkflowIds)
         {
-            var definition = await definitions.GetAsync(id, version: null, TestContext.CancellationToken);
+            var definition = System.Text.Json.JsonSerializer.Deserialize<WorkflowDefinition>(
+                await File.ReadAllTextAsync(Path.Combine("Workflows", $"{id}.json"), TestContext.CancellationToken),
+                WorkflowDefinitionJsonOptions.Default);
             Assert.IsNotNull(definition, id);
             var errors = WorkflowDefinitionValidator.ValidateClients(definition, clients);
             Assert.IsEmpty(errors, $"{lane} {id}: {string.Join(" | ", errors)}");

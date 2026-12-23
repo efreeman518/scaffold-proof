@@ -47,7 +47,8 @@ public sealed class FlowEngineRevisionEndpointTests
 
         using var current = await client.PostAsync($"{path}&expectedRevisionId={replacement.RevisionId}", null, TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.NoContent, current.StatusCode, await current.Content.ReadAsStringAsync(TestContext.CancellationToken));
-        var retained = await registry.GetRevisionAsync(WorkflowId, Version, draft.RevisionId, TestContext.CancellationToken);
+        Assert.IsNotNull(draft.RevisionId);
+        var retained = await registry.GetRevisionAsync(WorkflowId, Version, draft.RevisionId.Value, TestContext.CancellationToken);
         Assert.IsNotNull(retained);
         Assert.AreEqual(draft.Label, retained.Label);
     }

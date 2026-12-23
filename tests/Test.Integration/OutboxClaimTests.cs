@@ -117,11 +117,13 @@ public class OutboxClaimTests
         var clock = new MutableClock(DateTimeOffset.UtcNow);
         var work = Store(db, clock);
         const int maxAttempts = 3;
+        var crashedLease = Guid.Empty;
 
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
             var claim = await work.ClaimAsync<OutboxMessage>(new LeaseRequest(10, Lease, maxAttempts, "crashing-replica"), filter: null, ct);
             Assert.AreEqual(1, claim.Items.Count, $"attempt {attempt} should still claim the row");
+            crashedLease = claim.LeaseToken;
             Assert.AreEqual(attempt, claim.Items[0].AttemptCount);
             clock.Advance(Lease + TimeSpan.FromSeconds(1)); // the replica dies holding the lease
         }
@@ -133,7 +135,9 @@ public class OutboxClaimTests
         var parked = await verify.OutboxMessages.AsNoTracking().SingleAsync(ct);
         Assert.IsNotNull(parked.DeadLetteredAtUtc, "the exhausted row is parked, and kept");
         Assert.AreEqual("Lease expired on final attempt", parked.LastError);
-        Assert.IsNull(parked.LeaseToken);
+        // A row parked by a claim page carries that page's parking token, so the crashed replica can no longer settle it.
+        Assert.IsNotNull(parked.LeaseToken);
+        Assert.AreNotEqual(crashedLease, parked.LeaseToken);
         Assert.AreEqual(maxAttempts, parked.AttemptCount);
     }
 
