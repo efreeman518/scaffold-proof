@@ -41,10 +41,12 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership exceptions below is owned.
 
 - .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived; refreshed by its own PR into that branch)
+- Update `@types/node` within the runtime's pinned major.
 - Held: `typescript`
-- Held: `container image mongo`
+- Held: `container image mongo` at 8.3.17 pending owner release
 - Held: `container image pgvector/pgvector` at 0.8.7-pg18 until a data-preserving extension upgrade and query plan checks validate pgvector 1.0 on existing databases.
-- Held: `Node runtime` on major 26 until the owner releases the runtime hold
+- Held: `Node runtime` on major 26 LTS.
+- Held: `container image node` on major 26 LTS.
 - Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
 - Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
 - Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.
