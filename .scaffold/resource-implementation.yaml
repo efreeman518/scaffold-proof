@@ -49,7 +49,7 @@ includeAzd: false
 includeAiServices: true
 
 database: SQLServer            # scalar = the runtime default provider; databaseProviders below declares both arms (D-020)
-migrationLifecycle: unreleased-resettable   # scaffold schema value; D-025: each context starts with an initial migration per provider; the FlowEngine upgrade preserves stored data
+migrationLifecycle: unreleased-resettable   # scaffold schema value; D-025: one initial migration per context and provider
 databaseProviders: [SqlServer, PostgreSql]
 caching: FusionCache+Redis
 includeKeyVault: true

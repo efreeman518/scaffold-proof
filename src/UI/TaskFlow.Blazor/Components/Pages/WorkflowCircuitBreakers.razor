@@ -4,5 +4,6 @@
 @using EF.FlowEngine.Dashboard.Pages
 
 <DashboardPageAccess Policy="@FlowEngineAdminApiExtensions.PlatformPolicy">
+    <MudText Typo="Typo.h5" HtmlTag="h1" data-testid="page-title" Class="mb-4">Circuit Breakers</MudText>
     <CircuitBreakerStatus />
 </DashboardPageAccess>

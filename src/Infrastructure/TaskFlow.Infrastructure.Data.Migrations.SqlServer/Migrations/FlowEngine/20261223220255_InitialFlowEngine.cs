@@ -60,10 +60,9 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                     EventKey = table.Column<string>(type: "nvarchar(257)", maxLength: 257, nullable: true, collation: "Latin1_General_100_BIN2"),
                     PairKey = table.Column<string>(type: "nvarchar(257)", maxLength: 257, nullable: true, collation: "Latin1_General_100_BIN2"),
                     TenantKey = table.Column<string>(type: "nvarchar(129)", maxLength: 129, nullable: true, collation: "Latin1_General_100_BIN2"),
-                    TimeoutAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
-                    ResumeAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    DueKey = table.Column<string>(type: "nvarchar(275)", maxLength: 275, nullable: true, collation: "Latin1_General_100_BIN2"),
+                    CreatedAt = table.Column<long>(type: "bigint", nullable: false),
+                    UpdatedAt = table.Column<long>(type: "bigint", nullable: false),
                     Deadline = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     StartKey = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true),
                     Version = table.Column<long>(type: "bigint", nullable: false),
@@ -72,6 +71,35 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Executions", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "FlowEngineTerminalTaskCleanupReceipts",
+                schema: "flowengine",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "varchar(64)", unicode: false, maxLength: 64, nullable: false, collation: "Latin1_General_100_BIN2"),
+                    InstanceId = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
+                    TenantId = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
+                    ReplayId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ObservedVersion = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_FlowEngineTerminalTaskCleanupReceipts", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "FlowEngineWorkflowRevisions",
+                schema: "flowengine",
+                columns: table => new
+                {
+                    Key = table.Column<string>(type: "nvarchar(33)", maxLength: 33, nullable: false),
+                    Data = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_FlowEngineWorkflowRevisions", x => x.Key);
                 });
 
             migrationBuilder.CreateTable(
@@ -87,7 +115,7 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                     AssignmentKey = table.Column<string>(type: "nvarchar(257)", maxLength: 257, nullable: true, collation: "Latin1_General_100_BIN2"),
                     TenantKey = table.Column<string>(type: "nvarchar(129)", maxLength: 129, nullable: true, collation: "Latin1_General_100_BIN2"),
                     CreatedKey = table.Column<string>(type: "nvarchar(275)", maxLength: 275, nullable: true, collation: "Latin1_General_100_BIN2"),
-                    DueAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    DueKey = table.Column<string>(type: "nvarchar(275)", maxLength: 275, nullable: true, collation: "Latin1_General_100_BIN2"),
                     Data = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Version = table.Column<long>(type: "bigint", nullable: false)
                 },
@@ -124,8 +152,9 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 schema: "flowengine",
                 columns: table => new
                 {
-                    CompositeKey = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    CompositeKey = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
                     WorkflowId = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
+                    Version = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
                     Status = table.Column<int>(type: "int", nullable: false),
                     Data = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Revision = table.Column<long>(type: "bigint", nullable: false)
@@ -175,6 +204,13 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 column: "CorrelationId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Executions_DueKey",
+                schema: "flowengine",
+                table: "Executions",
+                column: "DueKey",
+                filter: "[DueKey] IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Executions_EventKey_PairKey_Status",
                 schema: "flowengine",
                 table: "Executions",
@@ -201,12 +237,6 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 filter: "[StartKey] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Executions_Status_ResumeAt_Id",
-                schema: "flowengine",
-                table: "Executions",
-                columns: new[] { "Status", "ResumeAt", "Id" });
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Executions_Status_UpdatedAt_Id",
                 schema: "flowengine",
                 table: "Executions",
@@ -228,6 +258,13 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 descending: new[] { false, true, false });
 
             migrationBuilder.CreateIndex(
+                name: "IX_Executions_TenantId_WorkflowId_UpdatedAt_Id",
+                schema: "flowengine",
+                table: "Executions",
+                columns: new[] { "TenantId", "WorkflowId", "UpdatedAt", "Id" },
+                descending: new[] { false, false, true, false });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Executions_TenantKey_EventKey_PairKey_Status",
                 schema: "flowengine",
                 table: "Executions",
@@ -241,10 +278,11 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 descending: new[] { true, false });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Executions_WorkflowId",
+                name: "IX_Executions_WorkflowId_UpdatedAt_Id",
                 schema: "flowengine",
                 table: "Executions",
-                column: "WorkflowId");
+                columns: new[] { "WorkflowId", "UpdatedAt", "Id" },
+                descending: new[] { false, true, false });
 
             migrationBuilder.CreateIndex(
                 name: "IX_FlowEngineExecutionTagRow_Key_Value",
@@ -259,11 +297,11 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 columns: new[] { "AssignmentKey", "Status", "CreatedKey" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_HumanTasks_DueAt",
+                name: "IX_HumanTasks_DueKey",
                 schema: "flowengine",
                 table: "HumanTasks",
-                column: "DueAt",
-                filter: "[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
+                column: "DueKey",
+                filter: "[DueKey] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_HumanTasks_InstanceKey_AssignmentKey_Status_CreatedKey",
@@ -284,11 +322,11 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 columns: new[] { "TenantKey", "AssignmentKey", "Status", "CreatedKey" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_HumanTasks_TenantKey_DueAt",
+                name: "IX_HumanTasks_TenantKey_DueKey",
                 schema: "flowengine",
                 table: "HumanTasks",
-                columns: new[] { "TenantKey", "DueAt" },
-                filter: "[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
+                columns: new[] { "TenantKey", "DueKey" },
+                filter: "[DueKey] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_HumanTasks_TenantKey_InstanceKey_AssignmentKey_Status_CreatedKey",
@@ -313,6 +351,18 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                 schema: "flowengine",
                 table: "Outbox",
                 columns: new[] { "PublishedAt", "EnqueuedAt", "NextRetryAt", "AttemptCount" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Workflows_Status_CompositeKey",
+                schema: "flowengine",
+                table: "Workflows",
+                columns: new[] { "Status", "CompositeKey" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Workflows_WorkflowId_Status_Version",
+                schema: "flowengine",
+                table: "Workflows",
+                columns: new[] { "WorkflowId", "Status", "Version" });
         }
 
         /// <inheritdoc />
@@ -328,6 +378,14 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
 
             migrationBuilder.DropTable(
                 name: "FlowEngineExecutionTagRow",
+                schema: "flowengine");
+
+            migrationBuilder.DropTable(
+                name: "FlowEngineTerminalTaskCleanupReceipts",
+                schema: "flowengine");
+
+            migrationBuilder.DropTable(
+                name: "FlowEngineWorkflowRevisions",
                 schema: "flowengine");
 
             migrationBuilder.DropTable(

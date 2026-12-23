@@ -11,6 +11,10 @@ namespace Test.UI.Presentation;
 [TestCategory("Presentation")]
 public sealed class BlazorPageTitleMarkupTests
 {
+    // These pages only host an EF.FlowEngine.Dashboard component that renders its own h1.
+    private static readonly string[] PackageTitledPages =
+        ["WorkflowHumanTasks.razor", "WorkflowInstance.razor", "WorkflowInstances.razor"];
+
     [TestMethod]
     public void EveryRoutedPage_RendersExactlyOnePageTitleH1()
     {
@@ -25,6 +29,11 @@ public sealed class BlazorPageTitleMarkupTests
         {
             var markup = File.ReadAllText(page);
             var count = CountOccurrences(markup, "HtmlTag=\"h1\"");
+            if (PackageTitledPages.Contains(Path.GetFileName(page)))
+            {
+                Assert.AreEqual(0, count, $"{Path.GetFileName(page)} must not add a second h1 to the one its Dashboard component renders.");
+                continue;
+            }
             Assert.AreEqual(1, count, $"{Path.GetFileName(page)} must render exactly one HtmlTag=\"h1\" page title, found {count}.");
             StringAssert.Contains(markup, "data-testid=\"page-title\"", $"{Path.GetFileName(page)} is missing the page-title testid.");
         }

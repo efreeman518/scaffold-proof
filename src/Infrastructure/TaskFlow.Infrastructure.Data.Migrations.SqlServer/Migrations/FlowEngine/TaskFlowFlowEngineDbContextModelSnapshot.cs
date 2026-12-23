@@ -141,8 +141,8 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("Data")
                         .IsRequired()
@@ -150,6 +150,11 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
 
                     b.Property<DateTimeOffset?>("Deadline")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DueKey")
+                        .HasMaxLength(275)
+                        .HasColumnType("nvarchar(275)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("EventKey")
                         .HasMaxLength(257)
@@ -164,9 +169,6 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                     b.Property<string>("ParentInstanceId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
-
-                    b.Property<DateTimeOffset>("ResumeAt")
-                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("StartKey")
                         .HasMaxLength(32)
@@ -185,11 +187,8 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                         .HasColumnType("nvarchar(129)")
                         .UseCollation("Latin1_General_100_BIN2");
 
-                    b.Property<DateTimeOffset?>("TimeoutAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("bigint");
 
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
@@ -209,13 +208,14 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
 
                     b.HasIndex("CorrelationId");
 
+                    b.HasIndex("DueKey")
+                        .HasFilter("[DueKey] IS NOT NULL");
+
                     b.HasIndex("ParentInstanceId");
 
                     b.HasIndex("StartKey")
                         .IsUnique()
                         .HasFilter("[StartKey] IS NOT NULL");
-
-                    b.HasIndex("WorkflowId");
 
                     b.HasIndex("UpdatedAt", "Id")
                         .IsDescending(true, false);
@@ -224,15 +224,19 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
 
                     b.HasIndex("EventKey", "Status", "Id");
 
-                    b.HasIndex("Status", "ResumeAt", "Id");
-
                     b.HasIndex("Status", "UpdatedAt", "Id")
                         .IsDescending(false, true, false);
 
                     b.HasIndex("TenantId", "UpdatedAt", "Id")
                         .IsDescending(false, true, false);
 
+                    b.HasIndex("WorkflowId", "UpdatedAt", "Id")
+                        .IsDescending(false, true, false);
+
                     b.HasIndex("TenantId", "Status", "UpdatedAt", "Id")
+                        .IsDescending(false, false, true, false);
+
+                    b.HasIndex("TenantId", "WorkflowId", "UpdatedAt", "Id")
                         .IsDescending(false, false, true, false);
 
                     b.HasIndex("TenantKey", "EventKey", "PairKey", "Status");
@@ -290,8 +294,10 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<DateTimeOffset?>("DueAt")
-                        .HasColumnType("datetimeoffset");
+                    b.Property<string>("DueKey")
+                        .HasMaxLength(275)
+                        .HasColumnType("nvarchar(275)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("InstanceId")
                         .IsRequired()
@@ -317,11 +323,11 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DueAt")
-                        .HasFilter("[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
+                    b.HasIndex("DueKey")
+                        .HasFilter("[DueKey] IS NOT NULL");
 
-                    b.HasIndex("TenantKey", "DueAt")
-                        .HasFilter("[DueAt] IS NOT NULL AND [Status] IN (0, 1)");
+                    b.HasIndex("TenantKey", "DueKey")
+                        .HasFilter("[DueKey] IS NOT NULL");
 
                     b.HasIndex("AssignmentKey", "Status", "CreatedKey");
 
@@ -369,8 +375,8 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
             modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRevisionRow", b =>
                 {
                     b.Property<string>("Key")
-                        .HasMaxLength(65)
-                        .HasColumnType("nvarchar(65)");
+                        .HasMaxLength(33)
+                        .HasColumnType("nvarchar(33)");
 
                     b.Property<string>("Data")
                         .IsRequired()
@@ -384,8 +390,8 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
             modelBuilder.Entity("EF.FlowEngine.Sql.FlowEngineWorkflowRow", b =>
                 {
                     b.Property<string>("CompositeKey")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Data")
                         .IsRequired()
@@ -398,6 +404,11 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("WorkflowId")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -407,7 +418,7 @@ namespace TaskFlow.Infrastructure.Data.Migrations.SqlServer.Migrations.FlowEngin
 
                     b.HasIndex("Status", "CompositeKey");
 
-                    b.HasIndex("WorkflowId", "Status");
+                    b.HasIndex("WorkflowId", "Status", "Version");
 
                     b.ToTable("Workflows", "flowengine");
                 });

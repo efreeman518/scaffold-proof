@@ -1,6 +1,6 @@
 {
   "id": "ai-task-triage",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "label": "AI Task Triage + Critical Approval Saga",
   "status": "Active",
   "intent": "Classify a newly created TaskItem via AI; route Critical priority through a human approval; a rejection posts a comment and leaves the priority unchanged.",
@@ -19,7 +19,7 @@
         "clientRef": "ai-agent",
         "promptTemplate": "You are triaging a TaskItem. Respond with ONLY minified JSON, no markdown, matching {\"suggestedPriority\":\"None|Low|Medium|High|Critical\",\"suggestedCategory\":\"string\",\"confidence\":0.0}. Description: {{$.params.description}}.",
         "promptVersion": "triage-v1",
-        "idempotencyKey": "$.params.taskId + '-triage'"
+        "idempotencyKey": "{{$.params.taskId}}-triage"
       },
       "storeAs": "triage",
       "edges": [
@@ -49,7 +49,7 @@
         "channel": "Internal",
         "quorum": 1,
         "formSchema": "{\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"approved\",\"rejected\"]},\"notes\":{\"type\":\"string\"}},\"required\":[\"decision\"]}",
-        "visibleContext": ["$.params", "$.context.triage"],
+        "visibleContext": ["$.params.tenantId", "$.params.taskId", "$.params.description", "$.context.triage"],
         "dueIn": "P1D"
       },
       "edges": [
@@ -68,7 +68,7 @@
         "method": "GET",
         "path": "/api/v1/task-items/{{$.params.taskId}}",
         "responseMapping": { "originalPriority": "$.item.priority" },
-        "idempotencyKey": "$.engine.instanceId + '-read-priority'"
+        "idempotencyKey": "{{$.engine.instanceId}}-read-priority"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-apply-priority" },
@@ -90,7 +90,7 @@
         "body": { "item": { "Priority": "$.context.triage.suggestedPriority" } },
         "headers": { "If-Match": "*" },
         "responseMapping": { "appliedVersion": "$.item.version" },
-        "idempotencyKey": "$.params.taskId + '-apply-priority'"
+        "idempotencyKey": "{{$.params.taskId}}-apply-priority"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-publish-event" },
@@ -106,7 +106,7 @@
         "clientRef": "integration-events",
         "subject": "taskitem.triaged",
         "body": { "taskId": "$.params.taskId", "priority": "$.context.triage.suggestedPriority" },
-        "idempotencyKey": "$.params.taskId + '-triage-event'"
+        "idempotencyKey": "{{$.params.taskId}}-triage-event"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-output-ok" }
@@ -124,7 +124,7 @@
         "idempotencyKeyHeader": "Idempotency-Key",
         "path": "/api/v1/task-items/{{$.params.taskId}}/comments",
         "body": { "item": { "Body": "Critical-priority elevation rejected by the reviewer." } },
-        "idempotencyKey": "$.params.taskId + '-reject-comment'"
+        "idempotencyKey": "{{$.params.taskId}}-reject-comment"
       },
       "edges": [
         { "on": ["Match"], "nextNodeId": "n-output-rejected" },
@@ -143,7 +143,7 @@
         "path": "/api/v1/task-items/{{$.params.taskId}}",
         "body": { "item": { "Priority": "$.context.originalPriority" } },
         "headers": { "If-Match": "\"{{$.context.appliedVersion}}\"" },
-        "idempotencyKey": "$.params.taskId + '-revert-priority'"
+        "idempotencyKey": "{{$.params.taskId}}-revert-priority"
       }
     },
     "n-output-ok": {
