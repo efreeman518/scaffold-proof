@@ -279,7 +279,7 @@ internal static class AspireTestHost
             ReportMissingPrerequisite(
                 RunFunctionsTestsEnvironmentVariable,
                 "Azure Functions Core Tools ('func') not found. Install them with "
-                + "`npm install -g azure-functions-core-tools@4`, or set "
+                + "`winget install Microsoft.Azure.FunctionsCoreTools` or the Linux package azure-functions-core-tools-4, or set "
                 + $"{RunFunctionsTestsEnvironmentVariable}=false to opt out.");
             return;
         }

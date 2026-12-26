@@ -325,6 +325,8 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(fullJob, "inputs.includeFullAcceptance == true");
         StringAssert.Contains(fullJob, "runs-on: ubuntu-latest");
         StringAssert.Contains(fullJob, "dotnet workload install wasm-tools");
+        StringAssert.Contains(fullJob, "apt-get install --yes azure-functions-core-tools-4");
+        StringAssert.Contains(fullJob, "func --version");
         StringAssert.Contains(fullJob, "TASKFLOW_ASPIRE_FULL_LANE: \"true\"");
         StringAssert.Contains(fullJob, "TASKFLOW_ASPIRE_SCHEDULER_AVAILABLE: \"true\"");
         StringAssert.Contains(fullJob, "TASKFLOW_REACT_TESTS_ENABLED: \"true\"");
@@ -370,7 +372,6 @@ public sealed class DeploymentWorkflowContractTests
                 RegexOptions.Multiline),
             "The hosted runner starts without wasm-tools, so the job installs it (this public repo has no self-hosted runner).");
         StringAssert.Contains(fullJob, "$azureSelected = \"${{ inputs.lane }}\" -in @(\"both\", \"Azure\")");
-        StringAssert.Contains(fullJob, "if ($azureSelected -and -not (Get-Command func");
 
         Assert.IsFalse(
             Regex.IsMatch(

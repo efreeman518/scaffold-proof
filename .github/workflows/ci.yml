@@ -425,7 +425,15 @@ jobs:
           dotnet workload install wasm-tools
           if ($LASTEXITCODE -ne 0) { throw "dotnet workload install wasm-tools failed." }
           if ("${{ inputs.lane }}" -in @("both", "Azure")) {
-            npm install --global azure-functions-core-tools@4 --unsafe-perm true
+            # The npm package's installer stops partway through unpacking on Node 26 and still exits 0.
+            $ubuntu = (Get-Content /etc/os-release | ConvertFrom-StringData).VERSION_ID.Trim('"')
+            curl -fsSL "https://packages.microsoft.com/config/ubuntu/$ubuntu/packages-microsoft-prod.deb" -o "$env:RUNNER_TEMP/packages-microsoft-prod.deb"
+            if ($LASTEXITCODE -ne 0) { throw "Microsoft package feed download failed." }
+            sudo dpkg -i "$env:RUNNER_TEMP/packages-microsoft-prod.deb"
+            if ($LASTEXITCODE -ne 0) { throw "Microsoft package feed registration failed." }
+            sudo apt-get update
+            if ($LASTEXITCODE -ne 0) { throw "Package list update failed." }
+            sudo apt-get install --yes azure-functions-core-tools-4
             if ($LASTEXITCODE -ne 0) { throw "Azure Functions Core Tools install failed." }
           }
 
@@ -450,8 +458,10 @@ jobs:
           }
 
           $azureSelected = "${{ inputs.lane }}" -in @("both", "Azure")
-          if ($azureSelected -and -not (Get-Command func -ErrorAction SilentlyContinue)) {
-            throw "Azure Functions Core Tools ('func') is required for complete Azure lane acceptance."
+          if ($azureSelected) {
+            # Run it: a command on PATH can still lack its executable.
+            func --version
+            if ($LASTEXITCODE -ne 0) { throw "Azure Functions Core Tools ('func') is required for complete Azure lane acceptance." }
           }
 
       - name: Require private NuGet feed credential
