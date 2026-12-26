@@ -165,7 +165,7 @@ internal static class AspireTestHost
         var developerStoreBefore = AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType);
         _verifyDeveloperStore = () => Assert.IsTrue(
             developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType),
-            "The test graph changed the AppHost developer secrets store.");
+            "The AppHost developer secrets store changed during the test run (by the test graph, or by another AppHost or CLI).");
         var builder = await hostContext.RunStartupStepAsync(
             "create Aspire mesh test host",
             token => DistributedApplicationTestingBuilder.CreateAsync(

@@ -111,7 +111,7 @@ IResourceBuilder<ParameterResource>? s3SecretKey = null;
 
 if (nonAzureLane)
 {
-    // Persist credentials with the local resource so restarts reuse the same identity.
+    // Persisted in the AppHost secrets store, so restarts match the credentials in the data volume.
     s3AccessKey = builder.AddParameter("s3-access-key", new GenerateParameterDefault
     {
         MinLength = 20, Special = false
