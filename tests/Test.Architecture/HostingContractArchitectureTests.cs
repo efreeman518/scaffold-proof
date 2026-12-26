@@ -5,6 +5,20 @@ namespace Test.Architecture;
 public sealed class HostingContractArchitectureTests
 {
     [TestMethod]
+    public void Given_AppHostSource_When_SecretParametersDeclared_Then_NoLiteralDefaults()
+    {
+        foreach (var path in RepoFiles.SourceFiles.Where(path => path.StartsWith(
+                     RepoFiles.Path("src", "Host", "Aspire", "AppHost") + Path.DirectorySeparatorChar,
+                     StringComparison.OrdinalIgnoreCase)))
+        {
+            var source = File.ReadAllText(path);
+            Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(source,
+                """AddParameter\s*\(\s*"[^"]+"\s*,\s*(?:value\s*:\s*)?"(?:\\.|[^"\\\r\n])*"\s*,\s*(?:persist\s*:\s*(?:true|false)\s*,\s*)?(?:secret\s*:\s*)?true\b"""),
+                $"Literal secret parameter default in {Path.GetFileName(path)}.");
+        }
+    }
+
+    [TestMethod]
     public void Given_SharedHostingProject_When_ProjectFileRead_Then_HasNoTaskFlowProjectDependency()
     {
         var project = File.ReadAllText(RepoFiles.Path(

@@ -46,6 +46,15 @@ dotnet restore TaskFlow.slnx
 dotnet run --project src/Host/Aspire/AppHost
 ```
 
+Aspire generates local database passwords and S3 credentials on first use and persists them in the AppHost's Aspire secrets for the current environment, outside the repository. Keep the same credentials for existing named volumes. Before starting with an existing database volume, restore its password interactively:
+
+```powershell
+aspire secret set Parameters:postgres-password --apphost src/Host/Aspire/AppHost
+aspire secret set Parameters:sql-password --apphost src/Host/Aspire/AppHost
+```
+
+Use the command for the selected lane. To reuse existing S3 credentials, set `Parameters:s3-access-key` and `Parameters:s3-secret-key` the same way. To start with an empty database instead, stop the AppHost and remove its persistent database container and corresponding `taskflow-postgres-data` or `taskflow-sql-data` volume. This permanently deletes the local database; back up any data you need first.
+
 Use the Aspire dashboard to discover the Gateway, API, and Blazor URLs; ports are allocated per run. See [AI Demos](#ai-demos-azure-ai-foundry-and-openai-compatible-endpoints) for AI-specific run modes.
 
 Local development sends OpenTelemetry only to the Aspire Dashboard. Deployed NonAzure runs OpenObserve OSS `v1.2.0@sha256:896361d533cac56ef346d940b1ddd6664e04d5f9606bd80b4a2e28069a33020e` in a separate persistent container for logs and traces, with metrics export disabled by default and short operator-configurable retention. Its UI is private by default. All ProblemDetails responses expose the server request identifier as `requestId` and W3C `traceId`/`spanId` values that join structured logs to traces across service and broker hops. This direct SDK export is the minimal baseline; add an OpenTelemetry Collector only if tail sampling becomes necessary. OpenObserve Open Source Edition uses AGPL-3.0; enterprise and hosted offerings are separate products. The single-node Compose shape is low cost, not highly available.

@@ -27,9 +27,6 @@ var fullLaneAvailableInTesting =
 // under test for the same reason Functions and the SPAs are: one more host to boot inside the startup budget.
 var schedulerAvailableInTesting =
     Environment.GetEnvironmentVariable("TASKFLOW_ASPIRE_SCHEDULER_AVAILABLE") == "true";
-// Keep the database password stable across restarts so persistent volumes remain usable. Tests can still
-// override via Parameters__sql-password / Parameters__postgres-password.
-var defaultSqlPassword = LocalSqlSettings.SharedSaPassword;
 
 // D-060: the strict lane resolver owns every core provider. Unset means NonAzure (TASKFLOW_LANE=Azure opts into
 // the Azure topology).
@@ -58,7 +55,11 @@ var useAzureSearch = string.Equals(lane.Search, "AzureAiSearch", StringCompariso
 IResourceBuilder<IResourceWithConnectionString> taskflowDb;
 if (usePostgres)
 {
-    var postgresPassword = builder.AddParameter("postgres-password", defaultSqlPassword, secret: true);
+    // Restrict generated credentials to characters safe in connection strings.
+    var postgresPassword = builder.AddParameter("postgres-password", new GenerateParameterDefault
+    {
+        MinLength = 32, Special = false
+    }, secret: true, persist: true);
     var postgres = builder.AddPostgres("postgres", password: postgresPassword, port: isTesting ? null : 35432)
         .WithImage(ContainerImages.PostgreSqlRepository)
         .WithImageTag(ContainerImages.PostgreSqlTag)
@@ -73,7 +74,11 @@ if (usePostgres)
 }
 else
 {
-    var sqlPassword = builder.AddParameter("sql-password", defaultSqlPassword, secret: true);
+    // SQL Server requires three of the four character classes; letters and digits satisfy the rule.
+    var sqlPassword = builder.AddParameter("sql-password", new GenerateParameterDefault
+    {
+        MinLength = 32, Special = false, MinLower = 1, MinUpper = 1, MinNumeric = 1
+    }, secret: true, persist: true);
     var sql = builder.AddSqlServer("sql", sqlPassword, port: isTesting ? null : 38433)
         .WithImage(ContainerImages.SqlServerRepository)
         .WithImageRegistry(ContainerImages.MicrosoftContainerRegistry)
@@ -106,11 +111,15 @@ IResourceBuilder<ParameterResource>? s3SecretKey = null;
 
 if (nonAzureLane)
 {
-    // Dev-only credentials for a local container, exposed as parameters so a run can override them with
-    // Parameters__s3-access-key / Parameters__s3-secret-key. They are never real secrets, and the
-    // bucket itself is created by the Api/Scheduler startup task (IS3BucketProvisioner), not an init container.
-    s3AccessKey = builder.AddParameter("s3-access-key", "taskflow-development");
-    s3SecretKey = builder.AddParameter("s3-secret-key", "taskflow-development-secret", secret: true);
+    // Persist credentials with the local resource so restarts reuse the same identity.
+    s3AccessKey = builder.AddParameter("s3-access-key", new GenerateParameterDefault
+    {
+        MinLength = 20, Special = false
+    }, secret: true, persist: true);
+    s3SecretKey = builder.AddParameter("s3-secret-key", new GenerateParameterDefault
+    {
+        MinLength = 40, Special = false
+    }, secret: true, persist: true);
 
     seaweedFs = builder.AddContainer("seaweedfs", ContainerImages.SeaweedFsRepository)
         .WithImageTag(ContainerImages.SeaweedFsTag)

@@ -1,4 +1,3 @@
-using AppHost;
 using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using EF.IntegrationTesting.Aspire;
@@ -167,10 +166,8 @@ internal static class AspireTestHost
                 args: [],
                 configureBuilder: (appOptions, hostSettings) =>
                 {
-                    appOptions.DisableDashboard = true;
+                    AspireTestSecrets.Configure(appOptions, hostSettings);
                     appOptions.EnableResourceLogging = hostContext.IncludeResourceLogs;
-                    hostSettings.Configuration ??= new();
-                    hostSettings.Configuration["Parameters:sql-password"] = LocalSqlSettings.SharedSaPassword;
                 },
                 cancellationToken: token),
             ct);

@@ -1,3 +1,4 @@
+using Test.Support.Hosting;
 using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using EF.IntegrationTesting.Aspire;
@@ -104,9 +105,9 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
                 token => DistributedApplicationTestingBuilder.CreateAsync(
                     appHostProgramType,
                     args: [],
-                    configureBuilder: (appOptions, _) =>
+                    configureBuilder: (appOptions, hostSettings) =>
                     {
-                        appOptions.DisableDashboard = true;
+                        AspireTestSecrets.Configure(appOptions, hostSettings);
                         appOptions.EnableResourceLogging = hostContext.IncludeResourceLogs;
                     },
                     cancellationToken: token),

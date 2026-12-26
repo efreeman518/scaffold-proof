@@ -1,3 +1,4 @@
+using Test.Support.Hosting;
 using AppHost;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
@@ -162,7 +163,7 @@ public sealed class AppHostLaneTopologyTests
         var builder = await DistributedApplicationTestingBuilder.CreateAsync(
             programType,
             args: [],
-            configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true,
+            configureBuilder: AspireTestSecrets.Configure,
             cancellationToken: TestContext.CancellationToken);
 
         var postgres = builder.Resources.Single(resource => resource.Name == "postgres");
@@ -226,7 +227,7 @@ public sealed class AppHostLaneTopologyTests
         await DistributedApplicationTestingBuilder.CreateAsync(
             Type.GetType("Program, AppHost", throwOnError: true)!,
             args: [],
-            configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true,
+            configureBuilder: AspireTestSecrets.Configure,
             cancellationToken: TestContext.CancellationToken);
 
     [TestMethod]
@@ -632,7 +633,7 @@ public sealed class AppHostLaneTopologyTests
         var builder = await DistributedApplicationTestingBuilder.CreateAsync(
             programType,
             args: [.. args],
-            configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true);
+            configureBuilder: AspireTestSecrets.Configure);
 
         var resourceNames = builder.Resources.Select(resource => resource.Name).ToHashSet(StringComparer.Ordinal);
         var containerImages = builder.Resources
