@@ -97,7 +97,7 @@ readModelProviders: [Cosmos, PostgreSqlJsonb, MongoDb]                 # Canonic
 auditProviders: [AzureTable, Relational]                             # Audit:Provider, see D-039
 searchProviders: [AzureAiSearch, PgVector, Sql]                      # Search:Provider, see D-040 (Sql = NoOpSearchService prefix search)
 aiProviders: [AzureInference, OpenAICompatible, None]  # AiServices:Provider, see D-041
-dataProtectionPersistence: [AzureBlob, Redis, None]                  # DataProtection:Persistence, see D-043 (None logs a warning)
+dataProtectionPersistence: [AzureBlob, Redis]                        # DataProtection:Persistence, see D-043
 
 deployTargets: [ContainerApps, DockerCompose]
 commonHosts: [Redis, DatabaseMigrator, Api, Gateway, Scheduler, Blazor, React, Uno]
