@@ -133,4 +133,12 @@
     </PropertyGroup>
   </Target>
 
+  <!-- Publish does not remove files of an earlier publish, and the app assembly name carries a content fingerprint, so a
+       second publish into the same folder left two of them and TaskFlow.Uno.WasmHost refused to start. -->
+  <Target Name="ClearPublishedWebRoot"
+          BeforeTargets="PrepareForPublish"
+          Condition="$(TargetFramework.Contains('-browserwasm')) and '$(PublishDir)' != ''">
+    <RemoveDir Directories="$([MSBuild]::NormalizeDirectory('$(PublishDir)'))wwwroot" />
+  </Target>
+
 </Project>
