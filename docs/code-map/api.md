@@ -7,6 +7,8 @@
 | Feature | Entry file |
 | --- | --- |
 | Task and child CRUD | `TaskItemEndpoints.cs`, `TaskItemCqrsEndpoints.cs` |
+| Category and tag CRUD | `CategoryEndpoints.cs`, `CategoryCqrsEndpoints.cs`, `TagEndpoints.cs`, `TagCqrsEndpoints.cs` |
+| Standalone comment and checklist reads | `CommentEndpoints.cs`, `CommentCqrsEndpoints.cs`, `ChecklistItemEndpoints.cs`, `ChecklistItemCqrsEndpoints.cs` |
 | Attachments | `AttachmentEndpoints.cs`, `AttachmentCqrsEndpoints.cs` |
 | Read snapshots and export | `TaskFlowReadEndpoints.cs` |
 | Task views | `TaskViewEndpoints.cs` |

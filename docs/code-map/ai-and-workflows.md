@@ -7,13 +7,13 @@ HostingLaneResolver owns permitted provider combinations. Sql search is the defa
 - `TaskFlowSearchService.cs` implements Azure AI Search. `TaskItemSearchIndexDefinition.cs` defines the indexed document shape.
 - `PgVectorSearchService.cs` implements PostgreSQL vector search and checks the supported search mode. `PgVectorTaskEmbeddingRepository.cs` stores embeddings.
 - `NoOpSearchService.cs` is the SQL fallback search service.
-- `RegisterServices.VectorSearch.cs` handles vector infrastructure and embedding consumer registration; embedding dimensions and provider requirements are checked in AiServiceCollectionExtensions.
+- `RegisterServices.VectorSearch.cs` handles vector infrastructure and embedding consumer registration, including the PgVector requirement for PostgreSql. AiServiceCollectionExtensions checks dimensions, embedding generator and Azure search endpoint requirements.
 
-`SearchEndpoints.cs` is the HTTP entry. `TaskItemRepositoryTrxn.cs` supplies the committed search document; the TaskEmbeddingConsumer in `IntegrationEventConsumers.cs` refreshes the index. `TaskSearchRebuild.cs` is the scheduler rebuild entry. When changing indexed fields, read those paths and the domain search-field event creation in `TaskItem.cs`.
+`SearchEndpoints.cs` is the HTTP entry. `TaskItemRepositoryTrxn.cs` supplies the committed search document; the TaskEmbeddingConsumer in `IntegrationEventConsumers.cs` refreshes the index. The scheduler accepts the rebuild-search argument in `src/Host/TaskFlow.Scheduler/Program.cs` and runs `TaskSearchRebuild.cs`. When changing indexed fields, read those paths and the domain search-field event creation in `TaskItem.cs`.
 
 ## AI composition
 
-`RegisterServices.AiChatClient.cs` selects AzureInference, OpenAICompatible or None through the shared lane contract. `ServiceCollectionExtensions.cs` registers the AI assistant and demo services according to the chat-client availability.
+`RegisterServices.AiChatClient.cs` selects AzureInference, OpenAICompatible or None through the shared lane contract. AiServiceCollectionExtensions selects the live or no-op assistant according to chat-client availability and always registers the demo services.
 
 `TaskAssistantAgentService.cs` and `TaskItemTools.cs` implement the assistant and its tools. `AiDemoEndpoints.cs` and `AgentEndpoints.cs` expose the AI surface. TaskAiReviewConsumer handles task-created events and invokes the review path registered as IAiTaskReviewer.
 

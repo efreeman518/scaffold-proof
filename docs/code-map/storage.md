@@ -10,13 +10,13 @@ Read-model selection is in `RegisterServices.ReadModel.cs` and the Cosmos regist
 - `RelationalTaskViewRepository.cs` for PostgreSQL JSONB, using the application database.
 - `MongoTaskViewRepository.cs` for the explicit NonAzure MongoDB alternative.
 
-The projection consumer in `IntegrationEventConsumers.cs` is the event-driven entry point. Changes to the projection shape must agree with the storage implementations and `TaskViewDocument.cs`. See [hosting](hosting.md) for the lane contract.
+The projection consumer in `IntegrationEventConsumers.cs` is the event-driven entry point. Changes to the projection shape must agree with the storage implementations and `TaskViewDocument.cs`, plus `TaskViewRecord.cs` and the explicit upsert column mapping in RelationalTaskViewRepository. See [hosting](hosting.md) for the lane contract.
 
 ## Snapshots and cache
 
 `TaskFlowReadService.cs` owns summary, metadata and stream export. Summary and metadata are cached, while export streams the tenant's data. `TaskFlowCache.cs` owns cache keys, profiles and tenant/entity tags; `RegisterCachingServices.cs` sets the shared cache defaults and telemetry.
 
-Before changing a task or metadata write, read the affected application service and CQRS handler for snapshot invalidation. Cache serialization and tag rules are exercised by `CachingArchitectureTests.cs` and `TaskFlowCacheKeyTests.cs`.
+Before changing a task or metadata write, read the affected application service and CQRS handler for snapshot invalidation. Cache serialization round trips are exercised by `CacheSerializerTests.cs`; architecture and key/tag rules by `CachingArchitectureTests.cs` and `TaskFlowCacheKeyTests.cs`.
 
 ## Attachments and audit
 

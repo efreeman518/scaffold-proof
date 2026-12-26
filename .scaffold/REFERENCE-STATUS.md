@@ -4,7 +4,7 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
-Code map guard (2026-12-26): three architecture tests check that files named in `docs/code-map/` exist, that links resolve and that the index is complete. The full Test.Architecture project passed locally with 90 of 90 tests.
+Code map guard (2026-12-26): three architecture tests check named files, relative links and index completeness, and map file size. The result tables below record earlier runs. The full Test.Architecture project passed locally with 90 of 90 tests.
 
 Functions artifact and Foundry client verification (2026-12-15): the local Release publish contained 25 DLLs under `.azurefunctions`, the directory included by the pinned Azure artifact upload. The Release Aspire test build completed without warnings. All 47 offline Aspire checks passed, including two retry cases that verified one attempt for a workflow-start POST and four for a GET after a transient response.
 

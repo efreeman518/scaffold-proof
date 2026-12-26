@@ -9,30 +9,36 @@ public sealed partial class CodeMapTests
     private const int MaxFileBytes = 30 * 1024;
 
     private static readonly string[] SkippedFolders =
-        ["bin", "obj", "node_modules", ".git", ".tmp", "TestResults", ".vs", "artifacts", "publish"];
+        ["bin", "obj", "node_modules", ".git", ".scaffold-source", ".tmp", "TestResults", ".vs", "artifacts", "publish"];
 
     [GeneratedRegex(@"`(?<path>[A-Za-z0-9_.][A-Za-z0-9_./-]*\.(?:csproj|cs|razor|ps1|psm1|py|json|yml|yaml|md|css|js|jsx|ts|tsx|html|props|targets|slnx|slnf|sh|sql|xaml|txt|proto))`")]
     private static partial Regex NamedFile();
 
-    [GeneratedRegex(@"\]\((?<target>[^)#\s]+)(?:#[^)]*)?\)")]
+    [GeneratedRegex(@"\]\((?:<(?<target>[^>#]+)(?:#[^>]*)?>|(?<target>[^)#\s]+)(?:#[^)\s]*)?)(?:\s+[^)]+)?\s*\)")]
     private static partial Regex Link();
 
     [TestMethod]
     public void Every_file_the_map_names_exists()
     {
         var files = Walk(new DirectoryInfo(RepoFiles.Root))
-            .Select(file => "/" + Path.GetRelativePath(RepoFiles.Root, file).Replace('\\', '/'))
+            .Select(file => Path.GetRelativePath(RepoFiles.Root, file).Replace('\\', '/'))
             .ToList();
 
-        var missing = MapFiles()
+        var references = MapFiles()
             .SelectMany(map => NamedFile().Matches(File.ReadAllText(map))
                 .Select(match => (Map: Path.GetFileName(map), Name: match.Groups["path"].Value)))
             .Distinct()
-            .Where(reference => !files.Any(file => file.EndsWith("/" + reference.Name, StringComparison.Ordinal)))
+            .ToList();
+        Assert.IsTrue(references.Count > 0, "The code map names no files.");
+
+        var missing = references
+            .Where(reference => reference.Name.Contains('/')
+                ? !files.Contains(reference.Name, StringComparer.Ordinal)
+                : files.Count(file => Path.GetFileName(file) == reference.Name) != 1)
             .Select(reference => $"docs/code-map/{reference.Map} names `{reference.Name}`")
             .ToList();
 
-        Assert.IsEmpty(missing, "Correct missing file references:\n" + string.Join('\n', missing));
+        Assert.IsEmpty(missing, "Correct missing or ambiguous file references:\n" + string.Join('\n', missing));
     }
 
     [TestMethod]

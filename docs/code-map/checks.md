@@ -22,7 +22,7 @@ Use the project-level commands in [AGENTS](../../AGENTS.md). The main solution i
 
 CI runs Unit, Architecture, Endpoint, FlowEngine definition and Aspire topology checks. The Aspire mesh, browser, component integration and E2E jobs have explicit manual dispatch conditions. The workflow also gates migration model drift and deployment contracts.
 
-`Directory.Build.props` sets shared build policy, including warnings as errors. `Directory.Packages.props` carries central NuGet pins; `global.json` pins the SDK. Read the package holds in AGENTS before refreshing dependencies.
+[Directory.Build.props](../../Directory.Build.props) sets shared build policy, including warnings as errors. `Directory.Packages.props` carries central NuGet pins; `global.json` pins the SDK. Read the package holds in AGENTS before refreshing dependencies.
 
 ## Release pointers
 
