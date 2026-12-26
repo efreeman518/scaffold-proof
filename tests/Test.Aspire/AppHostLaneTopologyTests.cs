@@ -1,3 +1,4 @@
+using Test.Support.Hosting;
 using AppHost;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
@@ -51,6 +52,74 @@ public sealed class AppHostLaneTopologyTests
         "AiServices__AgentModelDeployment",
         "AiServices:AgentModelDeployment"
     ];
+
+    [TestMethod]
+    [DataRow("NonAzure")]
+    [DataRow("Azure")]
+    public async Task LocalCredentials_AreSecretAndPersistedPerStore(string lane)
+    {
+        var names = lane == "Azure"
+            ? new[] { "sql-password", "redis-password" }
+            : new[] { "postgres-password", "redis-password", "rabbitmq-password", "s3-access-key", "s3-secret-key" };
+        var programType = Type.GetType("Program, AppHost", throwOnError: true)!;
+        var developerStoreBefore = AspireTestSecrets.SnapshotDeveloperStore(programType);
+
+        using var environment = new EnvironmentVariableScope();
+        foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
+        environment.Set(HostingLaneResolver.LaneEnvironmentVariable, lane);
+        environment.Set("TASKFLOW_ASPIRE_TESTING", "true");
+        foreach (var name in names)
+        {
+            environment.Set($"Parameters__{name}", null);
+            environment.Set($"Parameters:{name}", null);
+        }
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
+        var first = await ResolveCredentialsAsync();
+        var second = await ResolveCredentialsAsync();
+        using var otherEnvironment = new EnvironmentVariableScope();
+        using var otherSecrets = AspireTestSecrets.IsolateStore(otherEnvironment);
+        var third = await ResolveCredentialsAsync();
+        foreach (var name in names)
+        {
+            Assert.IsTrue(first[name] == second[name], $"{name} must persist across graphs sharing a store.");
+            Assert.IsTrue(first[name] != third[name], $"{name} must be generated independently for each store.");
+        }
+
+        Assert.IsTrue(developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(programType),
+            "Resolving test credentials changed the AppHost developer secrets store.");
+
+        async Task<Dictionary<string, string?>> ResolveCredentialsAsync()
+        {
+            var builder = await DistributedApplicationTestingBuilder.CreateAsync(
+                programType,
+                args: [],
+                configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true,
+                cancellationToken: TestContext.CancellationToken);
+
+            var parameters = names.ToDictionary(name => name, name => name switch
+            {
+                "postgres-password" => builder.Resources.OfType<PostgresServerResource>().Single().PasswordParameter,
+                "sql-password" => builder.Resources.OfType<SqlServerServerResource>().Single(resource => resource.Name == "sql").PasswordParameter,
+                "redis-password" => builder.Resources.OfType<RedisResource>().Single().PasswordParameter,
+                "rabbitmq-password" => builder.Resources.OfType<RabbitMQServerResource>().Single().PasswordParameter,
+                _ => builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == name)
+            });
+            await using var app = await builder.BuildAsync(TestContext.CancellationToken);
+            var values = new Dictionary<string, string?>();
+            foreach (var name in names)
+            {
+                var parameter = parameters[name];
+                Assert.IsNotNull(parameter, $"{name} must have a parameter.");
+                Assert.IsTrue(parameter.Secret, $"{name} must be secret.");
+                Assert.IsNotNull(parameter.Default, $"{name} must have a generated default.");
+                var value = await parameter.GetValueAsync(TestContext.CancellationToken);
+                Assert.IsFalse(string.IsNullOrEmpty(value), $"{name} must resolve a value.");
+                values.Add(name, value);
+            }
+
+            return values;
+        }
+    }
 
     [TestMethod]
     public void LaneContract_MatchesSharedSelectorNames()
@@ -158,11 +227,12 @@ public sealed class AppHostLaneTopologyTests
         using var environment = new EnvironmentVariableScope();
         foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var programType = Type.GetType("Program, AppHost", throwOnError: true)!;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync(
             programType,
             args: [],
-            configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true,
+            configureBuilder: AspireTestSecrets.Configure,
             cancellationToken: TestContext.CancellationToken);
 
         var postgres = builder.Resources.Single(resource => resource.Name == "postgres");
@@ -183,6 +253,7 @@ public sealed class AppHostLaneTopologyTests
         using var environment = new EnvironmentVariableScope();
         foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var builder = await CreatePersistentGraphAsync();
 
         foreach (var name in new[] { "postgres", "redis", "rabbitmq", "seaweedfs" })
@@ -208,6 +279,7 @@ public sealed class AppHostLaneTopologyTests
         foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
         environment.Set("TASKFLOW_ASPIRE_LOAD_PROFILE", loadProfile);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var builder = await CreatePersistentGraphAsync();
         var api = builder.Resources.OfType<IResourceWithEnvironment>().Single(resource => resource.Name == "taskflowapi");
         var configuration = await ExecutionConfigurationBuilder.Create(api)
@@ -226,7 +298,7 @@ public sealed class AppHostLaneTopologyTests
         await DistributedApplicationTestingBuilder.CreateAsync(
             Type.GetType("Program, AppHost", throwOnError: true)!,
             args: [],
-            configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true,
+            configureBuilder: AspireTestSecrets.Configure,
             cancellationToken: TestContext.CancellationToken);
 
     [TestMethod]
@@ -628,11 +700,12 @@ public sealed class AppHostLaneTopologyTests
         };
         if (manifestMode) args.AddRange(["--publisher", "manifest"]);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var programType = Type.GetType("Program, AppHost", throwOnError: true)!;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync(
             programType,
             args: [.. args],
-            configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true);
+            configureBuilder: AspireTestSecrets.Configure);
 
         var resourceNames = builder.Resources.Select(resource => resource.Name).ToHashSet(StringComparer.Ordinal);
         var containerImages = builder.Resources

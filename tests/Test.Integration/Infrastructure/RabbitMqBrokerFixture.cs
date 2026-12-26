@@ -13,7 +13,7 @@ internal static class RabbitMqBrokerFixture
 {
     private const string Image = ContainerImages.RabbitMq;
     private const string Username = "taskflow";
-    private const string Password = "taskflow-password";
+    private static readonly string Password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
 
     private static readonly ContainerFixture<RabbitMqContainer> Broker = new(() => new RabbitMqBuilder(Image)
         .WithUsername(Username)

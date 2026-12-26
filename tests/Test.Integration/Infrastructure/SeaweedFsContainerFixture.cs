@@ -9,8 +9,8 @@ namespace Test.Integration.Infrastructure;
 internal static class SeaweedFsContainerFixture
 {
     private const int S3Port = 8333;
-    internal const string AccessKey = "taskflow-development";
-    internal const string SecretKey = "taskflow-development-secret";
+    internal static readonly string AccessKey = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(10));
+    internal static readonly string SecretKey = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20));
 
     private static readonly ContainerFixture<IContainer> SeaweedFs = new(() => new ContainerBuilder(ContainerImages.SeaweedFs)
         .WithCommand("mini", "-dir=/data")

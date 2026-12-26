@@ -1,4 +1,3 @@
-using AppHost;
 using Aspire.Hosting;
 using Aspire.Hosting.Testing;
 using EF.IntegrationTesting.Aspire;
@@ -31,6 +30,8 @@ internal static class AspireTestHost
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     private static EnvironmentVariableScope? _environment;
+    private static IDisposable? _secrets;
+    private static Action? _verifyDeveloperStore;
     private static AspireTestHostContext? _hostContext;
 
     /// <summary>
@@ -140,6 +141,7 @@ internal static class AspireTestHost
         // AppHost.cs reads these via Environment.GetEnvironmentVariable, so they must be process env vars.
         _environment = new EnvironmentVariableScope()
             .Set("TASKFLOW_ASPIRE_TESTING", "true");
+        _secrets = AspireTestSecrets.IsolateStore(_environment);
 
         if (!TestEnvironment.IsFalse(RunFunctionsTestsEnvironmentVariable) && EnsureFuncToolAvailable())
             _environment.Set("TASKFLOW_ASPIRE_FUNCTIONS_AVAILABLE", "true");
@@ -160,6 +162,10 @@ internal static class AspireTestHost
 
         var appHostProgramType = Type.GetType("Program, AppHost", throwOnError: true)!;
 
+        var developerStoreBefore = AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType);
+        _verifyDeveloperStore = () => Assert.IsTrue(
+            developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType),
+            "The AppHost developer secrets store changed during the test run (by the test graph, or by another AppHost or CLI).");
         var builder = await hostContext.RunStartupStepAsync(
             "create Aspire mesh test host",
             token => DistributedApplicationTestingBuilder.CreateAsync(
@@ -167,10 +173,8 @@ internal static class AspireTestHost
                 args: [],
                 configureBuilder: (appOptions, hostSettings) =>
                 {
-                    appOptions.DisableDashboard = true;
+                    AspireTestSecrets.Configure(appOptions, hostSettings);
                     appOptions.EnableResourceLogging = hostContext.IncludeResourceLogs;
-                    hostSettings.Configuration ??= new();
-                    hostSettings.Configuration["Parameters:sql-password"] = LocalSqlSettings.SharedSaPassword;
                 },
                 cancellationToken: token),
             ct);
@@ -223,6 +227,7 @@ internal static class AspireTestHost
     internal static async Task StopAsync(CancellationToken ct)
     {
         var hostContext = _hostContext;
+        var verifyDeveloperStore = _verifyDeveloperStore;
         try
         {
             if (hostContext is not null)
@@ -232,12 +237,17 @@ internal static class AspireTestHost
         {
             AspireApp = null;
             _hostContext = null;
+            _verifyDeveloperStore = null;
             _environment?.Dispose();
             _environment = null;
+            _secrets?.Dispose();
+            _secrets = null;
             AiProvider = AspireAiProvider.None;
             ReactAvailable = false;
             UnoWasmAvailable = false;
         }
+
+        verifyDeveloperStore?.Invoke();
     }
 
     /// <summary>
