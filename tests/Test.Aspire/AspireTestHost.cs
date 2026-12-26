@@ -31,6 +31,7 @@ internal static class AspireTestHost
 
     private static EnvironmentVariableScope? _environment;
     private static IDisposable? _secrets;
+    private static Action? _verifyDeveloperStore;
     private static AspireTestHostContext? _hostContext;
 
     /// <summary>
@@ -162,6 +163,9 @@ internal static class AspireTestHost
         var appHostProgramType = Type.GetType("Program, AppHost", throwOnError: true)!;
 
         var developerStoreBefore = AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType);
+        _verifyDeveloperStore = () => Assert.IsTrue(
+            developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType),
+            "The test graph changed the AppHost developer secrets store.");
         var builder = await hostContext.RunStartupStepAsync(
             "create Aspire mesh test host",
             token => DistributedApplicationTestingBuilder.CreateAsync(
@@ -197,8 +201,6 @@ internal static class AspireTestHost
             "start Aspire mesh test host",
             token => AspireApp.StartAsync(token),
             ct);
-        Assert.IsTrue(developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType),
-            "Starting the test graph changed the AppHost developer secrets store.");
         AiProvider = SelectRequestedAiProviderForTesting();
 
         // Bounded by whatever remains of the ~900 s (15 min) cumulative startup budget (StartupTimeoutEnvironmentVariable,
@@ -225,6 +227,7 @@ internal static class AspireTestHost
     internal static async Task StopAsync(CancellationToken ct)
     {
         var hostContext = _hostContext;
+        var verifyDeveloperStore = _verifyDeveloperStore;
         try
         {
             if (hostContext is not null)
@@ -234,6 +237,7 @@ internal static class AspireTestHost
         {
             AspireApp = null;
             _hostContext = null;
+            _verifyDeveloperStore = null;
             _environment?.Dispose();
             _environment = null;
             _secrets?.Dispose();
@@ -242,6 +246,8 @@ internal static class AspireTestHost
             ReactAvailable = false;
             UnoWasmAvailable = false;
         }
+
+        verifyDeveloperStore?.Invoke();
     }
 
     /// <summary>

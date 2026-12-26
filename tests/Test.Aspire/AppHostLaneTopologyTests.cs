@@ -56,7 +56,7 @@ public sealed class AppHostLaneTopologyTests
     [TestMethod]
     [DataRow("NonAzure")]
     [DataRow("Azure")]
-    public async Task LocalCredentials_AreSecretAndGeneratedForEachGraph(string lane)
+    public async Task LocalCredentials_AreSecretAndPersistedPerStore(string lane)
     {
         var names = lane == "Azure"
             ? new[] { "sql-password", "redis-password" }
@@ -64,29 +64,37 @@ public sealed class AppHostLaneTopologyTests
         var programType = Type.GetType("Program, AppHost", throwOnError: true)!;
         var developerStoreBefore = AspireTestSecrets.SnapshotDeveloperStore(programType);
 
+        using var environment = new EnvironmentVariableScope();
+        foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
+        environment.Set(HostingLaneResolver.LaneEnvironmentVariable, lane);
+        environment.Set("TASKFLOW_ASPIRE_TESTING", "true");
+        foreach (var name in names)
+        {
+            environment.Set($"Parameters__{name}", null);
+            environment.Set($"Parameters:{name}", null);
+        }
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var first = await ResolveCredentialsAsync();
         var second = await ResolveCredentialsAsync();
+        using var otherEnvironment = new EnvironmentVariableScope();
+        using var otherSecrets = AspireTestSecrets.IsolateStore(otherEnvironment);
+        var third = await ResolveCredentialsAsync();
         foreach (var name in names)
-            Assert.IsTrue(first[name] != second[name], $"{name} must be generated independently for each graph.");
+        {
+            Assert.IsTrue(first[name] == second[name], $"{name} must persist across graphs sharing a store.");
+            Assert.IsTrue(first[name] != third[name], $"{name} must be generated independently for each store.");
+        }
 
         Assert.IsTrue(developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(programType),
             "Resolving test credentials changed the AppHost developer secrets store.");
 
         async Task<Dictionary<string, string?>> ResolveCredentialsAsync()
         {
-            using var environment = new EnvironmentVariableScope();
-            foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
-            environment.Set(HostingLaneResolver.LaneEnvironmentVariable, lane);
-            environment.Set("TASKFLOW_ASPIRE_TESTING", "true");
-            using var secrets = AspireTestSecrets.IsolateStore(environment);
-
             var builder = await DistributedApplicationTestingBuilder.CreateAsync(
                 programType,
                 args: [],
                 configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true,
                 cancellationToken: TestContext.CancellationToken);
-            foreach (var name in names)
-                builder.Configuration[$"Parameters:{name}"] = null;
 
             var parameters = names.ToDictionary(name => name, name => name switch
             {
@@ -219,6 +227,7 @@ public sealed class AppHostLaneTopologyTests
         using var environment = new EnvironmentVariableScope();
         foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var programType = Type.GetType("Program, AppHost", throwOnError: true)!;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync(
             programType,
@@ -244,6 +253,7 @@ public sealed class AppHostLaneTopologyTests
         using var environment = new EnvironmentVariableScope();
         foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var builder = await CreatePersistentGraphAsync();
 
         foreach (var name in new[] { "postgres", "redis", "rabbitmq", "seaweedfs" })
@@ -269,6 +279,7 @@ public sealed class AppHostLaneTopologyTests
         foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
         environment.Set("TASKFLOW_ASPIRE_LOAD_PROFILE", loadProfile);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var builder = await CreatePersistentGraphAsync();
         var api = builder.Resources.OfType<IResourceWithEnvironment>().Single(resource => resource.Name == "taskflowapi");
         var configuration = await ExecutionConfigurationBuilder.Create(api)
@@ -689,6 +700,7 @@ public sealed class AppHostLaneTopologyTests
         };
         if (manifestMode) args.AddRange(["--publisher", "manifest"]);
 
+        using var secrets = AspireTestSecrets.IsolateStore(environment);
         var programType = Type.GetType("Program, AppHost", throwOnError: true)!;
         var builder = await DistributedApplicationTestingBuilder.CreateAsync(
             programType,

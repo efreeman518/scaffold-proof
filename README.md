@@ -37,6 +37,7 @@ Multi-tenant (row-level tenancy, fail-closed tenant filter). Event-driven async 
 - **Workloads:** `dotnet workload install wasm-tools aspire` (required for the Uno WASM host and the Aspire AppHost).
 - **Docker-compatible container runtime** (Docker Desktop, headless Docker Engine, or Podman) - no desktop UI is required. Aspire starts only the selected lane: PostgreSQL/RabbitMQ/SeaweedFS with optional MongoDB by default, or the Azure emulators with `TASKFLOW_LANE=Azure`, plus common Redis and application services.
 - **Private NuGet feed access:** the `EF.*` packages (platform and FlowEngine) restore from GitHub Packages via the `EFGithub` source in [`nuget.config`](nuget.config). A local restore needs a classic GitHub token with `read:packages` for source key `EFGithub`. On Windows, store it encrypted in your user NuGet config: `dotnet nuget add source https://nuget.pkg.github.com/efreeman518/index.json --name EFGithub --username <user> --password <token> --configfile "$env:APPDATA\NuGet\NuGet.Config"`, or, when that config already has the source, `dotnet nuget update source EFGithub --username <user> --password <token> --configfile "$env:APPDATA\NuGet\NuGet.Config"`. Elsewhere NuGet cannot encrypt a stored password, so set `NuGetPackageSourceCredentials_EFGithub=Username=<user>;Password=<token>` in the environment instead; the local compose build always reads it from there. CI supplies it from the `NUGET_PAT` secret.
+- **Aspire CLI:** `dotnet tool install -g Aspire.Cli` (required for `aspire secret set`).
 - **Local tools:** `dotnet tool restore` restores Stryker.NET and the other tools declared in the tool manifest.
 
 ### Run
@@ -53,7 +54,7 @@ aspire secret set Parameters:postgres-password --apphost src/Host/Aspire/AppHost
 aspire secret set Parameters:sql-password --apphost src/Host/Aspire/AppHost
 ```
 
-Use the command for the selected lane. To reuse existing S3 credentials, set `Parameters:s3-access-key` and `Parameters:s3-secret-key` the same way. To start with an empty database instead, stop the AppHost and remove its persistent database container and corresponding `taskflow-postgres-data` or `taskflow-sql-data` volume. This permanently deletes the local database; back up any data you need first.
+Use the command for the selected lane. To reuse existing S3 credentials, find them in the Git history of `src/Host/Aspire/AppHost/AppHost.cs` and set `Parameters:s3-access-key` and `Parameters:s3-secret-key` the same way. To start with an empty database instead, stop the AppHost and remove its persistent database container and corresponding `taskflow-postgres-data` or `taskflow-sql-data` volume. To reset S3 storage, stop the AppHost and remove the SeaweedFS container and `taskflow-seaweedfs-data` volume. These resets permanently delete local data; back up any data you need first.
 
 Use the Aspire dashboard to discover the Gateway, API, and Blazor URLs; ports are allocated per run. See [AI Demos](#ai-demos-azure-ai-foundry-and-openai-compatible-endpoints) for AI-specific run modes.
 

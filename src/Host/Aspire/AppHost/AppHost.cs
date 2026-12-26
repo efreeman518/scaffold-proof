@@ -45,7 +45,7 @@ var useRabbitMq = string.Equals(messagingProviderName, "RabbitMq", StringCompari
 var useAzureSearch = string.Equals(lane.Search, "AzureAiSearch", StringComparison.OrdinalIgnoreCase);
 
 // Infrastructure resources
-// In Testing mode: non-persistent, no named volume, random port - ensures fresh container with known password.
+// In Testing mode: non-persistent, no named volume, random port - ensures fresh container with generated credentials.
 // In dev/prod: persistent with named volume on fixed port.
 // Persistent containers are proxyless: the container runtime publishes each port on 127.0.0.1 only. Their
 // endpoints therefore target 127.0.0.1 (UseIpv4Loopback), so connection strings, service URLs and Aspire's own

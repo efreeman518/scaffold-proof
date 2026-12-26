@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration.UserSecrets;
 using System.Reflection;
 using Microsoft.Extensions.Hosting;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Test.Support.Hosting;
 
@@ -41,12 +42,31 @@ public static class AspireTestSecrets
     {
         var id = appHostProgramType.Assembly.GetCustomAttribute<UserSecretsIdAttribute>()!.UserSecretsId;
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".aspire", "secrets", id, "Development.json");
-        return File.Exists(path) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) : null;
+            ".aspire", "secrets", id);
+        if (!Directory.Exists(path)) return null;
+
+        var files = Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal)
+            .Select(file => new
+            {
+                Name = Path.GetRelativePath(path, file),
+                Hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))
+            });
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(files)));
     }
 
     private sealed class TemporaryStore(string path) : IDisposable
     {
-        public void Dispose() => File.Delete(path);
+        public void Dispose()
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Warning: Could not delete temporary Aspire secrets file '{path}': {ex.Message}");
+            }
+        }
     }
 }
