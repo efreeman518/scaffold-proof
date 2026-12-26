@@ -236,11 +236,17 @@ static void AddEventTypeSubscription(
 IResourceBuilder<AzureCosmosDBResource>? cosmos = null;
 if (!nonAzureLane && (!isTesting || fullLaneAvailableInTesting))
 {
+#pragma warning disable ASPIRECERTIFICATES001 // WithoutHttpsCertificate is experimental
     cosmos = builder.AddAzureCosmosDB("CosmosDb1")
         .RunAsEmulator(emulator => emulator
             .WithImage(ContainerImages.CosmosEmulatorRepository)
             .WithImageRegistry(ContainerImages.MicrosoftContainerRegistry)
-            .WithImageTag(ContainerImages.CosmosEmulatorTag));
+            .WithImageTag(ContainerImages.CosmosEmulatorTag)
+            // Plain HTTP on every machine. Aspire 17.0.2 requests the developer certificate for this emulator, so it
+            // publishes an https endpoint even where no trusted certificate exists (a CI runner) while the emulator
+            // still answers http, and CosmosDb1 never becomes ready. Remove when Aspire keeps the two in step.
+            .WithoutHttpsCertificate());
+#pragma warning restore ASPIRECERTIFICATES001
 }
 
 // PostgreSQL JSONB is the NonAzure default, so MongoDB is absent unless the read-model switch explicitly

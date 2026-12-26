@@ -378,6 +378,18 @@ public sealed class AppHostLaneTopologyTests
         StringAssert.Contains(source, ".WithHttpHealthCheck(path: \"/cluster/status\", endpointName: \"master\")");
     }
 
+    /// <summary>
+    /// The Cosmos emulator stays on plain HTTP: Aspire would otherwise publish an https endpoint on a machine without a
+    /// trusted developer certificate, where the emulator still answers http.
+    /// </summary>
+    [TestMethod]
+    public void CosmosEmulator_DoesNotUseTheDeveloperCertificate()
+    {
+        var source = ReadAppHostSource();
+        var cosmos = source[source.IndexOf("AddAzureCosmosDB(", StringComparison.Ordinal)..];
+        StringAssert.Contains(cosmos[..cosmos.IndexOf(';')], ".WithoutHttpsCertificate()");
+    }
+
     [TestMethod]
     public void RabbitMqHosts_ReceivePackageConnectionString()
     {
