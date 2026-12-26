@@ -7,8 +7,7 @@
 #
 #   docker compose -f docker-compose.yml -f docker-compose.override.local.yml --profile local up -d --wait
 #
-# Credentials below are dev-only, hard-coded on purpose so CI needs no secret for them. They are not, and
-# must never become, real credentials.
+# Supply machine-specific credentials through the ignored .env file.
 
 services:
   caddy:

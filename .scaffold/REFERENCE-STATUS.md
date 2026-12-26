@@ -4,6 +4,8 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
+Local credential guard (2026-12-26): both lane graphs check that database, Redis, RabbitMQ and S3 credential parameters are secret, have defaults and resolve to the same values across graphs sharing an isolated store and different values across independent stores. That graph test and the mesh lifecycle compare the whole AppHost developer secrets store before and after. Observed on 2026-12-26: Test.Unit 781, Test.Architecture 93, Test.Aspire 71 passed and 15 skipped.
+
 Code map guard (2026-12-26): three architecture tests check named files, relative links and index completeness, and map file size. The result tables below record earlier runs. The full Test.Architecture project passed locally with 90 of 90 tests.
 
 Functions artifact and Foundry client verification (2026-12-15): the local Release publish contained 25 DLLs under `.azurefunctions`, the directory included by the pinned Azure artifact upload. The Release Aspire test build completed without warnings. All 47 offline Aspire checks passed, including two retry cases that verified one attempt for a workflow-start POST and four for a GET after a transient response.
