@@ -380,6 +380,8 @@ internal static class AspireTestHost
             && File.Exists(viteShim);
     }
 
+    // Published output only: with a configured dist path TaskFlow.Uno.WasmHost validates PublishedAssetContract, which
+    // a plain build does not meet, so accepting build output starts a host that exits at once.
     private static string? FindUnoWasmDistPath()
     {
         var repoRoot = FindRepoRoot();
@@ -392,7 +394,7 @@ internal static class AspireTestHost
 
         return Directory.EnumerateFiles(outputRoot, "index.html", SearchOption.AllDirectories)
             .Where(path => path.Contains("net11.0-browserwasm", StringComparison.OrdinalIgnoreCase)
-                && path.Contains($"{Path.DirectorySeparatorChar}wwwroot{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+                && path.Contains($"{Path.DirectorySeparatorChar}publish{Path.DirectorySeparatorChar}wwwroot{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .Select(path => Directory.GetParent(Path.GetDirectoryName(path)!)?.FullName)
             .FirstOrDefault(path => path is not null);

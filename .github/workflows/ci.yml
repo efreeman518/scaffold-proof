@@ -470,8 +470,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Solution restore failed." }
           dotnet build TaskFlow.slnx --no-restore --configuration Release -m:1
           if ($LASTEXITCODE -ne 0) { throw "Solution build failed." }
-          dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj --no-restore --configuration Release -m:1
-          if ($LASTEXITCODE -ne 0) { throw "Uno browser build failed." }
+          # TaskFlow.Uno.WasmHost serves only published output; a plain build has no fingerprinted app assembly.
+          dotnet publish src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -f net11.0-browserwasm --no-restore --configuration Release -m:1
+          if ($LASTEXITCODE -ne 0) { throw "Uno browser publish failed." }
           npm ci --prefix src/UI/TaskFlow.React
           if ($LASTEXITCODE -ne 0) { throw "React package restore failed." }
           npm ci --prefix tests/Test.PlaywrightUI

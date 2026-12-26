@@ -130,8 +130,8 @@ public class AppSurfaceAspireTests
 
             AspireTestHost.ReportMissingPrerequisite(
                 "TASKFLOW_WASM_TESTS_ENABLED",
-                "Uno WASM assets are not built. Run `dotnet restore src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net11.0-browserwasm -p:EnableUnoWasm=true` "
-                + "then `dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net11.0-browserwasm -p:EnableUnoWasm=true --no-restore`, "
+                "Uno WASM assets are not published. Run `dotnet restore src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:Configuration=Release` "
+                + "then `dotnet publish src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -f net11.0-browserwasm --configuration Release --no-restore`, "
                 + "or set TASKFLOW_WASM_TESTS_ENABLED=false to opt out.");
         }
 
