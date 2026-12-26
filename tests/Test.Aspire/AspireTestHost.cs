@@ -30,6 +30,7 @@ internal static class AspireTestHost
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     private static EnvironmentVariableScope? _environment;
+    private static IDisposable? _secrets;
     private static AspireTestHostContext? _hostContext;
 
     /// <summary>
@@ -139,6 +140,7 @@ internal static class AspireTestHost
         // AppHost.cs reads these via Environment.GetEnvironmentVariable, so they must be process env vars.
         _environment = new EnvironmentVariableScope()
             .Set("TASKFLOW_ASPIRE_TESTING", "true");
+        _secrets = AspireTestSecrets.IsolateStore(_environment);
 
         if (!TestEnvironment.IsFalse(RunFunctionsTestsEnvironmentVariable) && EnsureFuncToolAvailable())
             _environment.Set("TASKFLOW_ASPIRE_FUNCTIONS_AVAILABLE", "true");
@@ -159,6 +161,7 @@ internal static class AspireTestHost
 
         var appHostProgramType = Type.GetType("Program, AppHost", throwOnError: true)!;
 
+        var developerStoreBefore = AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType);
         var builder = await hostContext.RunStartupStepAsync(
             "create Aspire mesh test host",
             token => DistributedApplicationTestingBuilder.CreateAsync(
@@ -194,6 +197,8 @@ internal static class AspireTestHost
             "start Aspire mesh test host",
             token => AspireApp.StartAsync(token),
             ct);
+        Assert.IsTrue(developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(appHostProgramType),
+            "Starting the test graph changed the AppHost developer secrets store.");
         AiProvider = SelectRequestedAiProviderForTesting();
 
         // Bounded by whatever remains of the ~900 s (15 min) cumulative startup budget (StartupTimeoutEnvironmentVariable,
@@ -231,6 +236,8 @@ internal static class AspireTestHost
             _hostContext = null;
             _environment?.Dispose();
             _environment = null;
+            _secrets?.Dispose();
+            _secrets = null;
             AiProvider = AspireAiProvider.None;
             ReactAvailable = false;
             UnoWasmAvailable = false;

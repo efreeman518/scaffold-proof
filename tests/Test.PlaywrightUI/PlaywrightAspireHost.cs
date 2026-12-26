@@ -32,6 +32,7 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
 
     private readonly AspireTestHostContext _hostContext;
     private readonly EnvironmentVariableScope _environment;
+    private readonly IDisposable _secrets;
 
     private PlaywrightAspireHost(
         AspireTestHostContext hostContext,
@@ -39,7 +40,8 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
         string blazorBaseUrl,
         IReadOnlyList<string> typeScriptProjects,
         IReadOnlyList<string> diagnosticMessages,
-        EnvironmentVariableScope environment)
+        EnvironmentVariableScope environment,
+        IDisposable secrets)
     {
         _hostContext = hostContext;
         GatewayBaseUrl = gatewayBaseUrl.TrimEnd('/');
@@ -47,6 +49,7 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
         TypeScriptProjects = typeScriptProjects;
         DiagnosticMessages = diagnosticMessages;
         _environment = environment;
+        _secrets = secrets;
     }
 
     internal string GatewayBaseUrl { get; }
@@ -81,6 +84,7 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
         // originals when the host is disposed or its startup fails.
         var environment = new EnvironmentVariableScope();
 
+        var secrets = AspireTestSecrets.IsolateStore(environment);
         DistributedApplication? app = null;
         try
         {
@@ -194,11 +198,13 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
                 blazorBaseUrl,
                 typeScriptProjects,
                 diagnostics,
-                environment);
+                environment,
+                secrets);
         }
         catch (DockerUnavailableException)
         {
             environment.Dispose();
+            secrets.Dispose();
             throw;
         }
         catch (Exception ex)
@@ -222,6 +228,7 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
             }
 
             environment.Dispose();
+            secrets.Dispose();
             if (resourcesUnavailable)
                 throw new ResourceUnavailableException(
                     "Aspire could not launch the test resources. No application process started.", ex);
@@ -238,6 +245,7 @@ internal sealed class PlaywrightAspireHost : IAsyncDisposable
         finally
         {
             _environment.Dispose();
+            _secrets.Dispose();
         }
     }
 

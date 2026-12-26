@@ -46,7 +46,7 @@ dotnet restore TaskFlow.slnx
 dotnet run --project src/Host/Aspire/AppHost
 ```
 
-Aspire generates local database passwords and S3 credentials on first use and persists them in the AppHost's Aspire secrets for the current environment, outside the repository. Keep the same credentials for existing named volumes. Before starting with an existing database volume, restore its password interactively:
+Aspire generates local database passwords and S3 credentials on first use and persists them in the AppHost's Aspire secrets for the current environment, outside the repository. Keep the same credentials for existing named volumes. For a database volume created with the former fixed password, find that password in the Git history of `src/Host/Aspire/AppHost/LocalSqlSettings.cs` and restore it interactively:
 
 ```powershell
 aspire secret set Parameters:postgres-password --apphost src/Host/Aspire/AppHost

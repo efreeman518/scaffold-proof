@@ -647,8 +647,8 @@ jobs:
         run: |
           [[ -n "$NUGET_PAT" ]] || { echo "::error::NUGET_PAT secret is required to build the app images."; exit 1; }
 
-      # CI-only environment. Every credential here matches the dev-only values hard-coded in the local
-      # topology. Passwords are generated per run, masked before use, and never printed.
+      # CI-only environment. Like the local topology, CI generates credentials.
+      # Passwords are generated per run, masked before use, and never printed.
       - name: Write the CI environment
         run: |
           set -euo pipefail

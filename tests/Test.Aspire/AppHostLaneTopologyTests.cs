@@ -54,6 +54,66 @@ public sealed class AppHostLaneTopologyTests
     ];
 
     [TestMethod]
+    [DataRow("NonAzure")]
+    [DataRow("Azure")]
+    public async Task LocalCredentials_AreSecretAndGeneratedForEachGraph(string lane)
+    {
+        var names = lane == "Azure"
+            ? new[] { "sql-password", "redis-password" }
+            : new[] { "postgres-password", "redis-password", "rabbitmq-password", "s3-access-key", "s3-secret-key" };
+        var programType = Type.GetType("Program, AppHost", throwOnError: true)!;
+        var developerStoreBefore = AspireTestSecrets.SnapshotDeveloperStore(programType);
+
+        var first = await ResolveCredentialsAsync();
+        var second = await ResolveCredentialsAsync();
+        foreach (var name in names)
+            Assert.IsTrue(first[name] != second[name], $"{name} must be generated independently for each graph.");
+
+        Assert.IsTrue(developerStoreBefore == AspireTestSecrets.SnapshotDeveloperStore(programType),
+            "Resolving test credentials changed the AppHost developer secrets store.");
+
+        async Task<Dictionary<string, string?>> ResolveCredentialsAsync()
+        {
+            using var environment = new EnvironmentVariableScope();
+            foreach (var name in GraphEnvironmentVariables) environment.Set(name, null);
+            environment.Set(HostingLaneResolver.LaneEnvironmentVariable, lane);
+            environment.Set("TASKFLOW_ASPIRE_TESTING", "true");
+            using var secrets = AspireTestSecrets.IsolateStore(environment);
+
+            var builder = await DistributedApplicationTestingBuilder.CreateAsync(
+                programType,
+                args: [],
+                configureBuilder: (appOptions, _) => appOptions.DisableDashboard = true,
+                cancellationToken: TestContext.CancellationToken);
+            foreach (var name in names)
+                builder.Configuration[$"Parameters:{name}"] = null;
+
+            var parameters = names.ToDictionary(name => name, name => name switch
+            {
+                "postgres-password" => builder.Resources.OfType<PostgresServerResource>().Single().PasswordParameter,
+                "sql-password" => builder.Resources.OfType<SqlServerServerResource>().Single(resource => resource.Name == "sql").PasswordParameter,
+                "redis-password" => builder.Resources.OfType<RedisResource>().Single().PasswordParameter,
+                "rabbitmq-password" => builder.Resources.OfType<RabbitMQServerResource>().Single().PasswordParameter,
+                _ => builder.Resources.OfType<ParameterResource>().Single(resource => resource.Name == name)
+            });
+            await using var app = await builder.BuildAsync(TestContext.CancellationToken);
+            var values = new Dictionary<string, string?>();
+            foreach (var name in names)
+            {
+                var parameter = parameters[name];
+                Assert.IsNotNull(parameter, $"{name} must have a parameter.");
+                Assert.IsTrue(parameter.Secret, $"{name} must be secret.");
+                Assert.IsNotNull(parameter.Default, $"{name} must have a generated default.");
+                var value = await parameter.GetValueAsync(TestContext.CancellationToken);
+                Assert.IsFalse(string.IsNullOrEmpty(value), $"{name} must resolve a value.");
+                values.Add(name, value);
+            }
+
+            return values;
+        }
+    }
+
+    [TestMethod]
     public void LaneContract_MatchesSharedSelectorNames()
     {
         CollectionAssert.AreEqual(

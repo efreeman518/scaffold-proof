@@ -4,7 +4,7 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
-Local credential guard (2026-12-26): a new architecture check rejects literal secret parameter defaults in AppHost source. The source pattern check passed against current source and rejected a synthetic literal. Solution build, Test.Unit and Test.Architecture could not compile without restored project assets in the isolated worktree; the last verified counts remain below.
+Local credential guard (2026-12-26): both lane graphs check that database, Redis, RabbitMQ and S3 credential parameters are secret, have defaults and resolve to different values in independent graphs without injected credentials. The graph tests and mesh startup compare the AppHost developer secrets file before and after resolution or startup. Test.Aspire and Test.Architecture built with 0 warnings and 0 errors; both new graph cases passed. Prior verified counts: Test.Unit 781, Test.Architecture 94, AppHostLaneTopologyTests 40, container-backed Test.Aspire 29 passed and 15 skipped. The removed regex check and two new graph cases give expected totals of 93 architecture and 42 graph tests; complete post-change reruns remain pending.
 
 Code map guard (2026-12-26): three architecture tests check named files, relative links and index completeness, and map file size. The result tables below record earlier runs. The full Test.Architecture project passed locally with 90 of 90 tests.
 

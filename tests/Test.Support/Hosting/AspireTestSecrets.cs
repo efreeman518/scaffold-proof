@@ -1,4 +1,7 @@
 using Aspire.Hosting;
+using EF.Testing.Environment;
+using Microsoft.Extensions.Configuration.UserSecrets;
+using System.Reflection;
 using Microsoft.Extensions.Hosting;
 using System.Security.Cryptography;
 
@@ -12,10 +15,6 @@ public static class AspireTestSecrets
     {
         appOptions.DisableDashboard = true;
         hostSettings.Configuration ??= new();
-        // Aspire 17 resolves both its environment-specific store and the legacy store by ID.
-        var secretsId = $"taskflow-test-{Guid.NewGuid():N}";
-        hostSettings.Configuration["ASPIRE_USER_SECRETS_ID"] = secretsId;
-        hostSettings.Configuration["ASPIRE_SECRETS_FILE"] = Path.Combine(Path.GetTempPath(), secretsId + ".json");
         foreach (var name in new[] { "postgres-password", "sql-password", "redis-password", "rabbitmq-password",
                      "ServiceBus1-sql-pwd" })
         {
@@ -25,5 +24,29 @@ public static class AspireTestSecrets
         hostSettings.Configuration["Parameters:s3-secret-key"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(20));
         hostSettings.Configuration["Parameters:column-encryption-key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         hostSettings.Configuration["Parameters:blind-index-key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    }
+
+    /// <summary>Redirects Aspire's process-level secrets store until the host stops.</summary>
+    public static IDisposable IsolateStore(EnvironmentVariableScope environment)
+    {
+        var id = $"taskflow-test-{Guid.NewGuid():N}";
+        var path = Path.Combine(Path.GetTempPath(), id + ".json");
+        environment.Set("ASPIRE_USER_SECRETS_ID", id)
+            .Set("ASPIRE_SECRETS_FILE", path);
+        return new TemporaryStore(path);
+    }
+
+    /// <summary>Returns the content hash of the AppHost's developer store, or null if absent.</summary>
+    public static string? SnapshotDeveloperStore(Type appHostProgramType)
+    {
+        var id = appHostProgramType.Assembly.GetCustomAttribute<UserSecretsIdAttribute>()!.UserSecretsId;
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".aspire", "secrets", id, "Development.json");
+        return File.Exists(path) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) : null;
+    }
+
+    private sealed class TemporaryStore(string path) : IDisposable
+    {
+        public void Dispose() => File.Delete(path);
     }
 }
