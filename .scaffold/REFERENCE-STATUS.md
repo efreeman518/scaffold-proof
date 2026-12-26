@@ -4,6 +4,8 @@ Canonical current evidence for the TaskFlow reference application. Historical ph
 
 > Update this file only from observed results. TaskFlow CI records the scaffold checkout commit used for cross-repository validation so failures remain diagnosable without creating a compatibility pin.
 
+Code map guard (2026-12-26): three architecture tests check that files named in `docs/code-map/` exist, that links resolve and that the index is complete. The full Test.Architecture project passed locally with 90 of 90 tests.
+
 Functions artifact and Foundry client verification (2026-12-15): the local Release publish contained 25 DLLs under `.azurefunctions`, the directory included by the pinned Azure artifact upload. The Release Aspire test build completed without warnings. All 47 offline Aspire checks passed, including two retry cases that verified one attempt for a workflow-start POST and four for a GET after a transient response.
 
 Functions and Dashboard verification (2026-12-14): Azure.Functions.Sdk 1.1.0 generated a .NET 10 host extension project. Its direct and solution Release restores with transitive NuGet Audit reported no NU19xx diagnostics. The subsequent Functions build with restore disabled completed with zero warnings and errors. The Functions publish output included appsettings.json, all eight trigger metadata entries, and the Service Bus, Blob Storage, and metadata loader extensions. MSBuild computed an absolute Functions working directory. At `e3b6415`, all 372 Release endpoint tests passed, including the default Dashboard registry call and three authorization checks for tenant members. The endpoint run logged the existing FusionCache JSON tuple diagnostic.

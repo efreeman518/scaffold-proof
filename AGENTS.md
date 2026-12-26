@@ -9,16 +9,9 @@ TaskFlow is the compiled proof for the [scaffold-ai](https://github.com/efreeman
 - `.scaffold/` artifacts (domain-specification.yaml, UBIQUITOUS-LANGUAGE.md, DESIGN-DECISIONS.md) are binding. A new term, entity, or design decision updates the artifact before the code.
 - A change that moves build/test counts or vulnerability state refreshes `.scaffold/REFERENCE-STATUS.md` (current truth) in the same commit. Root `HANDOFF.md` holds only the `workflowStatus: complete` sentinel that scaffold-ai's `validate-reference.py` checks.
 
-## Layout
+## Finding code
 
-| Layer | Path |
-|---|---|
-| Domain | `src/Domain/` |
-| Application | `src/Application/` |
-| Infrastructure | `src/Infrastructure/` (EF Core, AI, Storage, Repositories, `TaskFlow.Infrastructure.Caching` - EF.Cache/FusionCache composition, `TaskFlow.Infrastructure.Messaging.RabbitMq` - adapter over the published `EF.Messaging.RabbitMq`, `TaskFlow.Infrastructure.Data.Migrations.{SqlServer,PostgreSql}` - per-provider migration assemblies) |
-| Hosts | `src/Host/` (Api, Gateway, Scheduler, Functions, DatabaseMigrator, Bootstrapper, Aspire, Uno WASM) |
-| UI clients | `src/UI/TaskFlow.ApiClient` (Refitter-generated shared client for Blazor) alongside Blazor, React, Uno |
-| Tests | `tests/` (14 projects; verified counts in REFERENCE-STATUS.md) |
+Open `docs/code-map/README.md`, the one-page index, before searching for how a feature works or where a change belongs. Read its one relevant topic file, then the code it names. Skip the map when you already know the file. Never load the whole folder. Name the map file in the brief when handing a search or slice to another agent. If a change adds, moves or removes something the map describes, update the map in the same PR. When the map and code disagree, the code is right.
 
 ## Build and test
 
@@ -77,7 +70,7 @@ Providers switch by config only, no code change. `TASKFLOW_LANE=Azure|NonAzure` 
 | `TASKFLOW_AUDIT_PROVIDER` | AzureTable, Relational | D-039 |
 | `TASKFLOW_SEARCH_PROVIDER` | AzureAiSearch, PgVector, Sql | local default Sql; PgVector requires NonAzure PostgreSql (D-040) |
 | `TASKFLOW_AI_PROVIDER` | AzureInference, OpenAICompatible, None | local default None (D-041) |
-| `TASKFLOW_DATAPROTECTION_PERSISTENCE` | AzureBlob, Redis, None | strict lane defaults AzureBlob / Redis (D-043) |
+| `TASKFLOW_DATAPROTECTION_PERSISTENCE` | AzureBlob, Redis | strict lane defaults AzureBlob / Redis (D-043) |
 
 - `Database:PostgreSql:PoolerMode=None|Transaction` (config only, default None) appends PgBouncer transaction-pooling connection-string flags (D-045).
 - Health probes (D-049): `/healthz/live` (self only, restart-worthy), `/healthz/ready` (database, outbox, scheduler, broker on consumer hosts), `/healthz` (aggregate, for humans and Compose healthchecks). `/readyz` is removed.
