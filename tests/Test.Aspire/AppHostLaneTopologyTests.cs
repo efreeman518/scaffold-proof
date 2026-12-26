@@ -358,7 +358,8 @@ public sealed class AppHostLaneTopologyTests
     public void ReadModelResources_AreReferencedOnlyWhenSelected()
     {
         var source = ReadAppHostSource();
-        StringAssert.Contains(source, "if (cosmos is not null) return host.WithReference(cosmos).WaitFor(cosmos);");
+        StringAssert.Contains(source, "host = host.WithReference(cosmos).WaitFor(cosmos);");
+        StringAssert.Contains(source, ": host.WithEnvironment(\"Cosmos__UseEmulator\", \"true\");");
         StringAssert.Contains(source, ".WithEnvironment(\"DOTNET_ENVIRONMENT\", \"Testing\")");
         StringAssert.Contains(source, ".WithEnvironment(\"ASPNETCORE_ENVIRONMENT\", \"Testing\")");
         StringAssert.Contains(source, "Testing__UseNoOpCosmosReadModel");

@@ -103,6 +103,26 @@ public sealed class AzureIdentityEndpointRegistrationTests
         Assert.AreEqual("localhost", cosmos.Endpoint.Host);
     }
 
+    /// <summary>The emulator rejects direct mode and advertises endpoints the host cannot reach; Azure keeps the defaults.</summary>
+    [TestMethod]
+    [DataRow("true", ConnectionMode.Gateway, true)]
+    [DataRow(null, ConnectionMode.Direct, false)]
+    public void Cosmos_UsesGatewayAndOneEndpointOnlyForTheEmulator(
+        string? useEmulator, ConnectionMode expectedMode, bool expectedLimitToEndpoint)
+    {
+        var configuration = BuildAzureConfiguration();
+        configuration["Cosmos:UseEmulator"] = useEmulator;
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.RegisterInfrastructureServices(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<CosmosClient>().ClientOptions;
+
+        Assert.AreEqual(expectedMode, options.ConnectionMode);
+        Assert.AreEqual(expectedLimitToEndpoint, options.LimitToEndpoint);
+    }
+
     [TestMethod]
     [DataRow(true, 52222)]
     [DataRow(false, 10002)]

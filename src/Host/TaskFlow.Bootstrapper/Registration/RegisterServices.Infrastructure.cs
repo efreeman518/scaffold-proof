@@ -168,6 +168,14 @@ public static partial class RegisterServices
         // default, it multiplies request units against a slow region - HedgingThresholdMs, HedgingThresholdStepMs).
         var clientOptions = CosmosClientOptionsFactory.Create(
             config.GetSection("Cosmos:Client").Get<CosmosClientSettings>() ?? new CosmosClientSettings());
+        // The Linux (vNext) emulator serves only gateway requests at its own endpoint: it answers the SDK's default
+        // direct mode with 400. The AppHost sets this for its emulator; an Azure account keeps direct mode.
+        if (config.GetValue("Cosmos:UseEmulator", false))
+        {
+            clientOptions.ConnectionMode = Microsoft.Azure.Cosmos.ConnectionMode.Gateway;
+            clientOptions.LimitToEndpoint = true;
+        }
+
         services.AddSingleton(_ => ConnectionValue.TryGetServiceUri(connection, out var serviceUri)
             ? new Microsoft.Azure.Cosmos.CosmosClient(
                 serviceUri.AbsoluteUri,

@@ -559,7 +559,14 @@ IResourceBuilder<T> WithObjectStorage<T>(IResourceBuilder<T> host)
 IResourceBuilder<T> WithReadModel<T>(IResourceBuilder<T> host)
     where T : IResourceWithEnvironment, IResourceWithWaitSupport
 {
-    if (cosmos is not null) return host.WithReference(cosmos).WaitFor(cosmos);
+    if (cosmos is not null)
+    {
+        host = host.WithReference(cosmos).WaitFor(cosmos);
+        // In publish mode the resource is the Azure account, not the emulator.
+        return host.ApplicationBuilder.ExecutionContext.IsPublishMode
+            ? host
+            : host.WithEnvironment("Cosmos__UseEmulator", "true");
+    }
     if (!nonAzureLane && isTesting)
         return host.WithEnvironment("DOTNET_ENVIRONMENT", "Testing")
                    .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Testing")
