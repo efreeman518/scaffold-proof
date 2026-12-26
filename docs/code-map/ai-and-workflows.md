@@ -9,7 +9,7 @@ HostingLaneResolver owns permitted provider combinations. Sql search is the defa
 - `NoOpSearchService.cs` is the SQL fallback search service.
 - `RegisterServices.VectorSearch.cs` handles vector infrastructure and embedding consumer registration, including the PgVector requirement for PostgreSql. AiServiceCollectionExtensions checks dimensions, embedding generator and Azure search endpoint requirements.
 
-`SearchEndpoints.cs` is the HTTP entry. `TaskItemRepositoryTrxn.cs` supplies the committed search document; the TaskEmbeddingConsumer in `IntegrationEventConsumers.cs` refreshes the index. The scheduler accepts the rebuild-search argument in `src/Host/TaskFlow.Scheduler/Program.cs` and runs `TaskSearchRebuild.cs`. When changing indexed fields, read those paths and the domain search-field event creation in `TaskItem.cs`.
+`SearchEndpoints.cs` is the HTTP entry. `TaskItemRepositoryTrxn.cs` supplies the committed search document; the TaskEmbeddingConsumer in `IntegrationEventConsumers.cs` refreshes the index. The scheduler accepts the rebuild-search argument in `src/Host/TaskFlow.Scheduler/Program.cs` and runs `TaskSearchRebuild.cs` for indexed search providers. The default Sql provider returns immediately because it reads tasks directly. When changing indexed fields, read those paths and the domain search-field event creation in `TaskItem.cs`.
 
 ## AI composition
 

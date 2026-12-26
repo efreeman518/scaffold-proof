@@ -27,8 +27,8 @@ public static partial class RegisterServices
 
     /// <summary>
     /// Configures the Data Protection key ring through <c>EF.AspNetCore.DataProtection</c> (D-043): the lane picks
-    /// the persistence (AzureBlob or Redis), and Azure Key Vault encrypts the keys whenever
-    /// <c>DataProtectionEncryptionKeyUrl</c> is set, whatever the arm. <c>DataProtection:AzureBlob:ContainerName</c> /
+    /// the persistence (AzureBlob or Redis). In the Azure lane, Azure Key Vault encrypts the keys whenever
+    /// <c>DataProtectionEncryptionKeyUrl</c> is set. NonAzure rejects that setting. <c>DataProtection:AzureBlob:ContainerName</c> /
     /// <c>BlobName</c> bind from the package section; the key ring location comes from <c>DataProtectionKeysFileUrl</c>
     /// (full blob URI) or the <c>BlobStorage1</c> endpoint or connection string. The Redis arm (S7) keeps the key
     /// ring on the one <c>IConnectionMultiplexer</c> EF.Cache registers for the default cache over <c>Redis1</c>,

@@ -14,8 +14,19 @@ public sealed partial class CodeMapTests
     [GeneratedRegex(@"`(?<path>[A-Za-z0-9_.][A-Za-z0-9_./-]*\.(?:csproj|cs|razor|ps1|psm1|py|json|yml|yaml|md|css|js|jsx|ts|tsx|html|props|targets|slnx|slnf|sh|sql|xaml|txt|proto))`")]
     private static partial Regex NamedFile();
 
-    [GeneratedRegex(@"\]\((?:<(?<target>[^>#]+)(?:#[^>]*)?>|(?<target>[^)#\s]+)(?:#[^)\s]*)?)(?:\s+[^)]+)?\s*\)")]
+    [GeneratedRegex(@"\]\((?:<(?<target>[^>#]*)(?:#[^>]*)?>|(?<target>[^<)#\s]*)(?:#[^)\s]*)?)(?:\s+[^)]+)?\s*\)")]
     private static partial Regex Link();
+
+    [TestMethod]
+    [DataRow("[section](<#heading>)", "")]
+    [DataRow("[section](#heading)", "")]
+    [DataRow("[section](<topic.md#heading>)", "topic.md")]
+    public void Link_extracts_the_file_path(string markdown, string expectedTarget)
+    {
+        var match = Link().Match(markdown);
+        Assert.IsTrue(match.Success);
+        Assert.AreEqual(expectedTarget, match.Groups["target"].Value);
+    }
 
     [TestMethod]
     public void Every_file_the_map_names_exists()
@@ -49,7 +60,7 @@ public sealed partial class CodeMapTests
         var links = maps
             .SelectMany(map => Link().Matches(File.ReadAllText(map))
                 .Select(match => (Map: map, Target: match.Groups["target"].Value)))
-            .Where(link => !Uri.TryCreate(link.Target, UriKind.Absolute, out _))
+            .Where(link => link.Target.Length > 0 && !Uri.TryCreate(link.Target, UriKind.Absolute, out _))
             .Select(link => (link.Map, link.Target,
                 Full: Path.GetFullPath(Path.Combine(Path.GetDirectoryName(link.Map)!, link.Target))))
             .ToList();
