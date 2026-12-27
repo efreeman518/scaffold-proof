@@ -35,7 +35,7 @@ public sealed class ColumnEncryptionIntegrationTests
             await db.Database.MigrateAsync(TestContext.CancellationToken);
             var task = TaskItem.Create(
                 TenantId.From(TestConstants.TenantId), $"Encrypted {token}",
-                secureDeterministic: token, secureRandom: secret).Value!;
+                secureDeterministic: token, secureRandom: secret).GetValueOrThrow();
             db.TaskItems.Add(task);
             await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
             taskId = task.Id;
@@ -82,19 +82,19 @@ public sealed class ColumnEncryptionIntegrationTests
     {
         await using var db = DbContainerFixture.CreateTrxnContext();
         await db.Database.MigrateAsync(TestContext.CancellationToken);
-        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), $"Versioned {Guid.NewGuid():N}").Value!;
+        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), $"Versioned {Guid.NewGuid():N}").GetValueOrThrow();
         db.TaskItems.Add(task);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
 
         await using var stale = DbContainerFixture.CreateTrxnContext();
         var staleCopy = await stale.TaskItems.SingleAsync(t => t.Id == task.Id, TestContext.CancellationToken);
 
-        task.Update(title: "first writer");
+        task.Update(DateTimeOffset.UtcNow, title: "first writer");
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
         Assert.AreEqual(2, task.Version);
 
         // Throw (not the package ClientWins retry) so the conflict surfaces to the caller.
-        staleCopy.Update(title: "stale writer");
+        staleCopy.Update(DateTimeOffset.UtcNow, title: "stale writer");
         var failure = await Assert.ThrowsExactlyAsync<EF.Common.Contracts.PreconditionFailedException>(
             () => stale.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: TestContext.CancellationToken));
         Assert.IsInstanceOfType<DbUpdateConcurrencyException>(failure.InnerException);

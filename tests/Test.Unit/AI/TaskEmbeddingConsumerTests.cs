@@ -36,7 +36,7 @@ public sealed class TaskEmbeddingConsumerTests
         var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
         search.Setup(service => service.IndexTaskItemAsync(document, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var consumer = NewConsumer(tasks.Object, search.Object);
-        ITenantDomainEvent change = eventType switch
+        TenantDomainEvent change = eventType switch
         {
             nameof(TaskItemCreatedEvent) => new TaskItemCreatedEvent(id, tenant, "Created"),
             nameof(TaskItemContentChangedEvent) => new TaskItemContentChangedEvent(id, tenant, DateTimeOffset.UtcNow),
@@ -63,7 +63,7 @@ public sealed class TaskEmbeddingConsumerTests
         var search = new Mock<ITaskFlowSearchService>(MockBehavior.Strict);
         search.Setup(service => service.RemoveTaskItemAsync(tenant, id.ToString(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         var consumer = NewConsumer(tasks.Object, search.Object);
-        ITenantDomainEvent change = deleted
+        TenantDomainEvent change = deleted
             ? new TaskItemDeletedEvent(id, tenant)
             : new TaskItemContentChangedEvent(id, tenant, DateTimeOffset.UtcNow);
 
@@ -137,7 +137,7 @@ public sealed class TaskEmbeddingConsumerTests
             _ => throw new AssertFailedException($"Unexpected subscription {subscription}")
         };
         var handled = typeof(TaskItemCreatedEvent).Assembly.GetTypes()
-            .Where(type => typeof(ITenantDomainEvent).IsAssignableFrom(type) && consumer.Handles(type.Name))
+            .Where(type => typeof(TenantDomainEvent).IsAssignableFrom(type) && consumer.Handles(type.Name))
             .Select(type => type.Name).ToArray();
         var appHost = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "Host", "Aspire", "AppHost", "AppHost.cs"));
         var bicep = File.ReadAllText(Path.Combine(RepoRoot.Path, "infra", "modules", "service-bus.bicep"));
@@ -186,7 +186,7 @@ public sealed class TaskEmbeddingConsumerTests
     private static TaskEmbeddingConsumer NewConsumer(ITaskItemRepositoryTrxn tasks, ITaskFlowSearchService search) =>
         new(new FakeInboxStore(), tasks, search, new MessagingMetrics(), NullLogger<TaskEmbeddingConsumer>.Instance);
 
-    private static IntegrationEventEnvelope Envelope(ITenantDomainEvent domainEvent) =>
+    private static IntegrationEventEnvelope Envelope(TenantDomainEvent domainEvent) =>
         TaskFlowIntegrationEvents.Envelope(domainEvent, DateTimeOffset.UtcNow, correlationId: null);
 
     private sealed class FakeInboxStore : IInboxStore

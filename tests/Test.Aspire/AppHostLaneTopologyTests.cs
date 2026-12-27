@@ -358,7 +358,8 @@ public sealed class AppHostLaneTopologyTests
     public void ReadModelResources_AreReferencedOnlyWhenSelected()
     {
         var source = ReadAppHostSource();
-        StringAssert.Contains(source, "if (cosmos is not null) return host.WithReference(cosmos).WaitFor(cosmos);");
+        StringAssert.Contains(source, "host = host.WithReference(cosmos).WaitFor(cosmos);");
+        StringAssert.Contains(source, ": host.WithEnvironment(\"Cosmos__UseEmulator\", \"true\");");
         StringAssert.Contains(source, ".WithEnvironment(\"DOTNET_ENVIRONMENT\", \"Testing\")");
         StringAssert.Contains(source, ".WithEnvironment(\"ASPNETCORE_ENVIRONMENT\", \"Testing\")");
         StringAssert.Contains(source, "Testing__UseNoOpCosmosReadModel");
@@ -376,6 +377,18 @@ public sealed class AppHostLaneTopologyTests
         StringAssert.Contains(source, ".WaitFor(seaweedFs);");
         StringAssert.Contains(source, ".WithHttpEndpoint(targetPort: 9333, name: \"master\")");
         StringAssert.Contains(source, ".WithHttpHealthCheck(path: \"/cluster/status\", endpointName: \"master\")");
+    }
+
+    /// <summary>
+    /// The Cosmos emulator stays on plain HTTP: Aspire would otherwise publish an https endpoint on a machine without a
+    /// trusted developer certificate, where the emulator still answers http.
+    /// </summary>
+    [TestMethod]
+    public void CosmosEmulator_DoesNotUseTheDeveloperCertificate()
+    {
+        var source = ReadAppHostSource();
+        var cosmos = source[source.IndexOf("AddAzureCosmosDB(", StringComparison.Ordinal)..];
+        StringAssert.Contains(cosmos[..cosmos.IndexOf(';')], ".WithoutHttpsCertificate()");
     }
 
     [TestMethod]

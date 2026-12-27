@@ -291,8 +291,8 @@ public sealed class DeploymentWorkflowContractTests
         var unitStep = workflow[unitStart..architectureStart];
         StringAssert.Contains(unitStep, "timeout-minutes: 1");
         StringAssert.Contains(unitStep, "timeout --signal=INT --kill-after=5s 50s");
-        StringAssert.Contains(unitStep, "dotnet test tests/Test.Unit/Test.Unit.csproj");
-        StringAssert.Contains(unitStep, "--blame-hang --blame-hang-timeout 15s");
+        StringAssert.Contains(unitStep, "dotnet test --project tests/Test.Unit/Test.Unit.csproj");
+        StringAssert.Contains(unitStep, "--hangdump --hangdump-timeout 15s");
         Assert.IsFalse(
             unitStep.Contains("TestCategory=Unit", StringComparison.Ordinal),
             "The complete Test.Unit project includes untagged provider and regression contracts.");
@@ -325,18 +325,21 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(fullJob, "inputs.includeFullAcceptance == true");
         StringAssert.Contains(fullJob, "runs-on: ubuntu-latest");
         StringAssert.Contains(fullJob, "dotnet workload install wasm-tools");
+        StringAssert.Contains(fullJob, "apt-get install --yes azure-functions-core-tools-4");
+        StringAssert.Contains(fullJob, "func --version");
         StringAssert.Contains(fullJob, "TASKFLOW_ASPIRE_FULL_LANE: \"true\"");
         StringAssert.Contains(fullJob, "TASKFLOW_ASPIRE_SCHEDULER_AVAILABLE: \"true\"");
         StringAssert.Contains(fullJob, "TASKFLOW_REACT_TESTS_ENABLED: \"true\"");
         StringAssert.Contains(fullJob, "TASKFLOW_WASM_TESTS_ENABLED: \"true\"");
         StringAssert.Contains(fullJob, "TASKFLOW_PLAYWRIGHT_TESTS_ENABLED: \"true\"");
-        StringAssert.Contains(fullJob, "dotnet test tests/Test.Aspire/Test.Aspire.csproj");
+        StringAssert.Contains(fullJob, "dotnet test --project tests/Test.Aspire/Test.Aspire.csproj");
         StringAssert.Contains(fullJob, "FullyQualifiedName~AppSurfaceAspireTests");
         StringAssert.Contains(fullJob, "FullyQualifiedName~OutboxMeshTests");
         StringAssert.Contains(fullJob, "FullyQualifiedName~FunctionAuditPipelineTests");
-        StringAssert.Contains(fullJob, "dotnet test tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj");
+        StringAssert.Contains(fullJob, "dotnet test --project tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj");
         StringAssert.Contains(fullJob, "TestCategory=PlaywrightUI|TestCategory=WasmUI");
-        StringAssert.Contains(fullJob, "./tests/Test.PlaywrightUI/bin/Release/net10.0/playwright.ps1 install chromium");
+        StringAssert.Contains(fullJob, "dotnet msbuild tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj -getProperty:TargetFramework");
+        StringAssert.Contains(fullJob, "& \"./tests/Test.PlaywrightUI/bin/Release/$tfm/playwright.ps1\" install chromium");
         StringAssert.Contains(fullJob, "npx --prefix tests/Test.PlaywrightUI playwright install --with-deps chromium");
         StringAssert.Contains(fullJob, "Invoke-LaneAcceptance -Lane Azure -ReadModel Cosmos -RunFunctions $true");
         StringAssert.Contains(fullJob, "Invoke-LaneAcceptance -Lane NonAzure");
@@ -369,7 +372,6 @@ public sealed class DeploymentWorkflowContractTests
                 RegexOptions.Multiline),
             "The hosted runner starts without wasm-tools, so the job installs it (this public repo has no self-hosted runner).");
         StringAssert.Contains(fullJob, "$azureSelected = \"${{ inputs.lane }}\" -in @(\"both\", \"Azure\")");
-        StringAssert.Contains(fullJob, "if ($azureSelected -and -not (Get-Command func");
 
         Assert.IsFalse(
             Regex.IsMatch(
@@ -1085,12 +1087,12 @@ public sealed class DeploymentWorkflowContractTests
     {
         foreach (var (dockerfile, runtimeImage) in new[]
         {
-            ("src/Host/TaskFlow.Gateway/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled@sha256:2721816bf06e13da5a162a9e3ee759ae475697f75730e25cca647976034896e0"),
-            ("src/Host/TaskFlow.Api/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
-            ("src/Host/TaskFlow.Scheduler/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
-            ("src/Host/TaskFlow.DatabaseMigrator/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
-            ("src/Host/TaskFlow.Functions/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e"),
-            ("src/UI/TaskFlow.Blazor/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e")
+            ("src/Host/TaskFlow.Gateway/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled@sha256:c0ae9f8e4c8d69cee1d66dbed6b0fcc9fbbe460ac20315ea4abd1fc11fc8adf6"),
+            ("src/Host/TaskFlow.Api/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33"),
+            ("src/Host/TaskFlow.Scheduler/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33"),
+            ("src/Host/TaskFlow.DatabaseMigrator/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33"),
+            ("src/Host/TaskFlow.Functions/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33"),
+            ("src/UI/TaskFlow.Blazor/Dockerfile", "mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33")
         })
         {
             var content = File.ReadAllText(RepoRoot.Combine(dockerfile.Split('/')));

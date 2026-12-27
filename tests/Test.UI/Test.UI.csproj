@@ -2,13 +2,19 @@
 
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
-    <!-- These tests exercise the MVUX models and never start an Uno host, so the Uno reference assemblies suffice. -->
-    <UnoDisableUNOB0025Validation>true</UnoDisableUNOB0025Validation>
+    <!-- Microsoft.Testing.Platform makes this test project an executable, and the presentation tests run headless
+         on the Uno reference assemblies (no Uno runtime host). Declaring the Reference variant states that
+         intent to Uno.WinUI 7 instead of leaving it to infer a missing runtime host (UNOB0025). -->
+    <UnoRuntimeVariant>Reference</UnoRuntimeVariant>
+    <!-- Linked markup is test input. Uno's library layout puts Content under the assembly name,
+         which is also the extensionless Microsoft.Testing.Platform apphost path on Linux. -->
+    <UnoSkipLibraryLayout>true</UnoSkipLibraryLayout>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="MSTest" />
     <PackageReference Include="Moq" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="EF.Testing" />
     <PackageReference Include="Microsoft.Extensions.Configuration" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />

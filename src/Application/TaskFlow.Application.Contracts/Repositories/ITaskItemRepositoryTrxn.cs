@@ -17,7 +17,7 @@ public interface ITaskItemRepositoryTrxn : IRepositoryTrxn<TaskItem, TaskItemId>
     /// <summary>Loads requested data and maps missing records to the expected response.</summary>
     Task<TaskItem?> GetTaskItemAsync(TaskItemId id, bool inclChildren = true, CancellationToken ct = default);
     /// <summary>Updates existing data after validation and preserves domain invariants.</summary>
-    DomainResult<TaskItem> UpdateFromDto(TaskItem entity, TaskItemDto dto, RelatedDeleteBehavior relatedDeleteBehavior = RelatedDeleteBehavior.None);
+    Result<TaskItem> UpdateFromDto(TaskItem entity, TaskItemDto dto, RelatedDeleteBehavior relatedDeleteBehavior = RelatedDeleteBehavior.None);
 
     /// <summary>Reads the search document for the task and owning tenant from the primary database.</summary>
     /// <param name="tenantId">The tenant named by the integration event.</param>

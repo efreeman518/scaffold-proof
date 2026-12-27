@@ -36,7 +36,7 @@ public sealed class AuditMaskingTests
         var dbName = Guid.NewGuid().ToString();
         var task = TaskItem.Create(
             TenantId.From(TestConstants.TenantId), "Audited task",
-            secureDeterministic: DeterministicPlain, secureRandom: RandomPlain).Value!;
+            secureDeterministic: DeterministicPlain, secureRandom: RandomPlain).GetValueOrThrow();
 
         await using (var db = Create(dbName))
         {
@@ -48,7 +48,7 @@ public sealed class AuditMaskingTests
         {
             var loaded = await db.TaskItems.SingleAsync(t => t.Id == task.Id, ct);
             Assert.AreEqual(RandomPlain, loaded.SecureRandom, "the domain still sees the decrypted value");
-            loaded.Update(secureDeterministic: DeterministicPlainUpdated, secureRandom: RandomPlainUpdated);
+            loaded.Update(DateTimeOffset.UtcNow, secureDeterministic: DeterministicPlainUpdated, secureRandom: RandomPlainUpdated);
             await db.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: ct);
         }
 

@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "10217114078232103410"
+      "templateHash": "6570774114840396954"
     }
   },
   "parameters": {
@@ -3778,7 +3778,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.48.1.52935",
-              "templateHash": "1204896296963692391"
+              "templateHash": "4804725610635922135"
             }
           },
           "parameters": {
@@ -4060,7 +4060,7 @@
                   },
                   "runtime": {
                     "name": "dotnet-isolated",
-                    "version": "10.0"
+                    "version": "11.0"
                   },
                   "scaleAndConcurrency": {
                     "maximumInstanceCount": "[parameters('functionAppScaleLimit')]",

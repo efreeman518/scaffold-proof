@@ -99,7 +99,22 @@ function Wait-Until {
 $repoRoot = Get-SourceRoot
 $testProject = Join-Path $repoRoot "tests\Test.Mobile\Test.Mobile.csproj"
 $unoProject = Join-Path $repoRoot "src\UI\TaskFlow.Uno\TaskFlow.Uno.csproj"
-$apkPath = Join-Path $repoRoot "src\UI\TaskFlow.Uno\bin\Debug\net10.0-android\com.taskflow.uno-Signed.apk"
+$unoTargets = (& {
+    # Capture native stderr on Windows PowerShell even though the runner stops on errors.
+    $ErrorActionPreference = "Continue"
+    $PSNativeCommandUseErrorActionPreference = $false
+    & dotnet msbuild $unoProject -getProperty:TaskFlowUnoTargetFrameworks 2>&1
+} | Out-String).Trim()
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not read TaskFlowUnoTargetFrameworks from $unoProject (exit code $LASTEXITCODE).`n$unoTargets"
+}
+$targets = @($unoTargets -split ';' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$androidTargets = @($targets | Where-Object { $_ -match '-android(\d+(\.\d+)*)?$' })
+if ($androidTargets.Count -ne 1) {
+    throw "Expected one Android target framework in $unoProject, found $($androidTargets.Count). Targets reported: [$($targets -join ', ')]."
+}
+$androidTfm = $androidTargets[0]
+$apkPath = Join-Path $repoRoot "src\UI\TaskFlow.Uno\bin\Debug\$androidTfm\com.taskflow.uno-Signed.apk"
 $resultDir = Join-Path $repoRoot "tests\TestResults\Mobile"
 
 New-Item -ItemType Directory -Force -Path $resultDir | Out-Null
@@ -127,7 +142,7 @@ if (-not $SkipBuild) {
     & dotnet restore $unoProject -p:BuildAllUnoTargets=true
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    & dotnet build $unoProject -p:TargetFrameworkOverride=net10.0-android -p:UseMocks=true --no-restore -m:1
+    & dotnet build $unoProject -p:TargetFrameworkOverride=$androidTfm -p:UseMocks=true --no-restore -m:1
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
@@ -218,7 +233,7 @@ Push-Location $repoRoot
 try {
     # Set enablement only after dependencies are ready. At this point missing
     # mobile infrastructure is a real failure, not an inconclusive test.
-    & dotnet test $testProject --no-build -m:1 --filter $Filter --logger "console;verbosity=normal" --logger "trx;LogFileName=mobile.trx" --results-directory $resultDir
+    & dotnet test --project $testProject --no-build --filter $Filter --output Detailed --report-trx --report-trx-filename mobile.trx --results-directory $resultDir
     exit $LASTEXITCODE
 }
 finally {

@@ -159,7 +159,7 @@ curl -fsS "https://$CADDY_DOMAIN/healthz/ready"
 
 ## Why the app services have no healthcheck
 
-The .NET app images use immutable ASP.NET runtime pins: Gateway uses `mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled@sha256:2721816bf06e13da5a162a9e3ee759ae475697f75730e25cca647976034896e0`; API, Scheduler, DatabaseMigrator, Functions, and Blazor use `mcr.microsoft.com/dotnet/aspnet:10.0.16-noble-chiseled-extra@sha256:ec3eec864c197dc642d95cb0c5439cf4c8b8b2d12a1de3d93438580f3dace63e`. A chiseled image has
+The .NET app images use immutable ASP.NET runtime pins: Gateway uses `mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled@sha256:c0ae9f8e4c8d69cee1d66dbed6b0fcc9fbbe460ac20315ea4abd1fc11fc8adf6`; API, Scheduler, DatabaseMigrator, Functions, and Blazor use `mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33`. A chiseled image has
 no shell and no `curl`, so there is nothing for `healthcheck:` to exec - a `CMD-SHELL` probe would fail
 permanently and a `CMD` probe has no binary to call. Adding `curl` back to the runtime image to satisfy a
 probe would trade the attack surface the chiseled base exists to remove for a status column.

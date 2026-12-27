@@ -33,7 +33,7 @@ Multi-tenant (row-level tenancy, fail-closed tenant filter). Event-driven async 
 
 ### Prerequisites
 
-- **.NET 10 SDK** - the exact version is pinned by [`global.json`](global.json).
+- **.NET 11 SDK** (11.0.101 or a compatible newer 11.0 SDK) - the baseline and roll-forward policy are set by [`global.json`](global.json), which also selects the Microsoft.Testing.Platform test runner for `dotnet test`.
 - **Workloads:** `dotnet workload install wasm-tools aspire` (required for the Uno WASM host and the Aspire AppHost).
 - **Docker-compatible container runtime** (Docker Desktop, headless Docker Engine, or Podman) - no desktop UI is required. Aspire starts only the selected lane: PostgreSQL/RabbitMQ/SeaweedFS with optional MongoDB by default, or the Azure emulators with `TASKFLOW_LANE=Azure`, plus common Redis and application services.
 - **Private NuGet feed access:** the `EF.*` packages (platform and FlowEngine) restore from GitHub Packages via the `EFGithub` source in [`nuget.config`](nuget.config). A local restore needs a classic GitHub token with `read:packages` for source key `EFGithub`. On Windows, store it encrypted in your user NuGet config: `dotnet nuget add source https://nuget.pkg.github.com/efreeman518/index.json --name EFGithub --username <user> --password <token> --configfile "$env:APPDATA\NuGet\NuGet.Config"`, or, when that config already has the source, `dotnet nuget update source EFGithub --username <user> --password <token> --configfile "$env:APPDATA\NuGet\NuGet.Config"`. Elsewhere NuGet cannot encrypt a stored password, so set `NuGetPackageSourceCredentials_EFGithub=Username=<user>;Password=<token>` in the environment instead; the local compose build always reads it from there. CI supplies it from the `NUGET_PAT` secret.
@@ -65,7 +65,7 @@ Local development sends OpenTelemetry only to the Aspire Dashboard. Deployed Non
 ```powershell
 $env:TASKFLOW_LANE = "NonAzure"
 $env:TASKFLOW_READMODEL_PROVIDER = "PostgreSqlJsonb" # default; set MongoDb explicitly for that alternative
-dotnet test tests/Test.Integration/Test.Integration.csproj
+dotnet test --project tests/Test.Integration/Test.Integration.csproj
 ```
 
 Runtime, Aspire, Testcontainers, and CI orchestration select providers through `TASKFLOW_LANE` and `TASKFLOW_READMODEL_PROVIDER`.
@@ -84,7 +84,7 @@ Under mirrored networking a connect to `::1` on a port the container runtime pub
 
 The persistent NonAzure dev broker (volume `taskflow-rabbitmq-data`) keeps the queues an earlier run declared. TaskFlow now declares them as quorum queues, and RabbitMQ fixes a queue's type at creation, so a volume that still holds the classic queues makes the Scheduler fail its topology declaration with `PRECONDITION_FAILED`. Delete them once with the AppHost stopped and only the RabbitMQ container running (`podman start` it; its name starts with `rabbitmq-`), then start the AppHost again: `foreach ($q in 'taskflow.projection','taskflow.ai-review','taskflow.workflow','taskflow.embedding','taskflow.dead-letter') { podman exec <rabbitmq container> rabbitmqctl delete_queue $q }`. `taskflow.embedding` exists only on the PgVector arm. Removing the `taskflow-rabbitmq-data` volume instead also works and discards every message and definition on the broker.
 
-Each DbContext ships one initial migration per provider (D-025). `InitialFlowEngine` was regenerated on 2026-12-23 for EF.FlowEngine 1.0.387, whose storage format cannot read rows written by earlier versions and has no converter. A database migrated before that date must be recreated: DatabaseMigrator fails on it because the FlowEngine tables already exist. If a disposable development database predates a baseline regeneration, back up any data you need and stop the AppHost before recreating its data volume.
+Each DbContext ships one initial migration per provider (D-025). `InitialFlowEngine` was regenerated on 2026-12-23 for EF.FlowEngine 2.0.391, whose storage format cannot read rows written by earlier versions and has no converter. A database migrated before that date must be recreated: DatabaseMigrator fails on it because the FlowEngine tables already exist. If a disposable development database predates a baseline regeneration, back up any data you need and stop the AppHost before recreating its data volume.
 
 For the manual `Test.Load` lane, start the AppHost with `$env:TASKFLOW_ASPIRE_LOAD_PROFILE = "true"` (it raises the scaffold tenant's rate-limit tier) and follow the steps on `tests/Test.Load/TaskItemLoadTests.cs`.
 
@@ -205,7 +205,7 @@ Leave the lane default or set `TASKFLOW_AI_PROVIDER=None` to force no-op locally
 
 ### Aspire-backed AI tests
 
-`dotnet test tests/Test.Aspire/Test.Aspire.csproj -m:1 --filter TestCategory=Foundry` boots the AppHost through `Aspire.Hosting.Testing` and runs the Azure live Foundry smoke set. Supply its Foundry settings as environment variables (such as `AiServices__FoundryEndpoint`): test graphs do not read the developer secrets store. Missing Azure configuration is inconclusive. Once Azure is configured and active, HTTP/provider contract failures remain red. `TASKFLOW_RUN_AZURE_FOUNDRY_TESTS=false` can opt out explicitly. App-level AI HTTP contract coverage lives in `Test.Endpoints` with a fake `IChatClient`.
+`dotnet test --project tests/Test.Aspire/Test.Aspire.csproj --filter TestCategory=Foundry` boots the AppHost through `Aspire.Hosting.Testing` and runs the Azure live Foundry smoke set. Supply its Foundry settings as environment variables (such as `AiServices__FoundryEndpoint`): test graphs do not read the developer secrets store. Missing Azure configuration is inconclusive. Once Azure is configured and active, HTTP/provider contract failures remain red. `TASKFLOW_RUN_AZURE_FOUNDRY_TESTS=false` can opt out explicitly. App-level AI HTTP contract coverage lives in `Test.Endpoints` with a fake `IChatClient`.
 
 | Test condition | Result |
 |----------------|--------|
@@ -245,7 +245,7 @@ $env:TASKFLOW_LIVE_SEARCH_ENDPOINT = 'https://<search-service>.search.windows.ne
 $env:TASKFLOW_LIVE_SEARCH_SERVICE_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Search/searchServices/<search-service>'
 $env:TASKFLOW_LIVE_COSMOS_ENDPOINT = 'https://<cosmos-account>.documents.azure.com:443/'
 $env:TASKFLOW_LIVE_COSMOS_ACCOUNT_ID = '/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.DocumentDB/databaseAccounts/<cosmos-account>'
-dotnet test tests/Test.Aspire/Test.Aspire.csproj --filter 'TestCategory=LiveAzure' --logger 'trx;LogFileName=live-azure.trx' --results-directory tests/TestResults/Test.Aspire
+dotnet test --project tests/Test.Aspire/Test.Aspire.csproj --filter 'TestCategory=LiveAzure' --report-trx --report-trx-filename live-azure.trx --results-directory tests/TestResults/Test.Aspire
 ```
 
 The tests report Inconclusive unless enabled. They run directly against the endpoints and clean up their uniquely named index and database on completion. The TRX records the Search REST API version, Cosmos index metrics, and the resource names for cleanup if a run is interrupted.
@@ -279,7 +279,7 @@ Unfiltered CI acceptance uses explicit false opt-outs for unavailable Functions,
 
 ### Aspire-backed UI tests
 
-`dotnet test tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj -m:1` boots the AppHost through `Aspire.Hosting.Testing`, runs the C# Gateway/Blazor happy-path smoke with `Microsoft.Playwright`, and invokes the installed TypeScript Playwright projects for Blazor, React, and Uno.
+`dotnet test --project tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj` boots the AppHost through `Aspire.Hosting.Testing`, runs the C# Gateway/Blazor happy-path smoke with `Microsoft.Playwright`, and invokes the installed TypeScript Playwright projects for Blazor, React, and Uno.
 
 The C# page objects stay intentionally narrow: Gateway root/`/alive` plus Blazor `/tasks`. React coverage remains DOM/ARIA based. Uno coverage is canvas-first: wait for painted canvas, click stable app chrome, compare visual fingerprints. Do not assert Uno Skia text through DOM selectors. `PLAYWRIGHT_GATEWAY_URL`, `PLAYWRIGHT_BLAZOR_URL`, `PLAYWRIGHT_REACT_URL`, and `PLAYWRIGHT_UNO_URL` are target overrides, not test opt-ins. The `EF.IntegrationTesting.Aspire` `AspireTestHostContext` is shared by mesh and Playwright/WASM fixtures and owns Docker preflight, one cumulative startup deadline, named waits, default state/health/exit/timestamp diagnostics, and bounded stop/dispose. `TASKFLOW_ASPIRE_STARTUP_TIMEOUT_SECONDS` or `TASKFLOW_WASM_STARTUP_TIMEOUT_SECONDS` sets the one wall-clock budget; project/test timeouts are shorter caps only. Explicit `TASKFLOW_PLAYWRIGHT_TESTS_ENABLED=false` / `TASKFLOW_WASM_TESTS_ENABLED=false` is inconclusive. On a default run (lane switch unset) a failed Docker preflight or a missing optional prerequisite (Playwright npm dependencies, browser, Node.js, `wasm-tools` workload) is inconclusive and the message names the enabling command or opt-out variable; with the lane switch explicitly `true` the same gap is red. Once Docker succeeds, AppHost/resource/browser startup failures and test failures are red.
 
@@ -330,7 +330,7 @@ Before building the Android package, restore the Uno app with all mobile targets
 
 ```powershell
 dotnet restore src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:BuildAllUnoTargets=true
-dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net10.0-android -p:UseMocks=true --no-restore -m:1
+dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:TargetFrameworkOverride=net11.0-android37.2 -p:UseMocks=true --no-restore -m:1
 ```
 
 The explicit `BuildAllUnoTargets=true` restore is required because the Uno project defaults to a fast Wasm-only restore for local web work. Android/Appium runs need the platform Skia runtime packages in the NuGet asset graph.
@@ -343,7 +343,7 @@ TaskFlow has a focused Stryker.NET sample project at [tests/Test.Mutation](tests
 
 ```powershell
 dotnet tool restore
-dotnet test tests/Test.Mutation/Test.Mutation.csproj
+dotnet test --project tests/Test.Mutation/Test.Mutation.csproj
 ```
 
 Run Stryker from `tests/Test.Mutation`:

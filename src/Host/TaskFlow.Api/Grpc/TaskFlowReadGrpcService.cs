@@ -1,5 +1,6 @@
 using EF.Common.Contracts;
 using EF.CQRS.Abstractions;
+using EF.Domain.Contracts;
 using Grpc.Core;
 using TaskFlow.Application.Contracts.Services;
 using TaskFlow.Application.Cqrs.Features.TaskItems;
@@ -24,15 +25,15 @@ namespace TaskFlow.Api.Grpc;
 /// these:
 /// <list type="table">
 /// <item><term>PreconditionFailedException / DbUpdateConcurrencyException</term><description>412 -> FailedPrecondition</description></item>
-/// <item><term>ConflictException</term><description>409 -> Aborted</description></item>
+/// <item><term>ConflictException / DatabaseConstraintException</term><description>409 -> Aborted</description></item>
 /// <item><term>UnauthorizedAccessException</term><description>403 -> PermissionDenied</description></item>
 /// <item><term>KeyNotFoundException</term><description>404 -> NotFound</description></item>
 /// <item><term>OperationCanceledException</term><description>499 -> Cancelled (DeadlineExceeded when the caller did not cancel)</description></item>
 /// <item><term>InvalidRequestException / InvalidCursorException (caller input)</term><description>400 -> InvalidArgument</description></item>
 /// <item><term>anything else</term><description>500 -> Internal</description></item>
 /// </list>
-/// A missing task is not an exception on either transport: REST answers 404 from the Result's None
-/// arm, and this answers NotFound from the same arm.
+/// A missing task is not an exception on either transport: the read returns a NotFoundError, which REST
+/// answers as a 404 problem through ToHttp and this answers as NotFound.
 /// </summary>
 internal sealed class TaskFlowReadGrpcService(
     ITaskFlowReadService reads,
@@ -63,13 +64,16 @@ internal sealed class TaskFlowReadGrpcService(
 
         var result = await GetTaskItemResultAsync(id, context.CancellationToken);
 
-        return result.Match(
-            response => response.Item is null
-                ? throw new RpcException(new Status(StatusCode.NotFound, $"Task item {id} was not found."))
-                : response.Item.ToProto(),
-            errors => throw new RpcException(new Status(
-                StatusCode.InvalidArgument, string.Join("; ", errors.Select(e => e.Message)))),
-            () => throw new RpcException(new Status(StatusCode.NotFound, $"Task item {id} was not found.")));
+        // Error categories map to gRPC status codes the way EF.AspNetCore maps them to HTTP (404, 403, 500, 400).
+        return result switch
+        {
+            DefaultResponse<TaskItemDto> { Item: { } item } => item.ToProto(),
+            DefaultResponse<TaskItemDto> or NotFoundError =>
+                throw new RpcException(new Status(StatusCode.NotFound, $"Task item {id} was not found.")),
+            ForbiddenError forbidden => throw new RpcException(new Status(StatusCode.PermissionDenied, forbidden.Message)),
+            UnexpectedError => throw new RpcException(new Status(StatusCode.Internal, "The task item could not be read.")),
+            Error error => throw new RpcException(new Status(StatusCode.InvalidArgument, error.Message)),
+        };
     }
 
     /// <summary>Routes the by-id read to whichever application style this host was configured with.</summary>

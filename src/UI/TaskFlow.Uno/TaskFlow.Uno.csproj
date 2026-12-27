@@ -6,10 +6,7 @@
     <!-- Keep fast default Wasm restores for local web work. Restore with
          BuildAllUnoTargets=true before an Android/iOS package build: a browser-only
          restore drops those platforms' packages from the NuGet asset graph. -->
-    <TaskFlowUnoTargetFrameworks>net10.0-browserwasm;net10.0-android;net10.0-ios</TaskFlowUnoTargetFrameworks>
-
-    <!-- The unversioned net10.0-android target uses the .NET 10 Android workload default of API 36.0.
-         Revisit that target when the workload supports the installed API 37.2 platform. -->
+    <TaskFlowUnoTargetFrameworks>net11.0-browserwasm;net11.0-android37.2;net11.0-ios</TaskFlowUnoTargetFrameworks>
 
     <!-- shortcut: Uno.Extensions.Navigation and Uno.Extensions.Navigation.WinUI 8.0.1 emit upstream
          IL2104 trim warnings under repository-wide TreatWarningsAsErrors (first-party code is
@@ -18,7 +15,7 @@
     <PublishTrimmed Condition="'$(Configuration)'=='Release' AND '$(TargetFramework)'!='' AND $(TargetFramework.Contains('-browserwasm'))">false</PublishTrimmed>
     <TargetFrameworks Condition="'$(TargetFrameworkOverride)'!=''">$(TargetFrameworkOverride)</TargetFrameworks>
     <TargetFrameworks Condition="'$(TargetFrameworkOverride)'=='' and '$(BuildAllUnoTargets)'=='true'">$(TaskFlowUnoTargetFrameworks)</TargetFrameworks>
-    <TargetFrameworks Condition="'$(TargetFrameworkOverride)'=='' and '$(BuildAllUnoTargets)'!='true'">net10.0-browserwasm</TargetFrameworks>
+    <TargetFrameworks Condition="'$(TargetFrameworkOverride)'=='' and '$(BuildAllUnoTargets)'!='true'">net11.0-browserwasm</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <UnoSingleProject>true</UnoSingleProject>
     <ApplicationTitle>TaskFlow</ApplicationTitle>
@@ -44,10 +41,6 @@
       ThemeService;
     </UnoFeatures>
 
-    <!-- The MVUX feed mock generator emits CS8714 for nullable value-type states (Uno.Extensions 8.0.1),
-         and no code here uses the mocks. Remove when a Debug build is clean without it. -->
-    <UnoDisableHotTesting>true</UnoDisableHotTesting>
-
     <!-- Default to the real gateway. Enable mock mode explicitly with /p:UseMocks=true when needed. -->
     <UseMocks Condition="'$(UseMocks)'==''">false</UseMocks>
 
@@ -60,6 +53,12 @@
     <!-- Optimized Release selects Uno.Sdk's non-development asset groups. -->
     <Optimize Condition="'$(Configuration)'=='Release'">true</Optimize>
     <UnoDisableMCPSupport Condition="'$(Configuration)'=='Release'">true</UnoDisableMCPSupport>
+    <!-- shortcut: Uno.Extensions 8.0.1 adds the Debug-only Uno.HotTesting.Reactive generator, whose
+         mocks call MockingService.SwapFeed<T> for TaskItemPageModel's IFeed<DateTimeOffset?> and IFeed<Guid?>
+         and break its notnull constraint (CS8714 under TreatWarningsAsErrors, reproduced 2026-11-13). Remove when
+         a Uno.Extensions build generates compiling mocks for nullable value-type feeds; validate with a Debug
+         build of all Uno targets (-p:BuildAllUnoTargets=true). -->
+    <UnoDisableHotTesting>true</UnoDisableHotTesting>
   </PropertyGroup>
 
   <ItemGroup>
@@ -84,8 +83,6 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
-    <!-- Use the central servicing pin for the console logger that Uno.Sdk otherwise supplies. -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     <PackageReference Include="Microsoft.Kiota.Abstractions" />
   </ItemGroup>
 
@@ -121,6 +118,27 @@
     <Copy SourceFiles="@(_WasmStaticAssetsToMirror)"
           DestinationFiles="@(_WasmStaticAssetsToMirror->'$(TargetDir)%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- shortcut: Uno.Sdk 7.0.5 (Uno.SingleProject.iOS.targets) sets UseInterpreter=True for every
+       non-optimized iOS build, but the net11.0-ios head runs on CoreCLR, where the iOS SDK reports that the
+       property has no effect (warning in _VerifyValidProperties, reproduced 2026-11-13). Clear the Uno-injected
+       value before that check. Remove when Uno.Sdk sets UseInterpreter only for the Mono runtime; validate with a
+       Debug build of all Uno targets (-p:BuildAllUnoTargets=true). -->
+  <Target Name="_ClearUnoInterpreterOnCoreClrIos"
+          BeforeTargets="_VerifyValidProperties"
+          Condition="'$(UseMonoRuntime)' == 'false' AND '$(UseInterpreter)' == 'true'">
+    <PropertyGroup>
+      <UseInterpreter />
+    </PropertyGroup>
+  </Target>
+
+  <!-- Publish does not remove files of an earlier publish, and the app assembly name carries a content fingerprint, so a
+       second publish into the same folder left two of them and TaskFlow.Uno.WasmHost refused to start. -->
+  <Target Name="ClearPublishedWebRoot"
+          BeforeTargets="PrepareForPublish"
+          Condition="$(TargetFramework.Contains('-browserwasm')) and '$(PublishDir)' != ''">
+    <RemoveDir Directories="$([MSBuild]::NormalizeDirectory('$(PublishDir)'))wwwroot" />
   </Target>
 
 </Project>

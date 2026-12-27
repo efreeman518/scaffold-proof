@@ -69,7 +69,7 @@ public class CategoryDeleteAtomicityTests
                 : await new DeleteCategoryHandler(NullLogger<DeleteCategoryHandler>.Instance, RequestContext(), repo, Boundary, Cache)
                     .HandleAsync(new DeleteCategoryCommand(categoryId, ExpectedVersion: null), ct);
 
-            Assert.IsTrue(result.IsFailure, "the failed save is reported as a failed delete");
+            Assert.IsFalse(result.IsSuccess, "the failed save is reported as a failed delete");
         }
 
         Assert.AreEqual(2, failSave.Saves, "the refresh batch saved and the category delete failed");
@@ -112,7 +112,7 @@ public class CategoryDeleteAtomicityTests
                 : await new DeleteCategoryHandler(NullLogger<DeleteCategoryHandler>.Instance, RequestContext(), repo, Boundary, Cache)
                     .HandleAsync(new DeleteCategoryCommand(categoryId, ExpectedVersion: null), ct);
 
-            Assert.IsTrue(result.IsSuccess, result.ErrorMessage);
+            Assert.IsTrue(result.IsSuccess, result.ToString());
         }
 
         Assert.AreEqual(4, race.Saves, "each attempt saves a refresh page and attempts the category delete");

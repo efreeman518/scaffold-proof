@@ -19,7 +19,7 @@ namespace Test.Integration;
 /// <summary>
 /// D-040 pgvector search projection against a real database. Everything asserted here is provider behavior
 /// that cannot be reasoned about from the C#: whether the migration installs the extension and the HNSW index,
-/// whether the FlexLabs upsert reaches ON CONFLICT with a vector column, and whether cosine ordering actually
+/// whether the native upsert reaches ON CONFLICT with a vector column, and whether cosine ordering actually
 /// ranks the nearer vector first.
 /// <para>
 /// The suite is provider-split on purpose. On the PostgreSql lane it exercises the arm; on the SqlServer lane
@@ -181,7 +181,7 @@ public class PgVectorSearchTests
         await using var db = DbContainerFixture.CreateTrxnContext(connString);
         db.AllTenants = false;
         db.TenantId = TenantId;
-        var task = TaskItem.Create(TaskFlow.Domain.Shared.TenantId.From(TenantId), title).Value!;
+        var task = TaskItem.Create(TaskFlow.Domain.Shared.TenantId.From(TenantId), title).GetValueOrThrow();
         db.Add(task);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
         return task.Id.Value;

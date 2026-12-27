@@ -5,6 +5,8 @@ namespace Test.Mobile;
 /// <summary>Supports test execution for Test.mobile scenarios.</summary>
 internal sealed record MobileTestSettings
 {
+    internal const string AndroidTargetFramework = "net11.0-android37.2";
+
     public required bool Enabled { get; init; }
     public required string RepoRoot { get; init; }
     public required bool HasConfiguredAppPath { get; init; }
@@ -55,7 +57,7 @@ internal sealed record MobileTestSettings
 
     public static string DisabledMessage =>
         "Mobile UI tests are opt-in. Set TASKFLOW_MOBILE_TESTS_ENABLED=true, start Appium, build the app package, " +
-        "then run dotnet test tests/Test.Mobile/Test.Mobile.csproj --filter TestCategory=MobileUI. " +
+        "then run dotnet test --project tests/Test.Mobile/Test.Mobile.csproj --filter TestCategory=MobileUI. " +
         "For Android, restore first with -p:BuildAllUnoTargets=true before the TargetFrameworkOverride build.";
 
     /// <summary>Verifies get value behavior and protects the expected test contract.</summary>
@@ -132,7 +134,7 @@ internal sealed record MobileTestSettings
                 "TaskFlow.Uno",
                 "bin",
                 "Debug",
-                "net10.0-android",
+                AndroidTargetFramework,
                 "com.taskflow.uno-Signed.apk"),
             MobileTestPlatform.Ios => Path.Combine(
                 repoRoot,
@@ -141,7 +143,7 @@ internal sealed record MobileTestSettings
                 "TaskFlow.Uno",
                 "bin",
                 "Debug",
-                "net10.0-ios",
+                "net11.0-ios",
                 "iossimulator-x64",
                 "TaskFlow.Uno.app"),
             _ => throw new InvalidOperationException($"Unsupported platform '{platform}'.")

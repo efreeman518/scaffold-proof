@@ -164,7 +164,7 @@ public sealed class RepositorySearchPlanTests
         await using var db = DbContainerFixture.CreateTrxnContext(connString: null, captured);
         db.TenantId = TestConstants.TenantId;
         db.AllTenants = false;
-        var category = Category.Create(TenantId.From(TestConstants.TenantId), $"Plan-{Guid.NewGuid():N}"[..20]).Value!;
+        var category = Category.Create(TenantId.From(TestConstants.TenantId), $"Plan-{Guid.NewGuid():N}"[..20]).GetValueOrThrow();
         db.Categories.Add(category);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: ct);
         await db.Database.OpenConnectionAsync(ct);

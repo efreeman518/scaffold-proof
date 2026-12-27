@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:90e7fd8e883c907d946b623372587fbca8c4f89e10823881f38409610c907fde AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /source
 
 RUN apt-get update \
@@ -14,7 +14,7 @@ RUN --mount=type=secret,id=nuget_credentials,required=true \
     && dotnet workload install wasm-tools \
     && dotnet restore src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -p:Configuration=Release \
     && dotnet publish src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj \
-      -f net10.0-browserwasm -p:TargetFrameworkOverride=net10.0-browserwasm \
+      -f net11.0-browserwasm -p:TargetFrameworkOverride=net11.0-browserwasm \
       -p:EnableUnoWasm=true -c Release -p:PublishDir=/app -m:1 --no-restore
 
 FROM nginx/nginx-unprivileged:1.30.9-alpine@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829 AS runtime

@@ -34,7 +34,7 @@ public sealed class OutboxStagingTests
     {
         var ct = TestContext.CancellationToken;
         var dbName = Guid.NewGuid().ToString();
-        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "staged").Value!;
+        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "staged").GetValueOrThrow();
 
         await using var db = Create(dbName);
         db.TaskItems.Add(task);
@@ -57,7 +57,7 @@ public sealed class OutboxStagingTests
 
         // Saving an unindexed change must not stage the drained search event again.
         Assert.AreEqual(0, task.DomainEvents.Count);
-        task.Update(estimatedEffort: 1);
+        task.Update(Now, estimatedEffort: 1);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
         Assert.AreEqual(1, await db.OutboxMessages.CountAsync(ct));
     }
@@ -67,7 +67,7 @@ public sealed class OutboxStagingTests
     public async Task Save_StagesSearchMetadataAndDeletionEvents()
     {
         var ct = TestContext.CancellationToken;
-        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "searchable").Value!;
+        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "searchable").GetValueOrThrow();
         await using var db = Create(Guid.NewGuid().ToString());
         db.TaskItems.Add(task);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
@@ -98,9 +98,9 @@ public sealed class OutboxStagingTests
         var ct = TestContext.CancellationToken;
         await using var db = Create(Guid.NewGuid().ToString());
         var tenant = TenantId.From(TestConstants.TenantId);
-        var category = Category.Create(tenant, "Release").Value!;
-        var linked = TaskItem.Create(tenant, "Linked task", categoryId: category.Id).Value!;
-        var unlinked = TaskItem.Create(tenant, "Unlinked task").Value!;
+        var category = Category.Create(tenant, "Release").GetValueOrThrow();
+        var linked = TaskItem.Create(tenant, "Linked task", categoryId: category.Id).GetValueOrThrow();
+        var unlinked = TaskItem.Create(tenant, "Unlinked task").GetValueOrThrow();
         db.Categories.Add(category);
         db.TaskItems.AddRange(linked, unlinked);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.Throw, cancellationToken: ct);
@@ -136,11 +136,11 @@ public sealed class OutboxStagingTests
         await using var db = Create(Guid.NewGuid().ToString());
         var tenant = TenantId.From(TestConstants.TenantId);
         var otherTenant = TenantId.From(Guid.NewGuid());
-        var category = Category.Create(tenant, "Release").Value!;
+        var category = Category.Create(tenant, "Release").GetValueOrThrow();
         var tasks = Enumerable.Range(0, 101)
             .Select(i => i == 0
-                ? TaskItem.Create(tenant, "Documented release", "Instructions", Priority.High, category.Id).Value!
-                : TaskItem.Create(otherTenant, $"Task {i}").Value!).ToArray();
+                ? TaskItem.Create(tenant, "Documented release", "Instructions", Priority.High, category.Id).GetValueOrThrow()
+                : TaskItem.Create(otherTenant, $"Task {i}").GetValueOrThrow()).ToArray();
         tasks[0].UpdateDateRange(null, Now.AddDays(1));
         db.Categories.Add(category);
         db.TaskItems.AddRange(tasks);
@@ -174,12 +174,12 @@ public sealed class OutboxStagingTests
     {
         var ct = TestContext.CancellationToken;
         var dbName = Guid.NewGuid().ToString();
-        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "completing").Value!;
+        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "completing").GetValueOrThrow();
 
         await using var db = Create(dbName);
         db.TaskItems.Add(task);
-        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.InProgress).IsSuccess);
-        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.Completed).IsSuccess);
+        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.InProgress, Now).IsSuccess);
+        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.Completed, Now).IsSuccess);
         await db.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: ct);
 
         var types = await db.OutboxMessages.Select(m => m.EventType).ToListAsync(ct);
@@ -200,11 +200,11 @@ public sealed class OutboxStagingTests
     {
         var ct = TestContext.CancellationToken;
         var dbName = Guid.NewGuid().ToString();
-        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "not yet").Value!;
+        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "not yet").GetValueOrThrow();
 
         await using var db = Create(dbName);
         db.TaskItems.Add(task);
-        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.InProgress).IsSuccess);
+        Assert.IsTrue(task.TransitionStatus(TaskItemStatus.InProgress, Now).IsSuccess);
 
         // Two events are buffered on the aggregate and no row exists: the interceptor, not the raise, writes.
         Assert.AreEqual(2, task.DomainEvents.Count);
@@ -225,7 +225,7 @@ public sealed class OutboxStagingTests
         var ct = TestContext.CancellationToken;
         var dbName = Guid.NewGuid().ToString();
         var tenantId = TenantId.From(TestConstants.TenantId);
-        var task = TaskItem.Create(tenantId, "round trip").Value!;
+        var task = TaskItem.Create(tenantId, "round trip").GetValueOrThrow();
 
         await using var db = Create(dbName);
         db.TaskItems.Add(task);
@@ -256,7 +256,7 @@ public sealed class OutboxStagingTests
     public async Task Save_UnderAnActivity_StoresItsTraceContextOnTheRow()
     {
         var ct = TestContext.CancellationToken;
-        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "traced").Value!;
+        var task = TaskItem.Create(TenantId.From(TestConstants.TenantId), "traced").GetValueOrThrow();
 
         await using var db = Create(Guid.NewGuid().ToString());
         db.TaskItems.Add(task);
@@ -278,7 +278,68 @@ public sealed class OutboxStagingTests
     {
         Assert.IsTrue(TaskFlowIntegrationEvents.IsKnownType(nameof(TaskItemCreatedEvent)));
         Assert.IsFalse(TaskFlowIntegrationEvents.IsKnownType("SomeFutureEvent"));
-        Assert.AreEqual(1, TaskFlowIntegrationEvents.VersionFor(nameof(TaskItemCreatedEvent)));
+        Assert.AreEqual(1, TaskFlowIntegrationEvents.VersionOf(new TaskItemCreatedEvent(Guid.Empty, TestConstants.TenantId, "v")));
+    }
+
+    /// <summary>
+    /// Pins the serialized envelope of every published event type byte for byte. The outbox row and the broker
+    /// body are this string, and a message already in a queue during a rolling deploy is read by the other build,
+    /// so a change to the event records (a base type, a property moved or reordered, a renamed type) must not
+    /// change it. A new event type gets a line here when it is added.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("Unit")]
+    public void EveryEventType_KeepsItsWireFormat()
+    {
+        var a = Guid.Parse("0198a0c0-0000-7000-8000-00000000000a");
+        var b = Guid.Parse("0198a0c0-0000-7000-8000-00000000000b");
+        var tenant = Guid.Parse("0198a0c0-0000-7000-8000-0000000000aa");
+        var messageId = Guid.Parse("0198a0c0-0000-7000-8000-0000000000ff");
+        const string frame = """{"Id":"0198a0c0-0000-7000-8000-0000000000ff","Type":"{type}","Version":1,"OccurredAtUtc":"2026-09-04T12:00:00+00:00","CorrelationId":"corr-1","Payload":{payload}}""";
+        (TenantDomainEvent Event, string Payload)[] cases =
+        [
+            (new TaskItemCreatedEvent(a, tenant, "wire"),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa","Title":"wire"}"""),
+            (new TaskItemContentChangedEvent(a, tenant, Now),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa","OccurredAtUtc":"2026-09-04T12:00:00\u002B00:00"}"""),
+            (new TaskItemSearchFieldsChangedEvent(a, tenant),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa"}"""),
+            (new TaskItemDeletedEvent(a, tenant),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa"}"""),
+            (new TaskItemStatusChangedEvent(a, tenant, TaskItemStatus.Open, TaskItemStatus.InProgress),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa","OldStatus":1,"NewStatus":2}"""),
+            (new TaskItemCompletedEvent(a, tenant, Now),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa","CompletedDate":"2026-09-04T12:00:00\u002B00:00"}"""),
+            (new TaskItemOverdueSuspectedEvent(a, tenant, Now),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa","DueDate":"2026-09-04T12:00:00\u002B00:00"}"""),
+            (new TaskItemRescheduledEvent(a, tenant, Now, null),
+                """{"TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa","NewStartDate":"2026-09-04T12:00:00\u002B00:00","NewDueDate":null}"""),
+            (new CommentAddedEvent(b, a, tenant),
+                """{"CommentId":"0198a0c0-0000-7000-8000-00000000000b","TaskItemId":"0198a0c0-0000-7000-8000-00000000000a","TenantId":"0198a0c0-0000-7000-8000-0000000000aa"}"""),
+            (new AttachmentUploadedEvent(b, a, AttachmentOwnerType.TaskItem, tenant),
+                """{"AttachmentId":"0198a0c0-0000-7000-8000-00000000000b","OwnerId":"0198a0c0-0000-7000-8000-00000000000a","OwnerType":0,"TenantId":"0198a0c0-0000-7000-8000-0000000000aa"}"""),
+        ];
+
+        var eventRecords = typeof(TenantDomainEvent).Assembly.GetExportedTypes()
+            .Where(t => t is { IsAbstract: false } && t.IsSubclassOf(typeof(TenantDomainEvent)));
+        CollectionAssert.AreEquivalent(eventRecords.ToList(), cases.Select(c => c.Event.GetType()).ToList(),
+            "Every event record needs exactly one pinned wire format here.");
+
+        foreach (var (raised, payload) in cases)
+        {
+            var envelope = TaskFlowIntegrationEvents.Envelope(raised, Now, "corr-1", messageId);
+            var expected = frame.Replace("{type}", raised.GetType().Name, StringComparison.Ordinal)
+                .Replace("{payload}", payload, StringComparison.Ordinal);
+
+            Assert.AreEqual(expected, EnvelopeSerializer.Serialize(envelope, TaskFlowMessagingJsonContext.Default.Options),
+                $"{raised.GetType().Name} changed its wire format.");
+
+            // The outbox mapper, which the staging interceptor calls, stages the same type, version and payload.
+            var mapped = new TaskFlowOutboxEventMapper().Map(raised, Now, "corr-1").Envelope;
+            Assert.AreEqual(envelope.Type, mapped.Type);
+            Assert.AreEqual(envelope.Version, mapped.Version);
+            Assert.AreEqual(envelope.Payload.GetRawText(), mapped.Payload.GetRawText());
+        }
     }
 
     public TestContext TestContext { get; set; } = null!;

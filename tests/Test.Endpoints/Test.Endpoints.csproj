@@ -8,12 +8,10 @@
     <PackageReference Include="MSTest" />
     <PackageReference Include="EF.AI.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <!-- Remove once Microsoft.AspNetCore.Components.Forms resolves Microsoft.Extensions.Validation
-         10.0.16 or later in this test host. -->
-    <PackageReference Include="Microsoft.Extensions.Validation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Moq" />
     <PackageReference Include="Newtonsoft.Json" />
+    <PackageReference Include="Refit.HttpClientFactory" />
     <PackageReference Include="EF.Common.Contracts" />
     <PackageReference Include="EF.Storage.Contracts" />
   </ItemGroup>
@@ -35,6 +33,7 @@
          host assemblies declare a global `Program` entry point and WebApplicationFactory<Program> here means the API's. -->
     <ProjectReference Include="..\..\src\Host\TaskFlow.Scheduler\TaskFlow.Scheduler.csproj" Aliases="SchedulerHost" />
     <ProjectReference Include="..\..\src\Application\TaskFlow.Application.Models\TaskFlow.Application.Models.csproj" />
+    <ProjectReference Include="..\..\src\UI\TaskFlow.ApiClient\TaskFlow.ApiClient.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\TaskFlow.Infrastructure.Data\TaskFlow.Infrastructure.Data.csproj" />
     <!-- D-054: the generated client and the DTO mapper the gRPC parity tests assert against. -->
     <ProjectReference Include="..\..\src\Shared\TaskFlow.Contracts.Grpc\TaskFlow.Contracts.Grpc.csproj" />

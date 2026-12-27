@@ -102,6 +102,8 @@ if (useGrpcReads && grpcReadAddress is null)
 // Grpc:TaskFlowRead:DeadlineSeconds so a stalled read does not hang the circuit indefinitely.
 var grpcReadDeadlineSeconds = builder.Configuration.GetValue("Grpc:TaskFlowRead:DeadlineSeconds", 10);
 builder.Services.AddSingleton(new ClientReadSettings(useGrpcReads, grpcReadDeadlineSeconds));
+// The deadline is computed from the injected clock, as every time reading in src/ is (Test.Architecture).
+builder.Services.AddSingleton(TimeProvider.System);
 
 // Registered unconditionally so the pages can inject the client the same way they inject the Refit one.
 // With no address configured the flag above is off and the client is constructed but never called; the
@@ -122,12 +124,10 @@ grpcReadClient.RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 grpcReadClient.AddStandardResilienceHandler();
 
-// Attachment upload is a request shape (StreamPart) the Refit source generator cannot build (RF006),
-// so it lives on its own interface registered via the reflection-based AddRefitClient rather than
-// AddRefitGeneratedClient. Same gateway base address; the inherited D-063 standard resilience handler does
-// not retry the upload POST, so an ambiguous failure cannot duplicate the attachment.
+// Scaffold reference registration for the generated upload client, using the gateway and inherited D-063 resilience.
+// This handler sends the upload POST once, so an ambiguous failure cannot duplicate it.
 builder.Services
-    .AddRefitClient<IAttachmentUploadClient>(new RefitSettings
+    .AddRefitGeneratedClient<IAttachmentUploadClient>(new RefitSettings
     {
         ContentSerializer = new SystemTextJsonContentSerializer(jsonOptions)
     })

@@ -46,14 +46,14 @@ public class TaskSummaryRoundTripTests
         {
             for (var i = 0; i < 5; i++)
             {
-                var task = TaskItem.Create(typedTenantId, $"Summary task {i}").Value!;
+                var task = TaskItem.Create(typedTenantId, $"Summary task {i}").GetValueOrThrow();
                 if (i % 2 == 0) task.UpdateDateRange(null, DateTimeOffset.UtcNow.AddDays(-1));
                 seed.TaskItems.Add(task);
             }
 
-            var completed = TaskItem.Create(typedTenantId, "Completed task").Value!;
-            completed.TransitionStatus(TaskItemStatus.InProgress);
-            completed.TransitionStatus(TaskItemStatus.Completed);
+            var completed = TaskItem.Create(typedTenantId, "Completed task").GetValueOrThrow();
+            completed.TransitionStatus(TaskItemStatus.InProgress, DateTimeOffset.UtcNow);
+            completed.TransitionStatus(TaskItemStatus.Completed, DateTimeOffset.UtcNow);
             seed.TaskItems.Add(completed);
 
             await seed.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);

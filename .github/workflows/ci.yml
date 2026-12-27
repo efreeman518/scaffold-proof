@@ -138,40 +138,40 @@ jobs:
         timeout-minutes: 1
         run: |
           timeout --signal=INT --kill-after=5s 50s \
-            dotnet test tests/Test.Unit/Test.Unit.csproj \
+            dotnet test --project tests/Test.Unit/Test.Unit.csproj \
               --no-build --configuration Release \
-              --blame-hang --blame-hang-timeout 15s \
-              --logger "trx;LogFileName=unit-results.trx" \
+              --hangdump --hangdump-timeout 15s \
+              --report-trx --report-trx-filename unit-results.trx \
               --results-directory ./tests/TestResults/Test.Unit
 
       - name: Architecture Tests
         run: >
-          dotnet test tests/Test.Architecture/Test.Architecture.csproj
+          dotnet test --project tests/Test.Architecture/Test.Architecture.csproj
           --no-build --configuration Release
-          --logger "trx;LogFileName=arch-results.trx"
+          --report-trx --report-trx-filename arch-results.trx
           --results-directory ./tests/TestResults/Test.Architecture
 
       - name: Endpoint Tests
         run: >
-          dotnet test tests/Test.Endpoints/Test.Endpoints.csproj
+          dotnet test --project tests/Test.Endpoints/Test.Endpoints.csproj
           --no-build --configuration Release
-          --logger "trx;LogFileName=endpoint-results.trx"
+          --report-trx --report-trx-filename endpoint-results.trx
           --results-directory ./tests/TestResults/Test.Endpoints
 
       - name: FlowEngine Definition Tests
         run: >
-          dotnet test tests/Test.Integration.FlowEngine/Test.Integration.FlowEngine.csproj
+          dotnet test --project tests/Test.Integration.FlowEngine/Test.Integration.FlowEngine.csproj
           --no-build --configuration Release
-          --logger "trx;LogFileName=flowengine-results.trx"
+          --report-trx --report-trx-filename flowengine-results.trx
           --results-directory ./tests/TestResults/Test.Integration.FlowEngine
 
       # These checks construct the resource graph and exercise the client policy without starting the AppHost.
       - name: Aspire lane topology contracts
         run: >
-          dotnet test tests/Test.Aspire/Test.Aspire.csproj
+          dotnet test --project tests/Test.Aspire/Test.Aspire.csproj
           --no-build --configuration Release
           --filter "FullyQualifiedName~AppHostLaneTopologyTests|FullyQualifiedName~AppHostMigratorTopologyTests|FullyQualifiedName~FoundryWorkflowClientTests"
-          --logger "trx;LogFileName=aspire-topology-results.trx"
+          --report-trx --report-trx-filename aspire-topology-results.trx
           --results-directory ./tests/TestResults/Test.Aspire
 
       - name: Aspire Core Lane Mesh Tests (manual)
@@ -233,10 +233,9 @@ jobs:
             local read_model="$2"
             echo "Running Aspire lane ${lane} with read model ${read_model}."
             TASKFLOW_LANE="$lane" TASKFLOW_READMODEL_PROVIDER="$read_model" \
-              dotnet test tests/Test.Aspire/Test.Aspire.csproj \
+              dotnet test --project tests/Test.Aspire/Test.Aspire.csproj \
                 --no-build --configuration Release \
-                -m:1 \
-                --logger "trx;LogFileName=aspire-${lane}-${read_model}-results.trx" \
+                --report-trx --report-trx-filename aspire-${lane}-${read_model}-results.trx \
                 --results-directory ./tests/TestResults/Test.Aspire
           }
 
@@ -330,7 +329,8 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.includePlaywrightUI == true }}
         shell: pwsh
         run: |
-          ./tests/Test.PlaywrightUI/bin/Release/net10.0/playwright.ps1 install chromium
+          $tfm = (dotnet msbuild tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj -getProperty:TargetFramework).Trim()
+          & "./tests/Test.PlaywrightUI/bin/Release/$tfm/playwright.ps1" install chromium
           npx --prefix tests/Test.PlaywrightUI playwright install --with-deps chromium
 
       - name: Playwright UI Tests (manual, browser)
@@ -343,10 +343,9 @@ jobs:
             local read_model="$2"
             echo "Running browser acceptance for ${lane} with read model ${read_model}."
             TASKFLOW_LANE="$lane" TASKFLOW_READMODEL_PROVIDER="$read_model" \
-              dotnet test tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj \
+              dotnet test --project tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj \
                 --no-build --configuration Release \
-                -m:1 \
-                --logger "trx;LogFileName=playwrightui-${lane}-${read_model}-results.trx" \
+                --report-trx --report-trx-filename playwrightui-${lane}-${read_model}-results.trx \
                 --results-directory ./tests/TestResults/Test.PlaywrightUI
           }
 
@@ -359,18 +358,18 @@ jobs:
 
       - name: Migration model drift gate
         run: >
-          dotnet test tests/Test.Unit/Test.Unit.csproj
+          dotnet test --project tests/Test.Unit/Test.Unit.csproj
           --no-build --configuration Release
           --filter FullyQualifiedName~MigrationModelContractTests
-          --logger "trx;LogFileName=migration-model-results.trx"
+          --report-trx --report-trx-filename migration-model-results.trx
           --results-directory ./tests/TestResults/Test.Unit
 
       - name: Deployment workflow contract gate
         run: >
-          dotnet test tests/Test.Unit/Test.Unit.csproj
+          dotnet test --project tests/Test.Unit/Test.Unit.csproj
           --no-build --configuration Release
           --filter FullyQualifiedName~DeploymentWorkflowContractTests
-          --logger "trx;LogFileName=deployment-contract-results.trx"
+          --report-trx --report-trx-filename deployment-contract-results.trx
           --results-directory ./tests/TestResults/Test.Unit
 
       - name: Upload Test Results
@@ -426,7 +425,15 @@ jobs:
           dotnet workload install wasm-tools
           if ($LASTEXITCODE -ne 0) { throw "dotnet workload install wasm-tools failed." }
           if ("${{ inputs.lane }}" -in @("both", "Azure")) {
-            npm install --global azure-functions-core-tools@4 --unsafe-perm true
+            # The npm package's installer stops partway through unpacking on Node 26 and still exits 0.
+            $ubuntu = (Get-Content /etc/os-release | ConvertFrom-StringData).VERSION_ID.Trim('"')
+            curl -fsSL "https://packages.microsoft.com/config/ubuntu/$ubuntu/packages-microsoft-prod.deb" -o "$env:RUNNER_TEMP/packages-microsoft-prod.deb"
+            if ($LASTEXITCODE -ne 0) { throw "Microsoft package feed download failed." }
+            sudo dpkg -i "$env:RUNNER_TEMP/packages-microsoft-prod.deb"
+            if ($LASTEXITCODE -ne 0) { throw "Microsoft package feed registration failed." }
+            sudo apt-get update
+            if ($LASTEXITCODE -ne 0) { throw "Package list update failed." }
+            sudo apt-get install --yes azure-functions-core-tools-4
             if ($LASTEXITCODE -ne 0) { throw "Azure Functions Core Tools install failed." }
           }
 
@@ -451,8 +458,10 @@ jobs:
           }
 
           $azureSelected = "${{ inputs.lane }}" -in @("both", "Azure")
-          if ($azureSelected -and -not (Get-Command func -ErrorAction SilentlyContinue)) {
-            throw "Azure Functions Core Tools ('func') is required for complete Azure lane acceptance."
+          if ($azureSelected) {
+            # Run it: a command on PATH can still lack its executable.
+            func --version
+            if ($LASTEXITCODE -ne 0) { throw "Azure Functions Core Tools ('func') is required for complete Azure lane acceptance." }
           }
 
       - name: Require private NuGet feed credential
@@ -471,8 +480,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Solution restore failed." }
           dotnet build TaskFlow.slnx --no-restore --configuration Release -m:1
           if ($LASTEXITCODE -ne 0) { throw "Solution build failed." }
-          dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj --no-restore --configuration Release -m:1
-          if ($LASTEXITCODE -ne 0) { throw "Uno browser build failed." }
+          # TaskFlow.Uno.WasmHost serves only published output; a plain build has no fingerprinted app assembly.
+          dotnet publish src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj -f net11.0-browserwasm --no-restore --configuration Release -m:1
+          if ($LASTEXITCODE -ne 0) { throw "Uno browser publish failed." }
           npm ci --prefix src/UI/TaskFlow.React
           if ($LASTEXITCODE -ne 0) { throw "React package restore failed." }
           npm ci --prefix tests/Test.PlaywrightUI
@@ -480,7 +490,9 @@ jobs:
 
       - name: Install Playwright Chromium
         run: |
-          ./tests/Test.PlaywrightUI/bin/Release/net10.0/playwright.ps1 install chromium
+          $tfm = (dotnet msbuild tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj -getProperty:TargetFramework).Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $tfm) { throw "Could not read the Test.PlaywrightUI target framework." }
+          & "./tests/Test.PlaywrightUI/bin/Release/$tfm/playwright.ps1" install chromium
           if ($LASTEXITCODE -ne 0) { throw "Playwright Chromium installation failed." }
           npx --prefix tests/Test.PlaywrightUI playwright install --with-deps chromium
           if ($LASTEXITCODE -ne 0) { throw "npm Playwright Chromium installation failed." }
@@ -511,17 +523,17 @@ jobs:
               $aspireFilter = "FullyQualifiedName~AppSurfaceAspireTests|FullyQualifiedName~OutboxMeshTests"
             }
 
-            dotnet test tests/Test.Aspire/Test.Aspire.csproj `
-              --no-build --configuration Release -m:1 `
+            dotnet test --project tests/Test.Aspire/Test.Aspire.csproj `
+              --no-build --configuration Release `
               --filter $aspireFilter `
-              --logger "trx;LogFileName=full-aspire-${Lane}-${ReadModel}-results.trx" `
+              --report-trx --report-trx-filename full-aspire-${Lane}-${ReadModel}-results.trx `
               --results-directory ./tests/TestResults/Test.Aspire
             if ($LASTEXITCODE -ne 0) { throw "${Lane} complete Aspire graph acceptance failed." }
 
-            dotnet test tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj `
-              --no-build --configuration Release -m:1 `
+            dotnet test --project tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj `
+              --no-build --configuration Release `
               --filter "TestCategory=PlaywrightUI|TestCategory=WasmUI" `
-              --logger "trx;LogFileName=full-ui-${Lane}-${ReadModel}-results.trx" `
+              --report-trx --report-trx-filename full-ui-${Lane}-${ReadModel}-results.trx `
               --results-directory ./tests/TestResults/Test.PlaywrightUI
             if ($LASTEXITCODE -ne 0) { throw "${Lane} browser acceptance failed." }
           }
@@ -594,18 +606,18 @@ jobs:
         if: ${{ inputs.includeE2E == true && (inputs.lane == 'both' || inputs.lane == matrix.lane) }}
         timeout-minutes: 20
         run: >
-          dotnet test tests/Test.E2E/Test.E2E.csproj
+          dotnet test --project tests/Test.E2E/Test.E2E.csproj
           --no-build --configuration Release
-          --logger "trx;LogFileName=e2e-${{ matrix.lane }}-results.trx"
+          --report-trx --report-trx-filename e2e-${{ matrix.lane }}-results.trx
           --results-directory ./tests/TestResults/Test.E2E
 
       - name: Integration Tests (${{ matrix.lane }}, component)
         if: ${{ inputs.includeIntegration == true && (inputs.lane == 'both' || inputs.lane == matrix.lane) }}
         timeout-minutes: 20
         run: >
-          dotnet test tests/Test.Integration/Test.Integration.csproj
+          dotnet test --project tests/Test.Integration/Test.Integration.csproj
           --no-build --configuration Release
-          --logger "trx;LogFileName=integration-${{ matrix.lane }}-results.trx"
+          --report-trx --report-trx-filename integration-${{ matrix.lane }}-results.trx
           --results-directory ./tests/TestResults/Test.Integration
 
       - name: Upload Test Results

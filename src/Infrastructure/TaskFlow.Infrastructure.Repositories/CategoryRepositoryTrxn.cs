@@ -81,7 +81,7 @@ public class CategoryRepositoryTrxn(TaskFlowDbContextTrxn db, IOutboxStaging out
         {
             // The InMemory test provider has no ExecuteUpdate; clear through the tracked aggregate, in the same save.
             foreach (var task in await CategoryTasks(category).ToListAsync(ct).ConfigureAwait(false))
-                task.Update(categoryId: CategoryId.From(Guid.Empty));
+                task.Update(DB.Clock.GetUtcNow(), categoryId: CategoryId.From(Guid.Empty));
 
             Delete(category);
             await SaveChangesAsync(OptimisticConcurrencyWinner.Throw, ct).ConfigureAwait(false);

@@ -279,7 +279,7 @@ internal static class AspireTestHost
             ReportMissingPrerequisite(
                 RunFunctionsTestsEnvironmentVariable,
                 "Azure Functions Core Tools ('func') not found. Install them with "
-                + "`npm install -g azure-functions-core-tools@4`, or set "
+                + "`winget install Microsoft.Azure.FunctionsCoreTools` or the Linux package azure-functions-core-tools-4, or set "
                 + $"{RunFunctionsTestsEnvironmentVariable}=false to opt out.");
             return;
         }
@@ -380,6 +380,8 @@ internal static class AspireTestHost
             && File.Exists(viteShim);
     }
 
+    // Published output only: with a configured dist path TaskFlow.Uno.WasmHost validates PublishedAssetContract, which
+    // a plain build does not meet, so accepting build output starts a host that exits at once.
     private static string? FindUnoWasmDistPath()
     {
         var repoRoot = FindRepoRoot();
@@ -391,8 +393,8 @@ internal static class AspireTestHost
             return null;
 
         return Directory.EnumerateFiles(outputRoot, "index.html", SearchOption.AllDirectories)
-            .Where(path => path.Contains("net10.0-browserwasm", StringComparison.OrdinalIgnoreCase)
-                && path.Contains($"{Path.DirectorySeparatorChar}wwwroot{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Where(path => path.Contains("net11.0-browserwasm", StringComparison.OrdinalIgnoreCase)
+                && path.Contains($"{Path.DirectorySeparatorChar}publish{Path.DirectorySeparatorChar}wwwroot{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .Select(path => Directory.GetParent(Path.GetDirectoryName(path)!)?.FullName)
             .FirstOrDefault(path => path is not null);

@@ -68,7 +68,7 @@ public class SchedulerTransactionRetryTests
         {
             for (var i = 0; i < 3; i++)
             {
-                var task = TaskItem.Create(TenantId.From(tenantId), $"Overdue {i}").Value!;
+                var task = TaskItem.Create(TenantId.From(tenantId), $"Overdue {i}").GetValueOrThrow();
                 task.UpdateDateRange(null, Now.AddDays(-2 - i));
                 seed.TaskItems.Add(task);
             }
@@ -100,10 +100,10 @@ public class SchedulerTransactionRetryTests
         var tenantId = Guid.NewGuid();
         await using (var seed = DbContainerFixture.CreateTrxnContext())
         {
-            var template = TaskItem.Create(TenantId.From(tenantId), "Weekly report").Value!;
-            template.Update(features: TaskFeatures.Recurring);
+            var template = TaskItem.Create(TenantId.From(tenantId), "Weekly report").GetValueOrThrow();
+            template.Update(Now, features: TaskFeatures.Recurring);
             template.UpdateDateRange(null, Now.AddDays(-3));
-            template.UpdateRecurrencePattern(new RecurrencePattern { Frequency = RecurrencePattern.Daily, Interval = 1 });
+            template.UpdateRecurrencePattern(new RecurrencePattern { Frequency = RecurrencePattern.Daily, Interval = 1 }, Now);
             seed.TaskItems.Add(template);
             await seed.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
         }
@@ -137,8 +137,8 @@ public class SchedulerTransactionRetryTests
         var typedTenantId = TenantId.From(tenantId);
         await using (var seed = DbContainerFixture.CreateTrxnContext())
         {
-            var task = TaskItem.Create(typedTenantId, "Cancelled long ago").Value!;
-            task.TransitionStatus(TaskItemStatus.Cancelled);
+            var task = TaskItem.Create(typedTenantId, "Cancelled long ago").GetValueOrThrow();
+            task.TransitionStatus(TaskItemStatus.Cancelled, Now);
             seed.TaskItems.Add(task);
             await seed.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
             await seed.Set<TaskItem>().IgnoreQueryFilters()
@@ -146,7 +146,7 @@ public class SchedulerTransactionRetryTests
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.TerminalAtUtc, Now.AddDays(-200)), TestContext.CancellationToken);
             seed.Attachments.Add(Attachment.Create(
                 typedTenantId, "spec.pdf", "application/pdf", 1024, "https://example/spec.pdf",
-                AttachmentOwnerType.TaskItem, task.Id.Value, storageKey: $"{tenantId}/{task.Id.Value}/spec").Value!);
+                AttachmentOwnerType.TaskItem, task.Id.Value, storageKey: $"{tenantId}/{task.Id.Value}/spec").GetValueOrThrow());
             await seed.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
         }
 
@@ -192,7 +192,7 @@ public class SchedulerTransactionRetryTests
         {
             for (var i = 0; i < 3; i++)
             {
-                var task = TaskItem.Create(TenantId.From(tenantId), $"Raced {i}").Value!;
+                var task = TaskItem.Create(TenantId.From(tenantId), $"Raced {i}").GetValueOrThrow();
                 task.UpdateDateRange(null, Now.AddDays(-2 - i));
                 seed.TaskItems.Add(task);
                 rows.Add(new OverdueTaskRow(tenantId, task.Id.Value, task.DueDate!.Value));
@@ -230,10 +230,10 @@ public class SchedulerTransactionRetryTests
         TaskItemId templateId;
         await using (var seed = DbContainerFixture.CreateTrxnContext())
         {
-            var template = TaskItem.Create(TenantId.From(tenantId), "Daily standup").Value!;
-            template.Update(features: TaskFeatures.Recurring);
+            var template = TaskItem.Create(TenantId.From(tenantId), "Daily standup").GetValueOrThrow();
+            template.Update(Now, features: TaskFeatures.Recurring);
             template.UpdateDateRange(null, dueFrom);
-            template.UpdateRecurrencePattern(new RecurrencePattern { Frequency = RecurrencePattern.Daily, Interval = 1 });
+            template.UpdateRecurrencePattern(new RecurrencePattern { Frequency = RecurrencePattern.Daily, Interval = 1 }, Now);
             seed.TaskItems.Add(template);
             await seed.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
             templateId = template.Id;
@@ -277,12 +277,12 @@ public class SchedulerTransactionRetryTests
         {
             for (var i = 0; i < 3; i++)
             {
-                var task = TaskItem.Create(typedTenantId, $"Cancelled {i}").Value!;
-                task.TransitionStatus(TaskItemStatus.Cancelled);
+                var task = TaskItem.Create(typedTenantId, $"Cancelled {i}").GetValueOrThrow();
+                task.TransitionStatus(TaskItemStatus.Cancelled, Now);
                 seed.TaskItems.Add(task);
                 seed.Attachments.Add(Attachment.Create(
                     typedTenantId, $"spec-{i}.pdf", "application/pdf", 1024, $"https://example/spec-{i}.pdf",
-                    AttachmentOwnerType.TaskItem, task.Id.Value, storageKey: $"{tenantId}/{task.Id.Value}/spec-{i}").Value!);
+                    AttachmentOwnerType.TaskItem, task.Id.Value, storageKey: $"{tenantId}/{task.Id.Value}/spec-{i}").GetValueOrThrow());
                 taskIds.Add(task.Id.Value);
             }
             await seed.SaveChangesAsync(OptimisticConcurrencyWinner.ClientWins, cancellationToken: TestContext.CancellationToken);
@@ -373,6 +373,17 @@ public class SchedulerTransactionRetryTests
     public TestContext TestContext { get; set; } = null!;
 
     /// <summary>
+    /// The command's leading statement. EF Core 11 prefixes SQL Server ExecuteUpdate/ExecuteDelete batches with
+    /// <c>SET NOCOUNT OFF;</c>, so the statement kind is read after that prefix.
+    /// </summary>
+    private static string StatementText(DbCommand command)
+    {
+        const string noCountOff = "SET NOCOUNT OFF;";
+        var text = command.CommandText.TrimStart();
+        return text.StartsWith(noCountOff, StringComparison.OrdinalIgnoreCase) ? text[noCountOff.Length..].TrimStart() : text;
+    }
+
+    /// <summary>
     /// A second cleanup run that, just before this run's first write inside its tenant step, queues the blob
     /// deletions for <paramref name="taskIds"/> through the same repository call this job uses, then deletes their
     /// attachments and the tasks, each statement committing on its own. Runs once. The hook is the first write, not
@@ -400,7 +411,7 @@ public class SchedulerTransactionRetryTests
         private async Task RunBeforeFirstWriteAsync(DbCommand command, CancellationToken ct)
         {
             if (Ran || command.Transaction is null
-                || command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)) return;
+                || StatementText(command).StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)) return;
             Ran = true;
 
             await using var other = DbContainerFixture.CreateTrxnContext();
@@ -427,7 +438,7 @@ public class SchedulerTransactionRetryTests
         public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (Ran || !command.CommandText.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)) return result;
+            if (Ran || !StatementText(command).StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)) return result;
             Ran = true;
 
             await using var other = DbContainerFixture.CreateTrxnContext();

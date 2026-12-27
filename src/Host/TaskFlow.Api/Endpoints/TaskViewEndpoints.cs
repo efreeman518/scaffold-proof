@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using EF.AspNetCore;
 using EF.Common.Contracts;
+using EF.Domain.Contracts;
 using EF.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
@@ -123,7 +124,14 @@ public static class TaskViewEndpoints
 
         var boundary = tenantBoundary.EnsureTenantBoundary(
             callerTenant, requestContext.Roles, resolvedTenant, operation, nameof(TaskViewDto));
+        if (boundary.TryGetValue(out Error? error))
+        {
+            // The TaskView query contract treats a disallowed tenant selection as invalid input.
+            return TypedResults.Problem(ProblemDetailsHelper.From(
+                new ValidationError(error.Message, "tenantId", error.Code)));
+        }
+
         tenant = resolvedTenant;
-        return boundary.IsFailure ? TypedResults.Problem(ProblemDetailsHelper.FromErrors(boundary.Errors)) : null;
+        return null;
     }
 }

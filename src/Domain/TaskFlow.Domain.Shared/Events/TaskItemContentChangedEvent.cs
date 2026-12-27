@@ -1,14 +1,13 @@
 namespace TaskFlow.Domain.Shared.Events;
 
 /// <summary>
-/// Raised when a task's embeddable content - its title or description - actually changed value. Status,
-/// priority, effort and link edits do not raise it: the embedding pipeline (D-040) is the only consumer and
-/// re-embedding a task whose text is identical would cost a model call and rewrite the same vector.
+/// Raised when a task's title or description changes. The semantic embedding and Azure Search
+/// pipelines use this signal. Indexed metadata edits use <see cref="TaskItemSearchFieldsChangedEvent"/>.
 /// </summary>
 /// <param name="TaskItemId">Task whose content changed.</param>
 /// <param name="TenantId">Owning tenant.</param>
 /// <param name="OccurredAtUtc">When the content changed, taken from the aggregate rather than the dispatcher.</param>
-public record TaskItemContentChangedEvent(
+public sealed record TaskItemContentChangedEvent(
     Guid TaskItemId,
     Guid TenantId,
-    DateTimeOffset OccurredAtUtc) : ITenantDomainEvent;
+    DateTimeOffset OccurredAtUtc) : TenantDomainEvent;

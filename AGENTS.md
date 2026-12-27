@@ -18,10 +18,10 @@ Open `docs/code-map/README.md`, the one-page index, before searching for how a f
 ```powershell
 dotnet build TaskFlow.slnx                                     # 0 warnings expected
 dotnet build src/UI/TaskFlow.Uno/TaskFlow.Uno.csproj           # Uno builds separately (Uno.Sdk)
-dotnet test tests/Test.Unit/Test.Unit.csproj                    # full unit project, including untagged provider/contract tests
-dotnet test TaskFlow.slnx --filter "TestCategory=Unit"         # category-filtered fast lane
-dotnet test TaskFlow.slnx --filter "TestCategory=Architecture|TestCategory=Endpoint"
-dotnet test TaskFlow.slnx --no-build -m:1                     # unfiltered serial acceptance; full-stack projects are resource-heavy
+dotnet test --project tests/Test.Unit/Test.Unit.csproj          # full unit project, including untagged provider/contract tests
+dotnet test --solution TaskFlow.slnx --filter "TestCategory=Unit"   # category-filtered fast lane
+dotnet test --solution TaskFlow.slnx --filter "TestCategory=Architecture|TestCategory=Endpoint"
+dotnet test --solution TaskFlow.slnx --no-build --max-parallel-test-modules 1   # unfiltered serial acceptance; full-stack projects are resource-heavy
 dotnet run --project src/Host/Aspire/AppHost                   # NonAzure stack (default): PostgreSQL JSONB + RabbitMQ + SeaweedFS + Redis
 $env:TASKFLOW_LANE = "Azure"; dotnet run --project src/Host/Aspire/AppHost                 # local Azure emulator stack (opt-in)
 $env:TASKFLOW_READMODEL_PROVIDER = "MongoDb"; dotnet run --project src/Host/Aspire/AppHost # NonAzure document database alternative
@@ -31,19 +31,15 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 
 ## Toolchain
 
-The `repo-refresh` skill updates owned pins subject to these holds.
+Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership exceptions below is owned.
 
-- .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived)
+- .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived; refreshed by its own PR into that branch)
 - Update `@types/node` within the runtime's pinned major.
-- Held: `MessagePack`
-- Held: `Npgsql.EntityFrameworkCore.PostgreSQL`
 - Held: `typescript`
+- Held: `container image mongo` at 8.3.17 pending owner release
+- Held: `container image pgvector/pgvector` at 0.8.7-pg18 until a data-preserving extension upgrade and query plan checks validate pgvector 1.0 on existing databases.
 - Held: `Node runtime` on major 26 LTS.
 - Held: `container image node` on major 26 LTS.
-- Held: `dotnet tool dotnet-ef` on the 10.x line
-- Held: `container image mcr.microsoft.com/dotnet/sdk` on the 10.x line
-- Held: `container image mcr.microsoft.com/dotnet/aspnet` on the 10.x line
-- Held: `container image mongo` at 8.3.17 pending owner release
 - Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
 - Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
 - Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.
@@ -51,6 +47,7 @@ The `repo-refresh` skill updates owned pins subject to these holds.
 - Not owned: `SkiaSharp.Skottie` follows the version selected by Uno.Sdk.
 - Not owned: `Uno.Wasm.Bootstrap` follows the version selected by Uno.Sdk.
 - Not owned: `Uno.Wasm.Bootstrap.DevServer` follows the version selected by Uno.Sdk.
+- Not owned: `Microsoft.Extensions.Logging.Console` follows the implicit package version selected by Uno.Sdk.
 
 ## Provider selection
 
