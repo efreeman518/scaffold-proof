@@ -3949,7 +3949,7 @@
             "description": "True when at least one further row exists after this page."
           }
         },
-        "description": "One keyset (cursor) page. The counterpart to PagedResponse&lt;T&gt; for list reads that walk\r\nforward from an opaque cursor instead of an offset, so deep pages cost the same as the first and a row\r\ninserted between two requests cannot duplicate or skip a row."
+        "description": "One keyset (cursor) page. The counterpart to PagedResponse&lt;T&gt; for list reads that walk\nforward from an opaque cursor instead of an offset, so deep pages cost the same as the first and a row\ninserted between two requests cannot duplicate or skip a row."
       },
       "DefaultRequestOfAttachmentDto": {
         "required": [
@@ -4341,12 +4341,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\r\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\r\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
           },
           "totalIsLowerBound": {
             "type": "boolean",
-            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\r\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\r\nis exact or `-1` (not counted)."
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4356,7 +4356,7 @@
             "description": "Items on the current page."
           }
         },
-        "description": "Standard envelope returned by paginated query endpoints.\r\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
+        "description": "Standard envelope returned by paginated query endpoints.\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
       },
       "PagedResponseOfCategoryDto": {
         "type": "object",
@@ -4385,12 +4385,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\r\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\r\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
           },
           "totalIsLowerBound": {
             "type": "boolean",
-            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\r\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\r\nis exact or `-1` (not counted)."
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4400,7 +4400,7 @@
             "description": "Items on the current page."
           }
         },
-        "description": "Standard envelope returned by paginated query endpoints.\r\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
+        "description": "Standard envelope returned by paginated query endpoints.\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
       },
       "PagedResponseOfChecklistItemDto": {
         "type": "object",
@@ -4429,12 +4429,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\r\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\r\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
           },
           "totalIsLowerBound": {
             "type": "boolean",
-            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\r\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\r\nis exact or `-1` (not counted)."
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4444,7 +4444,7 @@
             "description": "Items on the current page."
           }
         },
-        "description": "Standard envelope returned by paginated query endpoints.\r\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
+        "description": "Standard envelope returned by paginated query endpoints.\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
       },
       "PagedResponseOfCommentDto": {
         "type": "object",
@@ -4473,12 +4473,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\r\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\r\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
           },
           "totalIsLowerBound": {
             "type": "boolean",
-            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\r\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\r\nis exact or `-1` (not counted)."
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4488,7 +4488,7 @@
             "description": "Items on the current page."
           }
         },
-        "description": "Standard envelope returned by paginated query endpoints.\r\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
+        "description": "Standard envelope returned by paginated query endpoints.\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
       },
       "PagedResponseOfTagDto": {
         "type": "object",
@@ -4517,12 +4517,12 @@
               "integer",
               "string"
             ],
-            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\r\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\r\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
+            "description": "Total number of items across all pages (used to calculate page count), in one of three states: exact (the\ndefault); `-1` when the query did not count (`includeTotal: false`); or, when\nbool PagedResponse&lt;T&gt;.TotalIsLowerBound is set, a lower bound: at least this many items match, and more may.",
             "format": "int32"
           },
           "totalIsLowerBound": {
             "type": "boolean",
-            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\r\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\r\nis exact or `-1` (not counted)."
+            "description": "True when the query counted only up to a cap and more items matched than the cap: int PagedResponse&lt;T&gt;.Total is then the\ncap, a lower bound (\"1,000+\"), and pages past it may still hold items. False (the default) when int PagedResponse&lt;T&gt;.Total\nis exact or `-1` (not counted)."
           },
           "data": {
             "type": "array",
@@ -4532,7 +4532,7 @@
             "description": "Items on the current page."
           }
         },
-        "description": "Standard envelope returned by paginated query endpoints.\r\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
+        "description": "Standard envelope returned by paginated query endpoints.\nPair with SearchRequest&lt;TFilter&gt; to drive the query, then return this DTO to callers."
       },
       "Priority": {
         "enum": [
@@ -4632,7 +4632,7 @@
             ]
           }
         },
-        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\r\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\r\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
+        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
       },
       "SearchRequestOfCategorySearchFilter": {
         "type": "object",
@@ -4677,7 +4677,7 @@
             ]
           }
         },
-        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\r\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\r\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
+        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
       },
       "SearchRequestOfChecklistItemSearchFilter": {
         "type": "object",
@@ -4722,7 +4722,7 @@
             ]
           }
         },
-        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\r\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\r\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
+        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
       },
       "SearchRequestOfCommentSearchFilter": {
         "type": "object",
@@ -4767,7 +4767,7 @@
             ]
           }
         },
-        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\r\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\r\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
+        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
       },
       "SearchRequestOfTagSearchFilter": {
         "type": "object",
@@ -4812,7 +4812,7 @@
             ]
           }
         },
-        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\r\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\r\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
+        "description": "Standard paged-query request. Pass as the inbound DTO for list/search endpoints;\nmap TFilter? SearchRequest&lt;TFilter&gt;.Filter to a LINQ predicate and apply IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts via\n`IQueryableExtensions` before projecting to a PagedResponse&lt;T&gt;."
       },
       "Sort": {
         "required": [
@@ -4830,7 +4830,7 @@
             "$ref": "#/components/schemas/SortOrder"
           }
         },
-        "description": "Specifies a single sort directive for a query. Use inside IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts\r\nand apply via `IQueryableExtensions.ApplySorts`."
+        "description": "Specifies a single sort directive for a query. Use inside IEnumerable&lt;Sort&gt;? SearchRequest&lt;TFilter&gt;.Sorts\nand apply via `IQueryableExtensions.ApplySorts`."
       },
       "SortOrder": {
         "enum": [

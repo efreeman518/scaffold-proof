@@ -32,7 +32,7 @@ var startupLogger = LoggerFactory
     .CreateLogger("TaskFlow.Functions");
 await builder.RegisterAiChatClientAsync(startupLogger);
 
-// D-048: source-generated metadata for the DTOs the HTTP-triggered functions read and write, with the
+// D-048: source-generated metadata for the DTOs HTTP-triggered functions read and write, with the
 // reflection resolver kept behind it - the triggers also serialize anonymous error shapes, which only
 // reflection can handle. Web defaults keep HTTP payloads camelCase and case-insensitive, matching the API
 // and clients; this registration runs after the built-in setup and wins.

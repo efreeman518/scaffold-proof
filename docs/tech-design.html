@@ -644,7 +644,7 @@
 <td>Liveness probe</td>
 </tr>
 </tbody></table>
-<p>The Azure Functions app keeps the Functions host default <code>/api</code> prefix. Its business HTTP triggers mirror the public versioned contract (<code>/api/v1/*</code>); its host health trigger remains <code>/api/health</code>.</p>
+<p>The Azure Functions app keeps the Functions host default <code>/api</code> prefix. Its one business HTTP trigger, a read-only placeholder behind a function key, mirrors the public versioned contract (<code>/api/v1/*</code>); its host health trigger remains <code>/api/health</code>.</p>
 <p><strong>Internal gRPC parity (D-054):</strong> the <code>/api/v1/task-items/summary</code>, <code>/api/v1/task-metadata</code>, and single-item read above also exist as <code>GetTaskItemSummary</code>, <code>GetTaskMetadata</code>, and <code>GetTaskItem</code> on the Api&#39;s internal gRPC port (Kestrel <code>8081</code>, HTTP/2, alongside REST on <code>8080</code>), delegating to the same application read service so the two transports cannot drift. This is not a second public contract: only Blazor Server calls it, over service discovery, and only when <code>Clients:UseGrpcReads</code> resolves an address; every other caller keeps using the REST routes in the table above. See <a href="#133-gateway-as-bff">Section 13.3</a> for the client-side switch.</p>
 <h3 id="73-openapi-documents">7.3 OpenAPI Documents</h3>
 <p>OpenAPI is available when <code>OpenApiSettings:Enable=true</code>. The JSON document route is <code>GET /openapi/{documentName}.json</code>; the current baseline document is <code>GET /openapi/v1.json</code>.</p>
@@ -2024,12 +2024,6 @@ curl -fskS &quot;$GW/api/flowengine/admin/instances?Status=Running&quot; | jq -e
 <td>HTTP GET <code>/api/v1/tasks</code></td>
 <td>Function key</td>
 <td>Read-only task query (placeholder)</td>
-</tr>
-<tr>
-<td><code>CreateCategory</code></td>
-<td>HTTP POST <code>/api/v1/categories</code></td>
-<td>Anonymous</td>
-<td>Category create endpoint used by the Functions audit pipeline test; caller-supplied id, <code>ETag</code> on the response, 409 on conflict</td>
 </tr>
 <tr>
 <td><code>ProcessTaskProjection</code></td>

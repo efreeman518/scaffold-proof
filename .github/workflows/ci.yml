@@ -512,7 +512,7 @@ jobs:
               $env:TASKFLOW_STORAGE_PROVIDER = "AzureBlob"
               $env:TASKFLOW_AUDIT_PROVIDER = "AzureTable"
               $env:TASKFLOW_DATAPROTECTION_PERSISTENCE = "AzureBlob"
-              $aspireFilter = "FullyQualifiedName~AppSurfaceAspireTests|FullyQualifiedName~ApiAuditPipelineTests|FullyQualifiedName~FunctionAuditPipelineTests|FullyQualifiedName~OutboxMeshTests"
+              $aspireFilter = "FullyQualifiedName~AppSurfaceAspireTests|FullyQualifiedName~ApiAuditPipelineTests|FullyQualifiedName~FunctionsHostTests|FullyQualifiedName~OutboxMeshTests"
             }
             else {
               $env:TASKFLOW_DB_PROVIDER = "PostgreSql"
