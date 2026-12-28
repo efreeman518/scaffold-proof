@@ -9,11 +9,12 @@
     runtime profile, and directory-convention import would give them one silently. Opting in is one
     visible line per host; per-host overrides go AFTER that line so they win.
 
-    Verified against the .NET 10 SDK: Microsoft.NET.Sdk emits the System.GC.* runtimeconfig entries
-    only when the matching MSBuild property is set (Microsoft.NET.Sdk.targets, the
+    Verified against the .NET 11 SDK (11.0.101): Microsoft.NET.Sdk emits the System.GC.* runtimeconfig
+    entries only when the matching MSBuild property is set (Microsoft.NET.Sdk.targets, the
     RuntimeHostConfigurationOption items for System.GC.Server / System.GC.Concurrent /
-    System.GC.DynamicAdaptationMode), and neither Microsoft.NET.Sdk.Web nor the aspnet runtime image
-    sets them. Nothing else decides these values, so this file is their single source of truth.
+    System.GC.DynamicAdaptationMode). Microsoft.NET.Sdk.Web defaults only ServerGarbageCollection to
+    true, plus the adaptation mode for PublishAot; the values here are set after that default, so this
+    file decides them for every host that imports it, whichever SDK the host uses.
 
     Container memory is deliberately left to the runtime: .NET reads the cgroup v2 memory limit and
     sizes the heap from it, and DATAS below keeps the committed set close to live data, so no

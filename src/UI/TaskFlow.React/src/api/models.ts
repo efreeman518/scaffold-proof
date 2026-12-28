@@ -7,16 +7,17 @@
 // interchangeable with a hand-written `DefaultResponse<TaskItemDto>` wherever the shapes match.
 //
 // Two genuine wire quirks do need a normalizing layer, so the types below are not bare re-exports:
-// 1. .NET 10's OpenAPI generator types every integer property (int32 and int64 alike) as
-//    `number | string` (verified in the committed document: "version": {"type": ["null","integer",
-//    "string"], "format": "int64"}) - a defensive schema for clients that serialize big numbers as
-//    strings. The wire value this API actually sends is always a JSON number. Re-declaring these
-//    fields as plain `number` here keeps every page's arithmetic/display code simple; client.ts
+// 1. .NET's OpenAPI generator (checked on .NET 11) types every integer property (int32 and int64
+//    alike) as `number | string` (verified in the committed document: "version": {"type": ["null",
+//    "integer","string"], "format": "int64"}) - a defensive schema for clients that serialize big
+//    numbers as strings. The wire value this API actually sends is always a JSON number. Re-declaring
+//    these fields as plain `number` here keeps every page's arithmetic/display code simple; client.ts
 //    coerces on the rare path where a string could arrive.
-// 2. Nothing in the schema is marked `required` (C# reference-type properties are optional to the
-//    generator unless annotated), so every field comes back optional. Re-declaring the handful each
-//    page actually depends on unconditionally (title, name, status, ...) avoids an undefined-check on
-//    every access; client.ts still guards before sending a request that needs one of them.
+// 2. The entity DTO schemas mark nothing `required` (the generator requires only constructor
+//    parameters and annotated properties), so every field of those comes back optional. Re-declaring
+//    the handful each page actually depends on unconditionally (title, name, status, ...) avoids an
+//    undefined-check on every access; client.ts still guards before sending a request that needs one
+//    of them.
 import type { components } from './types'
 
 export type Id = string

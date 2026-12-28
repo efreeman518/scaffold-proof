@@ -364,7 +364,7 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(fullJob, "@(\"wasm-tools\") | Where-Object");
         StringAssert.Contains(fullJob, "Run: dotnet workload install wasm-tools");
         Assert.IsFalse(fullJob.Contains("dotnet workload install wasm-tools aspire", StringComparison.Ordinal),
-            ".NET 10 Aspire is package-based and has no workload ID.");
+            "Aspire is package-based and has no workload ID.");
         Assert.IsTrue(
             Regex.IsMatch(
                 fullJob,
@@ -378,7 +378,7 @@ public sealed class DeploymentWorkflowContractTests
                 workflow,
                 @"dotnet workload install[^\r\n]*\baspire\b",
                 RegexOptions.IgnoreCase),
-            ".NET 10 Aspire is package-based; no CI job may try to install an Aspire workload.");
+            "Aspire is package-based; no CI job may try to install an Aspire workload.");
         StringAssert.Contains(workflow, "run: dotnet workload install wasm-tools");
 
         var databaseLanes = workflow[databaseStart..workflow.IndexOf("  compose-smoke:", StringComparison.Ordinal)];
