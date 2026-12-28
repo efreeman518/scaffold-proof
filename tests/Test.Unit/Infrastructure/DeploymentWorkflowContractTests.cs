@@ -335,7 +335,7 @@ public sealed class DeploymentWorkflowContractTests
         StringAssert.Contains(fullJob, "dotnet test --project tests/Test.Aspire/Test.Aspire.csproj");
         StringAssert.Contains(fullJob, "FullyQualifiedName~AppSurfaceAspireTests");
         StringAssert.Contains(fullJob, "FullyQualifiedName~OutboxMeshTests");
-        StringAssert.Contains(fullJob, "FullyQualifiedName~FunctionAuditPipelineTests");
+        StringAssert.Contains(fullJob, "FullyQualifiedName~FunctionsHostTests");
         StringAssert.Contains(fullJob, "dotnet test --project tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj");
         StringAssert.Contains(fullJob, "TestCategory=PlaywrightUI|TestCategory=WasmUI");
         StringAssert.Contains(fullJob, "dotnet msbuild tests/Test.PlaywrightUI/Test.PlaywrightUI.csproj -getProperty:TargetFramework");
