@@ -33,7 +33,7 @@ CI runs the full Test.Unit project under a sub-minute timeout with blame-hang di
 
 Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership exceptions below is owned.
 
-- .NET major: 10 on main; 11 on feature/dotnet11-* (long-lived; refreshed by its own PR into that branch)
+- .NET major: 11 on main
 - Update `@types/node` within the runtime's pinned major.
 - Held: `typescript`
 - Held: `container image mongo` at 8.3.17 pending owner release
