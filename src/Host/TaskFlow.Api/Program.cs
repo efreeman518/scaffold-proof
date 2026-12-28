@@ -68,10 +68,3 @@ ILogger<Program> CreateStartupLogger()
     });
     return StaticLogging.CreateLogger<Program>();
 }
-
-// Required so cross-assembly integration/smoke test projects (Test.Endpoints, Test.E2E, ...)
-// can reference this host as WebApplicationFactory<Program>. The .NET 10 auto-generated
-// Program is internal, so the explicit public declaration is load-bearing here despite ASP0027.
-#pragma warning disable ASP0027 // Public partial Program is required for external WebApplicationFactory access.
-public partial class Program { }
-#pragma warning restore ASP0027
