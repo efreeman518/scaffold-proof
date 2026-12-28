@@ -1253,7 +1253,7 @@ dotnet test --project tests/Test.Mutation/Test.Mutation.csproj
 <tr>
 <td><strong>Aspire.Hosting.Testing</strong></td>
 <td>AppHost in-process orchestration</td>
-<td><code>DistributedApplicationTestingBuilder.CreateAsync(typeof(AppHostProgram))</code> boots the whole resource graph (SQL, Service Bus, Storage, Functions) in one call. <code>app.GetConnectionStringAsync(...)</code> and <code>app.CreateHttpClient(...)</code> return wired clients.</td>
+<td><code>DistributedApplicationTestingBuilder.CreateAsync(appHostProgramType)</code> boots the whole resource graph (SQL, Service Bus, Storage, Functions) in one call. <code>app.GetConnectionStringAsync(...)</code> and <code>app.CreateHttpClient(...)</code> return wired clients.</td>
 </tr>
 <tr>
 <td><strong>Playwright</strong> (<code>@playwright/test</code>)</td>
@@ -1395,7 +1395,7 @@ public sealed class SqlApiFactory
 <li><strong>Testcontainers</strong> - workflows that depend on real RDBMS semantics (FK cascades, optimistic concurrency, EF projection plans) but only need <em>one</em> backing service.</li>
 <li><strong>Aspire.Hosting.Testing</strong> - multi-service workflows: API publishes a domain event -&gt; Service Bus -&gt; Function consumes -&gt; Cosmos projection -&gt; Azure Table audit row appears. No other tool wires that graph for you with a one-liner.</li>
 </ul>
-<p><code>DistributedApplicationTestingBuilder.CreateAsync(typeof(AppHostProgram))</code> reflectively loads the AppHost&#39;s <code>Program</code> type and invokes its <code>Main</code> against a builder configured for testing. The resulting <code>DistributedApplication</code> exposes <code>GetConnectionStringAsync(name)</code> and <code>CreateHttpClient(serviceName)</code> to talk to named Aspire resources. The TaskFlow test graph includes API, Gateway, and Blazor by default; adds React when Node + Vite dependencies are present; adds Uno WASM when built browser assets are present; keeps SQL/Redis/Storage/Service Bus isolated; skips Cosmos and Scheduler; and includes Functions only when Azure Functions Core Tools is available.</p>
+<p><code>DistributedApplicationTestingBuilder.CreateAsync(appHostProgramType)</code> reflectively loads the AppHost&#39;s <code>Program</code> type and invokes its <code>Main</code> against a builder configured for testing. The resulting <code>DistributedApplication</code> exposes <code>GetConnectionStringAsync(name)</code> and <code>CreateHttpClient(serviceName)</code> to talk to named Aspire resources. The TaskFlow test graph includes API, Gateway, and Blazor by default; adds React when Node + Vite dependencies are present; adds Uno WASM when built browser assets are present; keeps SQL/Redis/Storage/Service Bus isolated; skips Cosmos and Scheduler; and includes Functions only when Azure Functions Core Tools is available.</p>
 <p><strong>Aspire test-host best practices</strong> - <code>AspireTestHost</code> codifies the canonical recipe from <code>learn.microsoft.com/dotnet/aspire/testing</code>:</p>
 <ul>
 <li>Bound every async Aspire call with <code>.WaitAsync(DefaultTimeout, ct)</code> (build, start, <code>GetConnectionStringAsync</code>, <code>WaitForResourceHealthyAsync</code>) so a hung container or stuck DCP step fails fast instead of hanging the run.</li>
