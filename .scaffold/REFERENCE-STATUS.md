@@ -30,7 +30,7 @@ Dependency refresh (2026-12-06, .NET 11): Release solution restore and build suc
 
 On 2026-12-05 the .NET 11 merge of main #69 through #75 built `TaskFlow.slnx` in Debug on SDK 11.0.100 with 0 warnings and 0 errors. Test.Unit 780, Test.Endpoints 374, Test.Architecture 89 (including both migration baseline cases), and Test.Aspire topology 45 passed with 0 failed or skipped. `has-pending-model-changes` passed for all six provider/context pairs. The React production build and scaffold validator (`d5a906c`) passed. Testcontainers-backed lanes remain pending for CI. The fix-round Windows Release solution build on SDK 11.0.100 finished with 0 warnings and 0 errors, and Test.UI 56, Test.Unit 780, Test.Endpoints 374 and Test.Architecture 89 passed with 0 failures or skips. Test.UI's markup copied to `Presentation/` without an assembly-named directory at the Linux apphost path.
 
-On main as of 2026-12-04, TaskFlow ran on the EF.Packages 2.0 platform packages (every `EF.*` platform id at 2.0.182; EF.FilterBuilder and the EF.FlowEngine ids at 1.0.334; the feed keeps only the newest 12 versions of each package, so 1.0.237 was no longer restorable). On that .NET 10 branch, every package, tool and npm pin is on its latest release that works on .NET 10 (checked 2026-12-04), except these holds: the Microsoft, EF Core and Npgsql 10.0 line (11.x is the .NET 11 line); `OpenAI` 2.14.0 (2.15.0 breaks Responses streaming with `Microsoft.Extensions.AI.OpenAI` 10.11.1, and the compatible 11.0.1 stays on the .NET 11 branch); `typescript` ~6.0.3 (typescript-eslint 8.74.0 accepts TypeScript >=4.8.4 <6.1.0). Aspire is on 17.0.1; `Aspire.Azure.AI.Inference` stays on its 13.6.5 preview (no 17.x release). `global.json` pins .NET SDK 10.0.404 (latest; runtime 10.0.15); workloads come from the installed 10.0.400-band set (android 36.1.118, ios/maccatalyst 27.0.10722, maui-windows 10.0.110, wasm-tools 10.0.113). The .NET 11 branch lifts the OpenAI hold with OpenAI 2.15.0 and Microsoft.Extensions.AI.OpenAI 11.0.1.
+On main as of 2026-12-04, TaskFlow ran on the EF.Packages 2.0 platform packages (every `EF.*` platform id at 2.0.182; EF.FilterBuilder and the EF.FlowEngine ids at 1.0.334; the feed keeps only the newest 12 versions of each package, so 1.0.237 was no longer restorable). Main was then on .NET 10, with every package, tool and npm pin on its latest release that works on .NET 10 (checked 2026-12-04), except these holds: the Microsoft, EF Core and Npgsql 10.0 line (11.x is the .NET 11 line); `OpenAI` 2.14.0 (2.15.0 breaks Responses streaming with `Microsoft.Extensions.AI.OpenAI` 10.11.1, and the compatible 11.0.1 was then on the .NET 11 branch); `typescript` ~6.0.3 (typescript-eslint 8.74.0 accepts TypeScript >=4.8.4 <6.1.0). Aspire is on 17.0.1; `Aspire.Azure.AI.Inference` stays on its 13.6.5 preview (no 17.x release). `global.json` pins .NET SDK 10.0.404 (latest; runtime 10.0.15); workloads come from the installed 10.0.400-band set (android 36.1.118, ios/maccatalyst 27.0.10722, maui-windows 10.0.110, wasm-tools 10.0.113). The .NET 11 line, on main since 2026-12-27, lifts the OpenAI hold with OpenAI 2.15.0 and Microsoft.Extensions.AI.OpenAI 11.0.1.
 
 Holds rechecked 2026-12-14. `@types/node` 26.6.12 follows Node 26 LTS, which the browser CI lanes, the deploy release build and the React build image select. On Node 26.15.0, the React and Playwright lockfile installs and npm audits passed, and the audits reported zero vulnerabilities. React lint and production build, Playwright TypeScript checking, and three Chromium category picker tests passed. Vite reported the existing 500 kB chunk-size warning.
 
@@ -190,7 +190,7 @@ On 2026-12-05, all six initial migrations (TaskFlow, FlowEngine and Scheduler fo
 
 ### Fast matrix
 
-#### .NET 11 branch evidence
+#### .NET 11 evidence (before the 2026-12-27 merge to main)
 
 Release `--no-build` after a `--no-incremental` Release solution build (0 warnings, 0 errors), run serially; 2026-10-27 (EF.* 2.0.140, EF.FlowEngine and EF.FilterBuilder 1.0.237) for Test.Unit, Test.Architecture, Test.Endpoints, Test.Integration.FlowEngine, Test.UI and Test.Mutation; 2026-09-29 for Test.PlaywrightUI. No failed, skipped, or inconclusive tests:
 
@@ -205,7 +205,7 @@ Release `--no-build` after a `--no-incremental` Release solution build (0 warnin
 | Test.PlaywrightUI (`TestCategory=Unit`) | 1 | 0.1 s |
 | **Total** | **1246** | |
 
-#### .NET 10 main branch evidence
+#### .NET 10 evidence (main before 2026-12-27)
 
 Release `--no-build` after a `--no-incremental` Release solution build (0 warnings, 0 errors), run serially; 2026-10-13 (EF.* 2.0.132, EF.FlowEngine and EF.FilterBuilder 1.0.237) for Test.Mutation; 2026-09-29 for Test.PlaywrightUI; every other project 2026-12-03 in Debug `--no-build` (EF.* 2.0.177). No failed, skipped, or inconclusive tests:
 
