@@ -180,7 +180,7 @@ $env:AiServices__ChatModel = "deployment-name"
 dotnet run --project src/Host/Aspire/AppHost
 ```
 
-Supply `AiServices:ApiKey` through the configured secret source. The bootstrapper registers the endpoint as the shared `IChatClient`; D3, D7, and D9 require a deployment that supports tool/function calling.
+Supply `AiServices:ApiKey` through the configured secret source. It needs an https endpoint, except on this machine; a keyless server on loopback or plain http, such as Ollama or vLLM, needs none. The bootstrapper registers the endpoint as the shared `IChatClient`; D3, D7, and D9 require a deployment that supports tool/function calling.
 
 ### Run With Real Azure AI Foundry
 

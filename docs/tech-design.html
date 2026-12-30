@@ -1920,7 +1920,7 @@ cd tests/Test.PlaywrightUI &amp;&amp; npm run test
 <tr>
 <td><strong>OpenAI-compatible endpoint</strong></td>
 <td>NonAzure lane with <code>TASKFLOW_AI_PROVIDER=OpenAICompatible</code></td>
-<td>The bootstrapper uses the configured <code>AiServices:Endpoint</code>, API key, and model to register the shared <code>IChatClient</code>. This supports OpenAI, OpenRouter, Ollama, vLLM, and compatible gateways.</td>
+<td>The bootstrapper uses the configured <code>AiServices:Endpoint</code>, API key, and model to register the shared <code>IChatClient</code>. This supports OpenAI, OpenRouter, Ollama, vLLM, and compatible gateways. The key needs an https endpoint, except on this machine; a keyless server on loopback or plain http needs none.</td>
 </tr>
 <tr>
 <td><strong>Disabled</strong></td>

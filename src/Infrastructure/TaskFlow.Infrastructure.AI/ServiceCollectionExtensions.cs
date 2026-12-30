@@ -1,6 +1,7 @@
 using Azure.Identity;
 using EF.AI;
 using EF.AI.Chat;
+using EF.AI.Providers;
 using EF.Common;
 using Azure.Search.Documents;
 using Microsoft.Extensions.AI;
@@ -152,7 +153,7 @@ public static class AiServiceCollectionExtensions
         if (!hasChatClient)
         {
             services.AddEFChatClient(config.GetSection(EFChatClientSettings.SectionName));
-            services.PostConfigure<EFChatClientSettings>(settings => settings.Provider = EFChatClientProvider.Disabled);
+            services.PostConfigure<EFChatClientSettings>(settings => settings.Provider = EFAIProviders.Disabled);
         }
 
         services.TryAddSingleton(new AiProviderInfo("none"));
