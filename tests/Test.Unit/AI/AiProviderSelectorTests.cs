@@ -1,3 +1,4 @@
+using EF.AI;
 using EF.Testing.Environment;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,10 +90,44 @@ public class AiProviderSelectorTests
         StringAssert.Contains(ex.Message, "ApiKey");
     }
 
+    [TestMethod]
+    public async Task RegisterAiChatClientAsync_OpenAICompatible_KeyOverRemoteHttp_ThrowsFailFast()
+    {
+        var builder = CreateHostBuilder(new Dictionary<string, string?>
+        {
+            [HostingLaneResolver.LaneConfigurationKey] = "NonAzure",
+            [RegisterServices.AiProviderConfigKey] = "OpenAICompatible",
+            ["AiServices:Endpoint"] = "http://gateway.example.com/v1",
+            ["AiServices:ApiKey"] = "fake-key"
+        });
+
+        var ex = await AssertStartupValidationFailsAsync(builder);
+        StringAssert.Contains(ex.Message, "https");
+        Assert.IsFalse(ex.Message.Contains("fake-key", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task RegisterAiChatClientAsync_OpenAICompatible_KeylessLocalServer_StartsAndRegistersTheClient()
+    {
+        var builder = CreateHostBuilder(new Dictionary<string, string?>
+        {
+            [HostingLaneResolver.LaneConfigurationKey] = "NonAzure",
+            [RegisterServices.AiProviderConfigKey] = "OpenAICompatible",
+            ["AiServices:Endpoint"] = "http://localhost:11434/v1"
+        });
+        await builder.RegisterAiChatClientAsync(NullLogger.Instance, TestContext.CancellationToken);
+
+        using var host = builder.Build();
+        await host.StartAsync(TestContext.CancellationToken);
+
+        Assert.IsFalse(host.Services.GetRequiredService<Microsoft.Extensions.AI.IChatClient>().IsDisabled());
+        await host.StopAsync(TestContext.CancellationToken);
+    }
+
     /// <summary>
     /// EF.AI validates the bound settings through <c>ValidateOnStart</c>, so an explicitly selected
-    /// OpenAICompatible provider with a missing endpoint, key, or model fails at host start rather than at
-    /// registration. That is still before the host serves a request, and it is what keeps EF.AI from
+    /// OpenAICompatible provider with a missing endpoint or model, or no key for a remote https endpoint, fails
+    /// at host start rather than at registration. That is still before the host serves a request, and it is what keeps EF.AI from
     /// silently handing every caller a disabled client.
     /// </summary>
     private async Task<AggregateException> AssertStartupValidationFailsAsync(

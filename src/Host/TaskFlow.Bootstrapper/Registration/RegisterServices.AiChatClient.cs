@@ -101,13 +101,13 @@ public static partial class RegisterServices
     }
 
     /// <summary>
-    /// The OpenAICompatible arm (D-041): one endpoint plus an API key covers OpenAI, OpenRouter, Ollama,
+    /// The OpenAICompatible arm (D-041): one endpoint, with an API key where it needs one, covers OpenAI, OpenRouter, Ollama,
     /// vLLM, and any other OpenAI-wire-protocol gateway. <c>EF.AI</c> owns the client construction and its
     /// resilience pipeline; this method only maps the app's own <c>AiServices</c> vocabulary onto
     /// <see cref="EFChatClientSettings"/>, whose <c>Endpoint</c> and <c>ApiKey</c> already bind by name.
     /// <para>
-    /// <c>validateOnStart</c> keeps the fail-fast: an explicitly selected provider with no endpoint, key,
-    /// or model is a configuration bug, and without validation EF.AI would instead hand every caller a
+    /// <c>validateOnStart</c> keeps the fail-fast: an explicitly selected provider with no endpoint or
+    /// model, or no key where one is required, is a configuration bug, and without validation EF.AI would instead hand every caller a
     /// disabled client. The failure moves from registration to host start, which is still before the host
     /// serves a request. EF.AI needs no key on a loopback or plain http endpoint (Ollama, vLLM), and refuses
     /// a key on plain http to any other machine.
