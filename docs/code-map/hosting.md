@@ -15,6 +15,23 @@ Start with `src/Shared/TaskFlow.Hosting/HostingLane.cs`, which defines HostingLa
 
 For search and AI choices, read HostingLaneResolver and [AI and workflows](ai-and-workflows.md). The resolver also owns the rejection of Azure configuration in the NonAzure lane. The settings are a contract across hosts. HostingLaneResolver takes TASKFLOW_LANE, TASKFLOW_*_PROVIDER and TASKFLOW_DATAPROTECTION_PERSISTENCE environment variables ahead of the corresponding configuration keys.
 
+### Provider switches
+
+| Env var | Config key | Values | Default and notes |
+|---|---|---|---|
+| `TASKFLOW_DB_PROVIDER` | `Database:Provider` | SqlServer, PostgreSql | lane default |
+| `TASKFLOW_MESSAGING_PROVIDER` | `Messaging:Provider` | ServiceBus, RabbitMq | lane default |
+| `TASKFLOW_STORAGE_PROVIDER` | `Storage:Provider` | AzureBlob, S3 | lane default (D-037) |
+| `TASKFLOW_READMODEL_PROVIDER` | `ReadModel:Provider` | Cosmos, PostgreSqlJsonb, MongoDb | lane default (D-038) |
+| `TASKFLOW_AUDIT_PROVIDER` | `Audit:Provider` | AzureTable, Relational | lane default (D-039) |
+| `TASKFLOW_SEARCH_PROVIDER` | `Search:Provider` | AzureAiSearch, PgVector, Sql | default Sql in both lanes; PgVector requires NonAzure PostgreSql (D-040) |
+| `TASKFLOW_AI_PROVIDER` | `AiServices:Provider` | AzureInference, OpenAICompatible, None | default None in both lanes (D-041) |
+| `TASKFLOW_DATAPROTECTION_PERSISTENCE` | `DataProtection:Persistence` | AzureBlob, Redis | strict lane defaults AzureBlob / Redis (D-043) |
+
+- `Database:PostgreSql:PoolerMode=None|Transaction` (config only, default None) appends PgBouncer transaction-pooling connection-string flags (D-045).
+- Azure also runs the Azure-only Functions. Both lanes run Redis, DatabaseMigrator, Api, Gateway, Scheduler (EF.Data.Scheduling cron jobs), Blazor, React and Uno WASM.
+- Health probes (D-049): `/healthz/live` (self only, restart-worthy), `/healthz/ready` (database, outbox, scheduler, broker on consumer hosts), `/healthz` (aggregate, for humans and Compose healthchecks).
+
 ## Composition and orchestration
 
 - `src/Host/Aspire/AppHost/LaneDefaults.cs` adapts the shared settings into host environment variables. `AppHost.cs` builds the resource graph and waits for DatabaseMigrator completion before starting dependent hosts. AppHost generates and persists local database and S3 credentials in Aspire secrets; AppHost tests inject fresh values through `tests/Test.Support/Hosting/AspireTestSecrets.cs`. AppHost builds Redis in both lanes, SQL Server and Service Bus in Azure, PostgreSQL, RabbitMQ and SeaweedFS in NonAzure. The Azure branch adds the Functions host; MongoDB is a NonAzure read-model alternative.

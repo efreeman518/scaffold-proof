@@ -102,7 +102,7 @@ $env:TASKFLOW_READMODEL_PROVIDER = "MongoDb"; dotnet run --project src/Host/Aspi
 
 The NonAzure lane is zero-Azure: non-empty Azure App Configuration and Key Vault service settings are rejected. It uses appsettings/environment configuration, local encryption keys, PostgreSQL, RabbitMQ, SeaweedFS, Redis, and optional MongoDB. Docker Compose places Caddy in front of the same Gateway, Blazor, React, Uno, API, migrator, and Scheduler surfaces as Azure. The Compose files and VPS runbook live under [`deploy/compose/`](deploy/compose/README.md); Azure IaC lives under [`infra/`](infra/README.md).
 
-Every independent provider switch (object storage, read model, audit sink, search, LLM client, Data Protection persistence, Postgres pooler mode) plus its env var, config key, and default is listed in the `Build and test` section of [`AGENTS.md`](AGENTS.md) - that table is the single source, not duplicated here.
+Every independent provider switch (object storage, read model, audit sink, search, LLM client, Data Protection persistence, Postgres pooler mode) plus its env var, config key, and default is listed under "Provider switches" in [`docs/code-map/hosting.md`](docs/code-map/hosting.md) - that table is the single source, not duplicated here.
 
 ### Authentication
 
