@@ -17,16 +17,16 @@ For search and AI choices, read HostingLaneResolver and [AI and workflows](ai-an
 
 ### Provider switches
 
-| Env var | Values | Notes |
-|---|---|---|
-| `TASKFLOW_DB_PROVIDER` | SqlServer, PostgreSql | lane default |
-| `TASKFLOW_MESSAGING_PROVIDER` | ServiceBus, RabbitMq | lane default |
-| `TASKFLOW_STORAGE_PROVIDER` | AzureBlob, S3 | D-037 |
-| `TASKFLOW_READMODEL_PROVIDER` | Cosmos, PostgreSqlJsonb, MongoDb | D-038 |
-| `TASKFLOW_AUDIT_PROVIDER` | AzureTable, Relational | D-039 |
-| `TASKFLOW_SEARCH_PROVIDER` | AzureAiSearch, PgVector, Sql | local default Sql; PgVector requires NonAzure PostgreSql (D-040) |
-| `TASKFLOW_AI_PROVIDER` | AzureInference, OpenAICompatible, None | local default None (D-041) |
-| `TASKFLOW_DATAPROTECTION_PERSISTENCE` | AzureBlob, Redis | strict lane defaults AzureBlob / Redis (D-043) |
+| Env var | Config key | Values | Default and notes |
+|---|---|---|---|
+| `TASKFLOW_DB_PROVIDER` | `Database:Provider` | SqlServer, PostgreSql | lane default |
+| `TASKFLOW_MESSAGING_PROVIDER` | `Messaging:Provider` | ServiceBus, RabbitMq | lane default |
+| `TASKFLOW_STORAGE_PROVIDER` | `Storage:Provider` | AzureBlob, S3 | lane default (D-037) |
+| `TASKFLOW_READMODEL_PROVIDER` | `ReadModel:Provider` | Cosmos, PostgreSqlJsonb, MongoDb | lane default (D-038) |
+| `TASKFLOW_AUDIT_PROVIDER` | `Audit:Provider` | AzureTable, Relational | lane default (D-039) |
+| `TASKFLOW_SEARCH_PROVIDER` | `Search:Provider` | AzureAiSearch, PgVector, Sql | local default Sql; PgVector requires NonAzure PostgreSql (D-040) |
+| `TASKFLOW_AI_PROVIDER` | `AiServices:Provider` | AzureInference, OpenAICompatible, None | local default None (D-041) |
+| `TASKFLOW_DATAPROTECTION_PERSISTENCE` | `DataProtection:Persistence` | AzureBlob, Redis | strict lane defaults AzureBlob / Redis (D-043) |
 
 - `Database:PostgreSql:PoolerMode=None|Transaction` (config only, default None) appends PgBouncer transaction-pooling connection-string flags (D-045).
 - Azure also runs the Azure-only Functions. Both lanes run Redis, DatabaseMigrator, Api, Gateway, Scheduler (EF.Data.Scheduling cron jobs), Blazor, React and Uno WASM.
