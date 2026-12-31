@@ -24,8 +24,8 @@ For search and AI choices, read HostingLaneResolver and [AI and workflows](ai-an
 | `TASKFLOW_STORAGE_PROVIDER` | `Storage:Provider` | AzureBlob, S3 | lane default (D-037) |
 | `TASKFLOW_READMODEL_PROVIDER` | `ReadModel:Provider` | Cosmos, PostgreSqlJsonb, MongoDb | lane default (D-038) |
 | `TASKFLOW_AUDIT_PROVIDER` | `Audit:Provider` | AzureTable, Relational | lane default (D-039) |
-| `TASKFLOW_SEARCH_PROVIDER` | `Search:Provider` | AzureAiSearch, PgVector, Sql | local default Sql; PgVector requires NonAzure PostgreSql (D-040) |
-| `TASKFLOW_AI_PROVIDER` | `AiServices:Provider` | AzureInference, OpenAICompatible, None | local default None (D-041) |
+| `TASKFLOW_SEARCH_PROVIDER` | `Search:Provider` | AzureAiSearch, PgVector, Sql | default Sql in both lanes; PgVector requires NonAzure PostgreSql (D-040) |
+| `TASKFLOW_AI_PROVIDER` | `AiServices:Provider` | AzureInference, OpenAICompatible, None | default None in both lanes (D-041) |
 | `TASKFLOW_DATAPROTECTION_PERSISTENCE` | `DataProtection:Persistence` | AzureBlob, Redis | strict lane defaults AzureBlob / Redis (D-043) |
 
 - `Database:PostgreSql:PoolerMode=None|Transaction` (config only, default None) appends PgBouncer transaction-pooling connection-string flags (D-045).
