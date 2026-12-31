@@ -11,7 +11,7 @@ TaskFlow is the compiled proof for the [scaffold-ai](https://github.com/efreeman
 
 ## Finding code
 
-Open `docs/code-map/README.md`, the one-page index, before searching for how a feature works or where a change belongs. Read its one relevant topic file, then the code it names. Skip the map when you already know the file. Never load the whole folder. Name the map file in the brief when handing a search or slice to another agent. If a change adds, moves or removes something the map describes, update the map in the same PR. When the map and code disagree, the code is right.
+Open `docs/code-map/README.md` before searching for how a feature works or where a change belongs, and read only its one relevant topic file. Name that file when handing a search or slice to another agent, and update it in the same PR when a change makes it wrong. When the map and code disagree, the code is right.
 
 ## Build and test
 
@@ -40,43 +40,19 @@ Refreshed by the `repo-refresh` skill. Every pin outside the holds and ownership
 - Held: `container image pgvector/pgvector` at 0.8.7-pg18 until a data-preserving extension upgrade and query plan checks validate pgvector 1.0 on existing databases.
 - Held: `Node runtime` on major 26 LTS.
 - Held: `container image node` on major 26 LTS.
-- Not owned: `HarfBuzzSharp` follows the version selected by Uno.Sdk.
-- Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
-- Not owned: `SkiaSharp` follows the version selected by Uno.Sdk.
-- Not owned: `SkiaSharp.NativeAssets.WebAssembly` follows the version selected by Uno.Sdk.
-- Not owned: `SkiaSharp.Skottie` follows the version selected by Uno.Sdk.
-- Not owned: `Uno.Wasm.Bootstrap` follows the version selected by Uno.Sdk.
-- Not owned: `Uno.Wasm.Bootstrap.DevServer` follows the version selected by Uno.Sdk.
-- Not owned: `Microsoft.Extensions.Logging.Console` follows the implicit package version selected by Uno.Sdk.
+- Not owned: `HarfBuzzSharp` follows Uno.Sdk.
+- Not owned: `HarfBuzzSharp.NativeAssets.WebAssembly` follows Uno.Sdk.
+- Not owned: `SkiaSharp` follows Uno.Sdk.
+- Not owned: `SkiaSharp.NativeAssets.WebAssembly` follows Uno.Sdk.
+- Not owned: `SkiaSharp.Skottie` follows Uno.Sdk.
+- Not owned: `Uno.Wasm.Bootstrap` follows Uno.Sdk.
+- Not owned: `Uno.Wasm.Bootstrap.DevServer` follows Uno.Sdk.
+- Not owned: `Microsoft.Extensions.Logging.Console` follows Uno.Sdk (implicit package).
 
-## Provider selection
+## Providers and containers
 
-Providers switch by config only, no code change. `TASKFLOW_LANE=Azure|NonAzure` (default NonAzure, D-060) owns the core topology:
-
-- Azure: SqlServer, ServiceBus, AzureBlob/Azurite, Cosmos, AzureTable, Blob Data Protection, Azure-only Functions.
-- NonAzure: PostgreSql, RabbitMq, S3/SeaweedFS, Relational audit, Redis Data Protection, PostgreSqlJsonb read model (optional MongoDb).
-- Both lanes: Redis, DatabaseMigrator, Api, Gateway, Scheduler (EF.Data.Scheduling cron jobs), Blazor, React, Uno WASM.
-- Lane-owned provider conflicts fail fast; NonAzure also rejects non-empty Azure App Configuration and Key Vault settings.
-
-| Env var | Values | Notes |
-|---|---|---|
-| `TASKFLOW_DB_PROVIDER` | SqlServer, PostgreSql | lane default |
-| `TASKFLOW_MESSAGING_PROVIDER` | ServiceBus, RabbitMq | lane default |
-| `TASKFLOW_STORAGE_PROVIDER` | AzureBlob, S3 | D-037 |
-| `TASKFLOW_READMODEL_PROVIDER` | Cosmos, PostgreSqlJsonb, MongoDb | D-038 |
-| `TASKFLOW_AUDIT_PROVIDER` | AzureTable, Relational | D-039 |
-| `TASKFLOW_SEARCH_PROVIDER` | AzureAiSearch, PgVector, Sql | local default Sql; PgVector requires NonAzure PostgreSql (D-040) |
-| `TASKFLOW_AI_PROVIDER` | AzureInference, OpenAICompatible, None | local default None (D-041) |
-| `TASKFLOW_DATAPROTECTION_PERSISTENCE` | AzureBlob, Redis | strict lane defaults AzureBlob / Redis (D-043) |
-
-- `Database:PostgreSql:PoolerMode=None|Transaction` (config only, default None) appends PgBouncer transaction-pooling connection-string flags (D-045).
-- Health probes (D-049): `/healthz/live` (self only, restart-worthy), `/healthz/ready` (database, outbox, scheduler, broker on consumer hosts), `/healthz` (aggregate, for humans and Compose healthchecks). `/readyz` is removed.
-
-## Containers
-
-- Container-backed tests need a Docker-compatible runtime: Docker Desktop, headless Docker Engine, or Podman.
-- Maintainer machine (verified 2026-09-11): Podman with a Docker-compatible context, WSL `networkingMode=mirrored`, Podman machine `UserModeNetworking=false`. Published `127.0.0.1` ports work, so Testcontainers, Aspire/DCP, and Playwright need no `TESTCONTAINERS_HOST_OVERRIDE`.
-- Under legacy Podman WSL NAT, only component Testcontainers lanes can use a run-scoped `TESTCONTAINERS_HOST_OVERRIDE=<podman machine ip>`. Aspire/DCP and full-stack Playwright bind container endpoints to loopback and need mirrored networking or Docker.
+- Providers switch by configuration only, never by code. `TASKFLOW_LANE=Azure|NonAzure` (default NonAzure, D-060) sets the core topology; conflicting provider settings fail fast. Lane contents, every provider switch and the health probes: `docs/code-map/hosting.md`.
+- Container-backed tests need Docker Desktop, headless Docker Engine or Podman. The maintainer machine runs Podman with WSL mirrored networking and needs no `TESTCONTAINERS_HOST_OVERRIDE`. Setup, and the limits under legacy WSL NAT: `README.md`, "Providers and container runtime".
 
 ## Pointers
 
